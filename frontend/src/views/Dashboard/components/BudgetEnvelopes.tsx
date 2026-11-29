@@ -77,13 +77,21 @@ const BudgetEnvelopes = memo(function BudgetEnvelopes() {
               )}
               {env ? (
                 <span aria-hidden="true" className="relative block flex-1 w-8 min-h-[160px] bg-surface-elevated">
-                  <span className={`absolute inset-x-0 bottom-0 ${LEVEL_BAR[env.level]}`} style={{ height: `${usedPct}%`, backgroundColor: env.level === 'ok' ? group.color ?? undefined : undefined }} />
-                  <span className="absolute inset-x-0" style={{ bottom: `${usedPct}%`, height: `${plannedPct}%`, backgroundColor: `color-mix(in srgb, ${group.color} 30%, transparent)` }} />
+                  {/* grows up once on mount, then eases to each new figure */}
+                  <span className="absolute inset-0 m-grow-y">
+                    <span className={`m-bar absolute inset-0 origin-bottom ${LEVEL_BAR[env.level]}`} style={{ scale: `1 ${usedPct / 100}`, backgroundColor: env.level === 'ok' ? group.color ?? undefined : undefined }} />
+                    <span className="m-bar absolute inset-0 origin-bottom" style={{ scale: `1 ${plannedPct / 100}`, translate: `0 -${usedPct}%`, backgroundColor: `color-mix(in srgb, ${group.color} 30%, transparent)` }} />
+                  </span>
                   {pace != null && (
-                    <span className="absolute right-full mr-0.5 -mb-1 w-[6px] h-2 bg-ink-display [clip-path:polygon(0_0,100%_50%,0_100%)]" style={{ bottom: `${pace * 100}%` }} />
+                    // markers ride a full-height layer moved up by the value, so they slide without layout work
+                    <span className="m-bar absolute inset-0" style={{ translate: `0 -${pace * 100}%` }}>
+                      <span className="absolute bottom-0 right-full mr-0.5 -mb-1 w-[6px] h-2 bg-ink-display [clip-path:polygon(0_0,100%_50%,0_100%)]" />
+                    </span>
                   )}
                   {env.avg != null && env.avg > 0 && (
-                    <span className="absolute left-full ml-0.5 mb-[-3px] w-1.5 h-1.5 rounded-full bg-ink-muted" style={{ bottom: `${Math.min(100, (env.avg / env.budget) * 100)}%` }} />
+                    <span className="m-bar absolute inset-0" style={{ translate: `0 -${Math.min(100, (env.avg / env.budget) * 100)}%` }}>
+                      <span className="absolute bottom-0 left-full ml-0.5 mb-[-3px] w-1.5 h-1.5 rounded-full bg-ink-muted" />
+                    </span>
                   )}
                 </span>
               ) : (

@@ -142,7 +142,7 @@ const LegendAllocationBlock = React.memo(function LegendAllocationBlock({
           <button
             type="button"
             onClick={() => toggleCategory('CLEAR_ALL')}
-            className="px-2.5 py-0.5 text-[11px] font-black whitespace-nowrap rounded-pill border border-accent-ink bg-accent/10 text-accent-ink hover:bg-accent/20 transition-colors cursor-pointer shrink-0"
+            className="m-pop-in px-2.5 py-0.5 text-[11px] font-black whitespace-nowrap rounded-pill border border-accent-ink bg-accent/10 text-accent-ink hover:bg-accent/20 transition-colors cursor-pointer shrink-0"
           >
             แสดงทั้งหมด
           </button>
@@ -236,7 +236,7 @@ function LegendSection({ section, collapsed, onToggleCollapsed, toggleCategory, 
           {ids.length > 0 && (
             sectionOff
               ? <EyeOff className="w-3.5 h-3.5 text-ink-muted" />
-              : <Eye className="w-3.5 h-3.5 text-ink-muted opacity-0 group-hover/head:opacity-100" />
+              : <Eye className="w-3.5 h-3.5 text-ink-muted opacity-0 group-hover/head:opacity-100 transition-opacity" />
           )}
         </span>
         <span className="text-[12px] font-black tabular-nums tracking-tight text-ink-display">
@@ -247,14 +247,15 @@ function LegendSection({ section, collapsed, onToggleCollapsed, toggleCategory, 
 
       {section.pct !== undefined && (
         <span aria-hidden="true" className="block h-1 bg-surface-elevated">
-          <span className="block h-full" style={{ width: `${section.pct}%`, backgroundColor: section.color }} />
+          <span className="m-bar block h-full w-full origin-left" style={{ scale: `${(section.pct ?? 0) / 100} 1`, backgroundColor: section.color }} />
         </span>
       )}
 
       {!collapsed && section.note && <p className="text-[11px] text-ink-muted">{section.note}</p>}
 
       {!collapsed && section.rows.length > 0 && (
-        <ul className="flex flex-col">
+        // unfolding: the rows come down from under the header (folding shut is instant, the list unmounts)
+        <ul className="m-reveal flex flex-col">
           {section.rows.map(row => (
             <li key={row.id ?? row.name}>
               {row.id ? (

@@ -96,7 +96,7 @@ const CalendarBlock = React.memo(function CalendarBlock({
             {excludedCategoryIds?.size > 0 && (
               <button
                 onClick={() => toggleCategory?.('CLEAR_ALL')}
-                className="flex items-center gap-1.5 px-3 py-0.5 text-[11px] font-black rounded-pill border border-warn/40 bg-warn/10 text-warn hover:bg-warn/20 transition-colors cursor-pointer"
+                className="m-pop-in flex items-center gap-1.5 px-3 py-0.5 text-[11px] font-black rounded-pill border border-warn/40 bg-warn/10 text-warn hover:bg-warn/20 transition-colors cursor-pointer"
                 title="คลิกเพื่อแสดงทุกหมวดหมู่"
               >
                 <AlertTriangle className="w-3 h-3" />

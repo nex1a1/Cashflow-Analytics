@@ -24,7 +24,8 @@ const PeriodSummaryBlock = React.memo(function PeriodSummaryBlock({
 }: PeriodSummaryBlockProps): React.ReactElement {
   const amount = (value: React.ReactNode, cls = 'text-ink-display') => rowsPending
     ? <span className="h-3.5 w-20 bg-surface-elevated animate-pulse" aria-hidden="true" />
-    : <span data-amount className={`shrink-0 text-[12px] font-black tabular-nums tracking-tight ${cls}`}>{value}</span>;
+    // keyed by the figure: a changed amount (a category hidden, rows arriving) fades in again
+    : <span key={String(value)} data-amount className={`m-fade-in shrink-0 text-[12px] font-black tabular-nums tracking-tight ${cls}`}>{value}</span>;
 
   return (
     <div className="shrink-0 bg-surface rounded-none border border-line select-none divide-y divide-line">

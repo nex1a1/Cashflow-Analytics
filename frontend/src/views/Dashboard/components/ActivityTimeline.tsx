@@ -260,7 +260,7 @@ const TimelineDayCell = React.memo<TimelineDayCellProps>(({
       data-in-period={inPeriod || undefined}
       aria-label={`${displayDate(dateStr)}, ${detailsText}`}
       // outside the period loses its hue too, so the period (even the part still to come) stands out by colour
-      className={`${CELL} rounded-none cursor-pointer border transition-[border-color,opacity,filter] focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-accent-ink focus-visible:z-10 ${
+      className={`${CELL} rounded-none cursor-pointer border transition-[background-color,border-color,opacity,filter] duration-300 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-accent-ink focus-visible:z-10 ${
         isToday ? 'ring-1 ring-accent-ink z-10' : 'hover:border-accent-ink hover:z-10'
       } ${!inPeriod ? 'opacity-30 grayscale hover:opacity-70 hover:grayscale-0' : isFuture ? 'opacity-70 hover:opacity-90' : ''}`}
       style={{ backgroundColor, borderColor: (viewMode === 'heatmap' && hasSpend && level === 0) ? tc('line') : 'transparent' }}
