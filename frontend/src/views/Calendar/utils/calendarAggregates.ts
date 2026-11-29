@@ -40,10 +40,16 @@ export function resolveAllocationType(
   return cashflowGroups.find(g => g.id === groupId)?.allocation_type || 'want';
 }
 
+/** Key of one legend row: a category inside one section (income, need, want or savings). A category split over NEED
+ *  and WANT (row-level allocation) has two rows, and each hides only its own part. */
+export type LegendSectionKey = 'income' | AllocationType;
+export const hiddenKey = (catId: string, section: LegendSectionKey) => `${catId}:${section}`;
+
 export function processCalendarTransaction(
   t: TransactionDisplay,
   findCategory: (t: TransactionDisplay) => Category | undefined,
   cashflowGroups: CashflowGroup[],
+  /** hidden legend rows, as hiddenKey(category, section) */
   excludedCategoryIds: Set<string>,
   dayData: Record<number, CalendarDayData>,
   catAllocAmounts: Record<string, CategoryAllocationAmount>,
@@ -55,10 +61,12 @@ export function processCalendarTransaction(
 
   const catObj = findCategory(t);
   const catId = catObj ? catObj.id : (t.category_id || t.category || 'other');
-  if (excludedCategoryIds.has(catId)) return;
 
   const amt = typeof t.amount === 'number' ? t.amount : (Number.parseFloat(String(t.amount)) || 0);
   const groupType = groupTypeOf(catObj, cashflowGroups);
+  const aType = groupType === 'income' || groupType === 'savings' ? null : resolveAllocationType(t, catObj, cashflowGroups);
+  const section: LegendSectionKey = groupType === 'income' ? 'income' : groupType === 'savings' ? 'savings' : aType!;
+  if (excludedCategoryIds.has(hiddenKey(catId, section))) return;
 
   if (groupType === 'income') {
     dayData[txD].inc += amt;
@@ -79,7 +87,7 @@ export function processCalendarTransaction(
   dayData[txD].exp += amt;
   totals.tExp += amt;
 
-  const aType = resolveAllocationType(t, catObj, cashflowGroups);
+  if (!aType) return;
   if (!catAllocAmounts[catId]) catAllocAmounts[catId] = { need: 0, want: 0, savings: 0 };
   catAllocAmounts[catId][aType] += amt;
 

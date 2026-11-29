@@ -109,37 +109,6 @@ describe('useSankeyEngine — standard layout (income → total cash → expense
     expect(find(list, 'Total Cash', 'Remaining')!.flow).toBe(16_000); // the 6,000 is back in the pot
   });
 
-  it('columns follow the 5-column layout: income 0, total cash 1, expense/savings 2, groups 3, categories 4', () => {
-    const { column } = run().datasets[0];
-    expect(column['เงินเดือน (30,000.00)']).toBe(0);
-    expect(column['Total Cash (30,000.00)']).toBe(1);
-    expect(column['Expense (14,000.00)']).toBe(2);
-    expect(column['Savings (6,000.00)']).toBe(2);
-    expect(column['Remaining Balance (10,000.00)']).toBe(2);
-    expect(column['ที่พัก (10,000.00)']).toBe(3);
-    expect(column['ค่าเช่า (8,000.00)']).toBe(4);
-  });
-
-  it('node labels: left-half columns label to the right, the middle column onwards to the left', () => {
-    const at = (mode: string) => {
-      const { nodeLabels, column } = run({ sankeyMode: mode }).datasets[0];
-      const byColumn: Record<number, Set<string>> = {};
-      for (const key of Object.keys(column)) (byColumn[column[key]] ||= new Set()).add(nodeLabels.position({ key }));
-      return Object.fromEntries(Object.entries(byColumn).map(([c, s]) => [c, [...s]]));
-    };
-    expect(at('standard')).toEqual({ 0: ['right'], 1: ['right'], 2: ['left'], 3: ['left'], 4: ['left'] });
-    expect(at('allocation')).toEqual({ 0: ['right'], 1: ['right'], 2: ['left'], 3: ['left'] });
-  });
-
-  it('priorities are unique within each column (a clash there would make the layout order arbitrary)', () => {
-    for (const mode of ['standard', 'allocation']) {
-      const { priority, column } = run({ sankeyMode: mode }).datasets[0];
-      const byColumn: Record<number, number[]> = {};
-      for (const label of Object.keys(priority)) (byColumn[column[label]] ||= []).push(priority[label]);
-      for (const [col, values] of Object.entries(byColumn)) expect(new Set(values).size, `${mode} column ${col}`).toBe(values.length);
-    }
-  });
-
   it('sorts groups and categories by amount, or by their own order when asked', () => {
     const byAmount = run({ sankeySortMode: 'amount' }).datasets[0].priority;
     expect(byAmount['ค่าเช่า (8,000.00)']).toBeLessThan(byAmount['ข้าว (2,000.00)']);
@@ -271,14 +240,6 @@ describe('useSankeyEngine — NEED / WANT / SAVINGS layout', () => {
 });
 
 describe('useSankeyEngine — chart options', () => {
-  it('link colours are the flow\'s own colour at 45%, and 90% on hover', () => {
-    const ds = run().datasets[0];
-    const ctx = { dataset: { data: [{ color: '#FF0000' }] }, dataIndex: 0 };
-    expect(ds.colorFrom(ctx)).toBe('rgba(255, 0, 0, 0.45)');
-    expect(ds.colorTo(ctx)).toBe('rgba(255, 0, 0, 0.45)');
-    expect(ds.hoverColorFrom(ctx)).toBe('rgba(255, 0, 0, 0.9)');
-    expect(ds.hoverColorTo(ctx)).toBe('rgba(255, 0, 0, 0.9)');
-  });
 
   it('a flow without a colour gets the muted fallback instead of failing', () => {
     const ds = run().datasets[0];

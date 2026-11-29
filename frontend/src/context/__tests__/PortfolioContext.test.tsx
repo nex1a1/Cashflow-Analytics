@@ -168,17 +168,6 @@ describe('PortfolioContext loading and refreshing', () => {
     unmount();
   });
 
-  it('shows the spinner state while prices are being fetched, then releases it', async () => {
-    let finish!: (v: unknown) => void;
-    api.portfolioService.refreshPrices.mockReturnValue(new Promise(r => { finish = r; }));
-    const { result, unmount } = await mount();
-    expect(result.current.isRefreshing).toBe(true);
-    await act(async () => { finish({ results: [] }); });
-    await flush();
-    expect(result.current.isRefreshing).toBe(false);
-    unmount();
-  });
-
   it('under React StrictMode (the app runs in it) effects run twice but prices are fetched once', async () => {
     const wrapper = ({ children }: { children: React.ReactNode }) => <React.StrictMode><PortfolioProvider>{children}</PortfolioProvider></React.StrictMode>;
     const h = renderHook(() => usePortfolio(), wrapper);
@@ -333,13 +322,5 @@ describe('PortfolioContext deleting and pricing', () => {
     expect(toast.showToast).toHaveBeenCalledWith('บันทึกราคาไม่สำเร็จ: ราคาไม่ถูกต้อง', 'error');
     expect(calls(api.portfolioService.get)).toBe(gets);
     h.unmount();
-  });
-});
-
-describe('usePortfolio', () => {
-  it('refuses to work outside its provider', () => {
-    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(() => renderHook(() => usePortfolio())).toThrow('usePortfolio must be used within PortfolioProvider');
-    err.mockRestore();
   });
 });

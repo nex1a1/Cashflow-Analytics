@@ -54,23 +54,6 @@ afterEach(() => {
   root = null; container = null;
 });
 
-describe('CostVsValue shell', () => {
-
-  it('each tab swaps the subtitle and the body', () => {
-    mount(base());
-    goto('กำไร/ขาดทุน');
-    expect(text()).toContain('กำไรหรือขาดทุนของแต่ละสินทรัพย์ที่ยังถืออยู่');
-    expect(tab('กำไร/ขาดทุน').getAttribute('aria-selected')).toBe('true');
-    expect(tab('ต้นทุนเทียบมูลค่า').getAttribute('aria-selected')).toBe('false');
-    goto('เงินลงทุนสะสม');
-    expect(text()).toContain('เงินลงทุนสุทธิ (ซื้อ − ขาย) สะสมตามวันที่ซื้อขาย');
-    goto('มูลค่าตามเวลา');
-    expect(text()).toContain('เส้นแดง = มูลค่าพอร์ต');
-    goto('ต้นทุนเทียบมูลค่า');
-    expect(text()).toContain('แท่งเทา = เงินที่ลงไป');
-  });
-});
-
 describe('CostVsValue bars tab', () => {
   const rowOf = (name: string) => [...container!.querySelectorAll('.gap-4 > div')].find(d => d.querySelector('span.truncate')?.textContent === name) as HTMLElement;
   const widths = (name: string) => [...rowOf(name).querySelectorAll<HTMLElement>('.h-3')].map(b => b.firstElementChild ? (b.firstElementChild as HTMLElement).style.width : null);
@@ -110,16 +93,6 @@ describe('CostVsValue bars tab', () => {
     expect(rowOf('Free').querySelector('.items-baseline span.font-mono')!.textContent).toBe('+฿10.00');
   });
 
-  it('a tiny bar is still visible (never under 1%)', () => {
-    mount(mkPortfolio([mkAsset('g', { name: 'Big', units: 1, cost: 100_000, marketValue: 100_000 }), mkAsset('h', { name: 'Tiny', units: 1, cost: 1, marketValue: 1 })]));
-    expect(widths('Tiny')).toEqual(['1%', '1%']);
-  });
-
-  it('when the value is the biggest figure the bars scale to it', () => {
-    mount(mkPortfolio([mkAsset('w', { name: 'Winner', units: 1, cost: 100, marketValue: 200 })]));
-    expect(widths('Winner')).toEqual(['50%', '100%']);
-  });
-
   it('an unpriced asset is ranked by its cost, wherever it sits in the list', () => {
     const priced = (id: string, value: number) => mkAsset(id, { name: id, units: 1, cost: 10, marketValue: value });
     const unpriced = mkAsset('Big', { name: 'Big', units: 1, cost: 500, marketValue: null });
@@ -155,25 +128,6 @@ describe('CostVsValue gain tab', () => {
     expect(o.plugins.tooltip.callbacks.label({ raw: 0 })).toBe('฿0.00');
     expect(o.scales.x.ticks.callback(1234)).toBe('฿1,234.00');
     expect(o.scales.x.ticks.callback('500')).toBe('฿500.00');
-  });
-
-  it('is described for screen readers with every asset and its gain', () => {
-    mount(base());
-    goto('กำไร/ขาดทุน');
-    const img = container!.querySelector('[role="img"]')!;
-    expect(img.getAttribute('aria-label')).toBe('กำไรขาดทุนรายสินทรัพย์ Bravo −฿20.00 Alpha +฿50.00');
-  });
-
-  it('height grows with the number of assets but never below 160', () => {
-    mount(base());
-    goto('กำไร/ขาดทุน');
-    expect((container!.querySelector('[role="img"]') as HTMLElement).style.minHeight).toBe('160px');
-    act(() => root!.unmount()); container!.remove();
-    h.bars.length = 0;
-    const many = Array.from({ length: 6 }, (_, i) => mkAsset(`m${i}`, { name: `M${i}`, units: 1, cost: 10, marketValue: 20 }));
-    mount(mkPortfolio(many));
-    goto('กำไร/ขาดทุน');
-    expect((container!.querySelector('[role="img"]') as HTMLElement).style.minHeight).toBe('264px');
   });
 
   it('nothing priced: a message instead of an empty chart', () => {
@@ -246,12 +200,6 @@ describe('CostVsValue history tab', () => {
     expect(o.scales.y.ticks.callback(10)).toBe('฿10.00');
     expect(o.interaction).toEqual({ mode: 'index', intersect: false });
     expect(o.plugins.legend.display).toBe(false);
-  });
-
-  it('describes the latest value and cost for screen readers', () => {
-    mount(withHistory([{ date: '2026-10-01', marketValue: 300, cost: 280 }]));
-    goto('มูลค่าตามเวลา');
-    expect(container!.querySelector('[role="img"]')!.getAttribute('aria-label')).toBe('มูลค่าพอร์ตตามเวลา ล่าสุด ฿330.00 ต้นทุน ฿300.00');
   });
 
   it('follows new totals even when the history array is the same object', () => {

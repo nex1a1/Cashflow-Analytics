@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Calendar as CalendarIcon, AlertTriangle } from 'lucide-react';
-import CalendarDayCell from './CalendarDayCell';
+import CalendarDayCell, { CELL_MIN_H } from './CalendarDayCell';
 import { CALENDAR_HEAT_CHIP, CALENDAR_HEAT_STEPS } from '../utils/calendarHeat';
 import { resolveDefaultDayTypeId, DAY_OF_WEEK_LABELS } from '../utils/calendarPeriodHelpers';
 import { hexToRgb, THAI_MONTHS_SHORT, formatBaht } from '../../../utils/formatters';
@@ -43,7 +43,7 @@ export interface CalendarBlockProps {
   loadedRange?: { start: string | null; end: string | null } | null;
 }
 
-const BLANK_CELL = 'min-h-[120px] 2xl:min-h-[145px] bg-surface bg-[radial-gradient(rgb(var(--accent)/0.06)_1px,transparent_1px)] bg-size-[10px_10px] opacity-40';
+const BLANK_CELL = 'bg-surface bg-[radial-gradient(rgb(var(--accent)/0.06)_1px,transparent_1px)] bg-size-[10px_10px] opacity-40';
 
 const CalendarBlock = React.memo(function CalendarBlock({
   dates,
@@ -83,6 +83,8 @@ const CalendarBlock = React.memo(function CalendarBlock({
   }
   const [stepMid, stepHigh, stepPeak] = CALENDAR_HEAT_STEPS.map(s => `฿${s.toLocaleString('en-US')}`);
 
+  const totalRows = Math.ceil((firstDayOfMonth + dates.length + suffixDaysCount) / 7);
+  const density: keyof typeof CELL_MIN_H = totalRows > 5 ? 'dense' : 'normal';
   const prefixBlankKeys = ['b-sun', 'b-mon', 'b-tue', 'b-wed', 'b-thu', 'b-fri'].slice(0, firstDayOfMonth);
   const suffixBlankKeys = [
     's-mon', 's-tue', 's-wed', 's-thu', 's-fri', 's-sat', 's-sun',
@@ -154,7 +156,7 @@ const CalendarBlock = React.memo(function CalendarBlock({
 
         <div key={periodKey} className={`grid grid-cols-7 gap-px bg-line flex-1 ${swap.cls}`}>
           {prefixBlankKeys.map(blankKey => (
-            <div key={blankKey} className={BLANK_CELL} />
+            <div key={blankKey} className={`${BLANK_CELL} ${CELL_MIN_H[density]}`} />
           ))}
 
           {dates.map((dateStr, idx) => {
@@ -174,7 +176,6 @@ const CalendarBlock = React.memo(function CalendarBlock({
             const monthEdgeTop = crossesMonth && idx >= 7 && dates[idx - 7].slice(0, 7) !== month;
             const monthEdgeLeft = crossesMonth && idx > 0 && (firstDayOfMonth + idx) % 7 !== 0
               && dates[idx - 1].slice(0, 7) !== month;
-            const totalRows = Math.ceil((firstDayOfMonth + dates.length + suffixDaysCount) / 7);
             const popUp = Math.floor((firstDayOfMonth + idx) / 7) >= totalRows - 2;
             // popover กว้าง 260px แต่ช่องแคบกว่า: ศุกร์/เสาร์ชิดขวา ไม่ให้ล้นขอบตาราง
             const alignRight = (firstDayOfMonth + idx) % 7 >= 5;
@@ -198,6 +199,7 @@ const CalendarBlock = React.memo(function CalendarBlock({
                 monthEdgeLeft={monthEdgeLeft}
                 popUp={popUp}
                 alignRight={alignRight}
+                dense={density === 'dense'}
                 loading={rowsPending && !(loadedRange
                   && (loadedRange.start === null || loadedRange.start <= dateStr)
                   && (loadedRange.end === null || dateStr <= loadedRange.end))}
@@ -206,7 +208,7 @@ const CalendarBlock = React.memo(function CalendarBlock({
           })}
 
           {suffixBlankKeys.map(suffixKey => (
-            <div key={suffixKey} className={BLANK_CELL} />
+            <div key={suffixKey} className={`${BLANK_CELL} ${CELL_MIN_H[density]}`} />
           ))}
         </div>
       </div>

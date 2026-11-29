@@ -7,17 +7,24 @@ import type { Category } from '@/types';
 
 export interface KakeiboRow { date: string; amount: number; group_type?: string; allocation_type?: string | null; category?: string; category_id?: string; description?: string }
 
-/** Fix Cost: ทั้งหมวด (categoryIds) หรือเฉพาะรายการ หมวด + ชื่อรายการ (itemKeys = recurringKey เช่น ค่าไฟบ้านที่แพร่ ในหมวดครอบครัว) */
-export interface FixedRule { categoryIds: ReadonlySet<string>; itemKeys: ReadonlySet<string> }
+/** Fix Cost: ทั้งหมวด (categoryIds) หรือเฉพาะรายการ หมวด + ชื่อรายการ (itemKeys = recurringKey เช่น ค่าไฟบ้านที่แพร่ ในหมวดครอบครัว).
+ *  until: หมวด/รายการที่เลิกเป็น Fix Cost แล้ว → วันแรกที่ไม่นับ (แถวก่อนวันนั้นยังเป็น Fix Cost เช่น ค่าสมาชิกที่ยกเลิกไป) */
+export interface FixedRule { categoryIds: ReadonlySet<string>; itemKeys: ReadonlySet<string>; until?: ReadonlyMap<string, string> }
 export const NO_FIXED: FixedRule = { categoryIds: new Set(), itemKeys: new Set() };
+
+const activeOn = (rule: FixedRule, key: string, date: string) => {
+  const end = rule.until?.get(key);
+  return !end || date < end;
+};
 
 /** 'category' = ทั้งหมวดเป็น Fix Cost, 'item' = เฉพาะรายการนี้, null = ไม่ใช่.
  *  เฉพาะแถว NEED — Fix Cost คือ NEED ที่จ่ายประจำ; แถว WANT ในหมวดเดียวกันยังเป็น WANT */
-export const fixedMatch = (r: KakeiboRow, rule: FixedRule): 'category' | 'item' | null =>
-  r.group_type !== 'expense' || r.allocation_type !== 'need' || !r.category_id ? null
-    : rule.categoryIds.has(r.category_id) ? 'category'
-      : rule.itemKeys.has(recurringKey(r.category_id, r.description)) ? 'item'
-        : null;
+export const fixedMatch = (r: KakeiboRow, rule: FixedRule): 'category' | 'item' | null => {
+  if (r.group_type !== 'expense' || r.allocation_type !== 'need' || !r.category_id) return null;
+  if (rule.categoryIds.has(r.category_id) && activeOn(rule, r.category_id, r.date)) return 'category';
+  const key = recurringKey(r.category_id, r.description);
+  return rule.itemKeys.has(key) && activeOn(rule, key, r.date) ? 'item' : null;
+};
 
 /** id กลุ่มของหมวด (ฟิลด์ใหม่ cashflowGroup หรือฟิลด์เก่า cashflow_group_id) — '' = ไม่มีกลุ่ม */
 export const groupIdOf = (c?: Category): string => c?.cashflowGroup ?? c?.cashflow_group_id ?? '';

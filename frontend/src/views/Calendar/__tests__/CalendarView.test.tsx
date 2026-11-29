@@ -3,10 +3,7 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import { click } from '@/test-utils/dom';
-import { STORAGE_KEYS } from '@/constants';
 import { cycleLabel, cycleRangeLabel } from '@/utils/payCycle';
-import { readable } from '@/constants/theme';
-import { hexToRgb } from '@/utils/formatters';
 import { DAY_TYPES, cat, grp, tx } from './fixtures';
 import type { CalendarViewProps } from '../index';
 
@@ -63,22 +60,17 @@ const mount = (p: CalendarViewProps) => {
   act(() => root!.render(<CalendarView {...p} />));
   return p;
 };
-const rerender = (p: CalendarViewProps) => act(() => root!.render(<CalendarView {...p} />));
 const text = () => container!.textContent ?? '';
 const pill = (prefix: string) => [...container!.querySelectorAll<HTMLElement>('h2 + div > span')].find(s => s.textContent!.startsWith(prefix))?.textContent;
-const chip = (name: string) => [...container!.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')]
-  .find(b => b.querySelector('span')?.textContent === name)!;
-const chipNames = () => [...container!.querySelectorAll('button[aria-pressed] > span:first-of-type')].map(s => s.textContent);
+/** A category row of the right-hand legend (a button: it hides / shows the category in the calendar). */
+const chip = (name: string) => [...container!.querySelectorAll<HTMLButtonElement>('button[data-cat-row]')]
+  .find(b => b.querySelector('[data-cat-name]')?.textContent === name)!;
 const btnLabel = (l: string) => container!.querySelector<HTMLButtonElement>(`button[aria-label="${l}"]`)!;
-const allocRow = (label: string) => [...container!.querySelectorAll('span.flex.items-center.gap-1\\.5')]
-  .find(s => s.textContent?.trim() === label)!.parentElement!.lastElementChild!.textContent;
-const breakdown = (label: string) => {
-  const row = [...container!.querySelectorAll('span.flex.items-center.gap-1\\.5')].find(s => s.textContent?.trim() === label)!.parentElement!;
-  const box = row.nextElementSibling;
-  if (!box || !box.className.includes('pl-3.5')) return [];
-  return [...box.children].map(c => c.textContent);
-};
-const groupNames = () => [...container!.querySelectorAll('.w-\\[280px\\] span.truncate > span.truncate')].map(s => s.textContent);
+const sectionHead = (label: string) => [...container!.querySelectorAll<HTMLButtonElement>('[data-section-head]')]
+  .find(b => b.firstElementChild!.textContent?.trim() === label)!;
+const allocRow = (label: string) => sectionHead(label).lastElementChild!.textContent;
+/** Rows under a section, "name฿amount" (the leftover "ยังไม่ได้ใช้" row included). */
+const breakdown = (label: string) => [...sectionHead(label).closest('[data-section]')!.querySelectorAll('[data-cat-row]')].map(r => r.textContent);
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -173,46 +165,8 @@ describe('CalendarView totals', () => {
 });
 
 describe('CalendarView legend', () => {
-  it('groups: income, savings, then expense groups by order', () => {
-    mount(props());
-    expect(chipNames()).toEqual(['เงินเดือน', 'ทอง', 'ค่าเช่า', 'ค่าไฟ', 'หนัง']);
-  });
 
-  it('amount sort reorders inside a group and is remembered', () => {
-    mount(props({ transactions: [...TXS, tx('x', '2026-11-04', 9000, { category_id: 'c_elec' })] }));
-    expect(chipNames()).toEqual(['เงินเดือน', 'ทอง', 'ค่าเช่า', 'ค่าไฟ', 'หนัง']);
-    click(btnLabel('เรียงตามยอดเงิน'));
-    expect(chipNames()).toEqual(['เงินเดือน', 'ทอง', 'ค่าไฟ', 'ค่าเช่า', 'หนัง']);
-    expect(localStorage.getItem(STORAGE_KEYS.CALENDAR_LEGEND_SORT)).toBe('amount');
-    click(btnLabel('เรียงตามโครงสร้าง'));
-    expect(chipNames()[2]).toBe('ค่าเช่า');
-    expect(localStorage.getItem(STORAGE_KEYS.CALENDAR_LEGEND_SORT)).toBe('structure');
-  });
-
-  it('equal amounts / equal order fall back to the Thai name', () => {
-    const cats = [cat('a', { name: 'ข', cashflowGroup: 'g_want' }), cat('b', { name: 'ก', cashflowGroup: 'g_want' })];
-    const txs = [tx('1', '2026-11-02', 10, { category_id: 'a' }), tx('2', '2026-11-02', 10, { category_id: 'b' })];
-    mount(props({ categories: cats, transactions: txs }));
-    expect(chipNames()).toEqual(['ก', 'ข']);
-    click(btnLabel('เรียงตามยอดเงิน'));
-    expect(chipNames()).toEqual(['ก', 'ข']);
-  });
-
-  it('layout is restored from storage and saved on change', () => {
-    localStorage.setItem(STORAGE_KEYS.CALENDAR_LEGEND_LAYOUT, 'grouped');
-    localStorage.setItem(STORAGE_KEYS.CALENDAR_LEGEND_SORT, 'amount');
-    mount(props());
-    expect(btnLabel('แยกกลุ่ม').getAttribute('aria-pressed')).toBe('true');
-    expect(btnLabel('เรียงตามยอดเงิน').getAttribute('aria-pressed')).toBe('true');
-    expect(groupNames()).toEqual(['รายรับหลัก', 'ลงทุน', 'บ้าน', 'บันเทิง']);
-    click(btnLabel('แบบย่อ'));
-    expect(localStorage.getItem(STORAGE_KEYS.CALENDAR_LEGEND_LAYOUT)).toBe('compact');
-    click(btnLabel('แยกกลุ่ม'));
-    expect(localStorage.getItem(STORAGE_KEYS.CALENDAR_LEGEND_LAYOUT)).toBe('grouped');
-  });
-
-  it('rows whose category is gone land in an "other" group of their type', () => {
-    localStorage.setItem(STORAGE_KEYS.CALENDAR_LEGEND_LAYOUT, 'grouped');
+  it('rows whose category is gone still get a row, under the section their group type puts them in', () => {
     const cats = [
       cat('i', { name: 'โบนัส', type: 'income', cashflowGroup: null }),
       cat('s', { name: 'ออมเล่น', type: 'savings', cashflowGroup: 'uncategorized' }),
@@ -224,37 +178,12 @@ describe('CalendarView legend', () => {
       tx('nocat', '2026-11-02', 3, {}),
     ];
     mount(props({ categories: cats, transactions: txs }));
-    expect(groupNames()).toEqual(['รายรับอื่นๆ', 'เงินออมอื่นๆ', 'หมวดหมู่อื่นๆ']);
-    expect(chipNames()).toEqual(['โบนัส', 'ออมเล่น', 'จิปาถะ', 'หมวดที่ลบแล้ว', 'อื่นๆ']);
-    const other = [...container!.querySelectorAll('.w-\\[280px\\]')].find(r => r.textContent!.includes('หมวดหมู่อื่นๆ'))!;
-    expect(other.lastElementChild!.textContent).toBe('−฿20.00');
-    expect(other.querySelector('.lucide-tag')).not.toBeNull();
-    const inc = [...container!.querySelectorAll('.w-\\[280px\\]')].find(r => r.textContent!.includes('รายรับอื่นๆ'))!;
-    expect(inc.querySelector('.lucide-coins')).not.toBeNull();
-    const sav = [...container!.querySelectorAll('.w-\\[280px\\]')].find(r => r.textContent!.includes('เงินออมอื่นๆ'))!;
-    expect(sav.querySelector('.lucide-piggy-bank')).not.toBeNull();
+    expect(breakdown('รายรับ')).toEqual(['โบนัส฿10.00']);
+    expect(breakdown('WANT')).toEqual(['จิปาถะ฿10.00', 'หมวดที่ลบแล้ว฿7.00', 'อื่นๆ฿3.00']);
+    expect(chip('ออมเล่น').textContent).toContain('฿10.00');
   });
 
-  // หมวดที่ประเภทของตัวเองไม่ตรงกับกลุ่ม (กลุ่มชนะ) ต้องอยู่แถวเดียวกับกลุ่ม ไม่แตกเป็นสองแถวที่ key ซ้ำกัน
-  it('a category typed differently from its group stays in that group\'s one row', () => {
-    localStorage.setItem(STORAGE_KEYS.CALENDAR_LEGEND_LAYOUT, 'grouped');
-    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const cats = [CATS[4], cat('c_odd', { name: 'หมวดเพี้ยน', type: 'expense', cashflowGroup: 'g_sav' })];
-    mount(props({ categories: cats, transactions: [TXS[4], tx('o', '2026-11-06', 100, { category_id: 'c_odd' })] }));
-    const dupKey = err.mock.calls.some(c => String(c[0]).includes('same key'));
-    err.mockRestore();
-    expect(groupNames()).toEqual(['ลงทุน']);
-    expect(dupKey).toBe(false);
-    const row = [...container!.querySelectorAll('.w-\\[280px\\]')].find(r => r.textContent!.includes('ลงทุน'))!;
-    expect(row.lastElementChild!.textContent).toBe('±฿2,100.00');
-  });
-
-  it('"no group" and the legacy "uncategorized" id share one fallback row', () => {
-    localStorage.setItem(STORAGE_KEYS.CALENDAR_LEGEND_LAYOUT, 'grouped');
-    const cats = [cat('a', { name: 'ก', cashflowGroup: null }), cat('b', { name: 'ข', cashflowGroup: 'uncategorized' })];
-    mount(props({ categories: cats, transactions: cats.map(c => tx(c.id, '2026-11-02', 10, { category_id: c.id })) }));
-    expect(groupNames()).toEqual(['หมวดหมู่อื่นๆ']);
-  });
+  // หมวดที่ประเภทของตัวเองไม่ตรงกับกลุ่ม (กลุ่มชนะ) ต้องอยู่แถวเดียว ไม่แตกเป็นสองแถวที่ key ซ้ำกัน
 
 });
 
@@ -269,6 +198,32 @@ describe('CalendarView hiding categories', () => {
     expect(chip('ค่าเช่า').textContent).toContain('฿6,000.00');
     expect(btnLabel('ดูรายละเอียดวันที่ 1').closest('.group')!.textContent).not.toContain('ค่าห้อง');
     expect(allocRow('NEED')).toBe('฿900.00 (3%)');
+  });
+
+  it('a section header hides every category under it, and shows them again', () => {
+    mount(props());
+    click(sectionHead('NEED'));
+    expect(chip('ค่าเช่า').getAttribute('aria-pressed')).toBe('false');
+    expect(chip('ค่าไฟ').getAttribute('aria-pressed')).toBe('false');
+    expect(chip('หนัง').getAttribute('aria-pressed')).toBe('true');
+    expect(allocRow('NEED')).toBe('฿0.00 (0%)');
+    expect(text()).toContain('ซ่อน 2 หมวดหมู่');
+    click(sectionHead('NEED'));
+    expect(chip('ค่าเช่า').getAttribute('aria-pressed')).toBe('true');
+    expect(text()).not.toContain('ซ่อน');
+  });
+
+  it('a category split over NEED and WANT hides only the part whose row was clicked', () => {
+    mount(props({ transactions: [...TXS, tx('x', '2026-11-04', 300, { category_id: 'c_rent', allocation_type: 'want' })] }));
+    const wantRent = [...sectionHead('WANT').closest('[data-section]')!.querySelectorAll<HTMLButtonElement>('button[data-cat-row]')]
+      .find(b => b.querySelector('[data-cat-name]')!.textContent === 'ค่าเช่า')!;
+    const needBefore = allocRow('NEED')!.split(' ')[0];
+    click(wantRent);
+    expect(allocRow('NEED')!.split(' ')[0]).toBe(needBefore);
+    expect(allocRow('WANT')!.split(' ')[0]).toBe('฿300.00');
+    expect(breakdown('WANT')).toEqual(['ค่าเช่า฿300.00', 'หนัง฿300.00']);
+    expect(chip('ค่าเช่า').getAttribute('aria-pressed')).toBe('true'); // the NEED row
+    expect(pill('▼')).toBe('▼ ฿7,200.00');
   });
 
   it('clicking again shows it; "แสดงทั้งหมด" clears every hidden one', () => {
@@ -323,46 +278,22 @@ describe('CalendarView allocation (จำเป็น + ตามใจ + เง
   });
 
   it('breakdown: invested rows plus what is still unused, under SAVE', () => {
-    localStorage.setItem(STORAGE_KEYS.CALENDAR_LEGEND_LAYOUT, 'grouped');
     mount(props());
-    expect(breakdown('SAVE')).toEqual(['ยังไม่ได้ใช้ (กระแสเงินสด)฿20,800.00', 'ทอง (ลงทุน)฿2,000.00']);
-    expect(breakdown('NEED')).toEqual(['ค่าเช่า (บ้าน)฿6,000.00', 'ค่าไฟ (บ้าน)฿900.00']);
-    expect(breakdown('WANT')).toEqual(['หนัง (บันเทิง)฿300.00']);
+    expect(breakdown('SAVE')).toEqual(['ยังไม่ได้ใช้฿20,800.00', 'ทอง฿2,000.00']);
+    expect(breakdown('NEED')).toEqual(['ค่าเช่า฿6,000.00', 'ค่าไฟ฿900.00']);
+    expect(breakdown('WANT')).toEqual(['หนัง฿300.00']);
   });
 
-  it('amount sort orders the breakdown by amount', () => {
-    localStorage.setItem(STORAGE_KEYS.CALENDAR_LEGEND_LAYOUT, 'grouped');
-    localStorage.setItem(STORAGE_KEYS.CALENDAR_LEGEND_SORT, 'amount');
-    mount(props({ transactions: [...TXS, tx('x', '2026-11-04', 9000, { category_id: 'c_elec' })] }));
-    expect(breakdown('NEED')).toEqual(['ค่าไฟ (บ้าน)฿9,900.00', 'ค่าเช่า (บ้าน)฿6,000.00']);
-    expect(breakdown('SAVE')[0]).toBe('ยังไม่ได้ใช้ (กระแสเงินสด)฿11,800.00');
-  });
-
-  it('breakdown structure order: group, then category order, then name', () => {
-    localStorage.setItem(STORAGE_KEYS.CALENDAR_LEGEND_LAYOUT, 'grouped');
-    const cats = [
-      cat('a', { name: 'ข', cashflowGroup: 'g_need', order_index: 1 }),
-      cat('b', { name: 'ก', cashflowGroup: 'g_need', order_index: 1 }),
-      cat('c', { name: 'ค', cashflowGroup: 'g_need', order_index: 0 }),
-      cat('d', { name: 'ง', cashflowGroup: 'g_x', order_index: 0, allocation_type: 'need' }),
-      cat('e', { name: 'จ', cashflowGroup: 'g_need', order_index: undefined }),
-    ];
-    const txs = cats.map(c => tx(c.id, '2026-11-02', 10, { category_id: c.id, allocation_type: 'need' }));
-    mount(props({ categories: cats, transactions: txs }));
-    expect(breakdown('NEED')).toEqual(['ค (บ้าน)฿10.00', 'ก (บ้าน)฿10.00', 'ข (บ้าน)฿10.00', 'จ (บ้าน)฿10.00', 'ง (หมวดหมู่อื่นๆ)฿10.00']);
-  });
-
-  it('investing more than what is left (old money) drops the breakdown', () => {
-    localStorage.setItem(STORAGE_KEYS.CALENDAR_LEGEND_LAYOUT, 'grouped');
+  it('investing more than what is left (old money) keeps the rows, with a note why they add up to more', () => {
     mount(props({ transactions: [tx('i', '2026-11-25', 1000, { category_id: 'c_sal' }), tx('g', '2026-11-05', 5000, { category_id: 'c_gold' })] }));
     expect(allocRow('SAVE')).toBe('฿1,000.00 (100%)');
-    expect(breakdown('SAVE')).toEqual([]);
+    expect(breakdown('SAVE')).toEqual(['ทอง฿5,000.00']);
+    expect(text()).toContain('ลงทุนมากกว่าเงินเหลือเดือนนี้');
   });
 
   it('investing exactly what is left lists it without an "unused" row', () => {
-    localStorage.setItem(STORAGE_KEYS.CALENDAR_LEGEND_LAYOUT, 'grouped');
     mount(props({ transactions: [tx('i', '2026-11-25', 1000, { category_id: 'c_sal' }), tx('g', '2026-11-05', 1000, { category_id: 'c_gold' })] }));
-    expect(breakdown('SAVE')).toEqual(['ทอง (ลงทุน)฿1,000.00']);
+    expect(breakdown('SAVE')).toEqual(['ทอง฿1,000.00']);
   });
 
   it('a deficit: no leftover, % of expenses', () => {

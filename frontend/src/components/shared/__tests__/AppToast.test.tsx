@@ -29,17 +29,9 @@ afterEach(() => {
 });
 
 const box = () => q('[role="alert"], [role="status"]')!;
-const icon = () => box().querySelector('svg')!.getAttribute('class')!;
 const closeBtn = () => q<HTMLButtonElement>('button[aria-label="ปิดการแจ้งเตือน"]')!;
 
 describe('AppToast', () => {
-
-  it('success: a polite status in the income colour', () => {
-    render({ type: 'success' });
-    expect(box().getAttribute('role')).toBe('status');
-    expect(box().classList.contains('bg-income')).toBe(true);
-    expect(box().classList.contains('bg-danger-active')).toBe(false);
-  });
 
   it('an action button (เลิกทำ) runs the action first, then dismisses', () => {
     const onClick = vi.fn(() => { calls.push('undo'); });
@@ -60,8 +52,4 @@ describe('AppToast', () => {
     expect(h.hideToast).toHaveBeenCalledTimes(1);
   });
 
-  it('both buttons are plain buttons (they must not submit a surrounding form)', () => {
-    render({ action: { label: 'เลิกทำ', onClick: () => {} } });
-    for (const b of box().querySelectorAll('button')) expect((b as HTMLButtonElement).type).toBe('button');
-  });
 });

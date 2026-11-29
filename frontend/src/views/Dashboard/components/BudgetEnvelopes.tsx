@@ -15,11 +15,11 @@ const baht = (satang: number) => formatBahtShort(Math.round(satang / 100));
 const LEVEL_BAR: Record<BudgetLevel, string> = { ok: '', warn: 'bg-warn', over: 'bg-danger' };
 const LEVEL_TEXT: Record<BudgetLevel, string> = { ok: 'text-ink-display', warn: 'text-warn', over: 'text-danger' };
 
-/** งบหลวมต่อเดือน/รอบ (เฉพาะกลุ่มที่ตั้งงบไว้ในหน้าตั้งค่า)
+/** งบหลวมต่อเดือน/รอบ (เฉพาะกลุ่มที่ตั้งงบไว้ในหน้าตั้งค่า) — คอลัมน์แนวตั้งข้างตัวชี้วัด ใน SummaryCards
  *  แสดงเฉพาะตอนเลือกดูเดือนเดียวหรือรอบเดียว — ช่วงหลายเดือน/ทั้งปีเทียบกับงบรายเดือนไม่ได้ จึงซ่อนทั้งแผง
  *  ใช้ `transactions` ของแดชบอร์ดตรงๆ: ตัวโหลดข้อมูลดึงย้อนหลังไว้ 3 เดือน/รอบอยู่แล้วเมื่อเลือกหน่วยเดียว (ค่าเฉลี่ยจึงไม่ต้องดึงเพิ่ม) */
 const BudgetEnvelopes = memo(function BudgetEnvelopes() {
-  const { transactions, categories, cashflowGroups = [], filterPeriod, getFilterLabel, showSkeleton: isLoading } = useDashboardContext();
+  const { transactions, categories, cashflowGroups = [], filterPeriod, showSkeleton: isLoading } = useDashboardContext();
   const { budgets } = useBudgets();
   const today = useToday();
   const visible = isSingleUnitPeriod(filterPeriod);
@@ -51,63 +51,62 @@ const BudgetEnvelopes = memo(function BudgetEnvelopes() {
   const hasPlan = [...(stats?.values() ?? [])].some((e) => e.planned > 0);
 
   return (
-    <section aria-label={`งบต่อ${unit}`} className="border border-line bg-surface">
-      <div className="flex items-center justify-between gap-3 px-4 py-1.5 border-b border-line">
-        <span className="text-[11px] font-black text-ink-muted">งบ · {getFilterLabel(filterPeriod)}</span>
-        <span className="flex items-center gap-3 text-[11px] text-ink-muted">
-          {pace != null && <span className="flex items-center gap-1" title="ถ้าแถบสีเลย ^ ไป แปลว่าใช้เงินเร็วกว่าเวลาที่ผ่านไป"><span aria-hidden="true" className="inline-block w-2 h-[6px] bg-ink-display [clip-path:polygon(50%_0,100%_100%,0_100%)]" />วันนี้ (ผ่านไป {Math.round(pace * 100)}% ของ{unit})</span>}
-          <span className="flex items-center gap-1"><span aria-hidden="true" className="inline-block w-1.5 h-1.5 rounded-full bg-ink-muted" />เฉลี่ย {AVG_UNITS} {unit}</span>
-          {hasPlan && <span>สีจาง = คาดการณ์จากรายการที่ลงล่วงหน้า</span>}
-        </span>
-      </div>
-      <ul className="divide-y divide-line">
+    <section aria-label={`งบต่อ${unit}`} className="flex flex-col h-full">
+      {/* one column per group, the bar fills from the bottom up to the budget at the top */}
+      <ul className="flex-1 grid grid-flow-col auto-cols-fr gap-px bg-line">
         {groups.map((group) => {
           const env = stats?.get(group.id);
           const usedPct = env ? Math.min(100, (env.spent / env.budget) * 100) : 0;
           const plannedPct = env ? Math.min(100 - usedPct, (env.planned / env.budget) * 100) : 0;
           const diff = env ? env.budget - env.spent : 0;
           return (
-            <li key={group.id} className="grid grid-cols-[170px_1fr_300px] items-center gap-4 px-4 py-2 min-h-[57px]">
-              <span className="flex items-center gap-2 min-w-0 text-[13px] font-bold text-ink-display">
+            <li key={group.id} className="flex flex-col items-center gap-2 min-w-0 px-2 py-3 text-center bg-canvas hover:bg-surface-hover">
+              <span className="flex items-center justify-center gap-1.5 w-full min-w-0 text-[13px] font-bold text-ink-display">
                 <CategoryGlyph icon={group.icon} color={readable(group.color)} size={14} className="shrink-0" />
                 <span className="truncate">{group.name}</span>
               </span>
               {env ? (
-                <span aria-hidden="true" className="relative block h-2 bg-surface-elevated">
-                  <span className={`absolute inset-y-0 left-0 ${LEVEL_BAR[env.level]}`} style={{ width: `${usedPct}%`, backgroundColor: env.level === 'ok' ? group.color ?? undefined : undefined }} />
-                  <span className="absolute inset-y-0" style={{ left: `${usedPct}%`, width: `${plannedPct}%`, backgroundColor: `color-mix(in srgb, ${group.color} 30%, transparent)` }} />
-                  {pace != null && (
-                    <span className="absolute top-full mt-0.5 -ml-1 w-2 h-[6px] bg-ink-display [clip-path:polygon(50%_0,100%_100%,0_100%)]" style={{ left: `${pace * 100}%` }} />
-                  )}
-                  {env.avg != null && env.avg > 0 && (
-                    <span className="absolute top-full mt-0.5 w-1.5 h-1.5 ml-[-3px] rounded-full bg-ink-muted" style={{ left: `${Math.min(100, (env.avg / env.budget) * 100)}%` }} />
-                  )}
+                <span className="tabular-nums text-[13px] font-bold leading-tight">
+                  <span>
+                    <span className={LEVEL_TEXT[env.level]}>{baht(env.spent)}</span>
+                    <span className="text-ink-muted"> / {baht(env.budget)}</span>
+                  </span>
                 </span>
               ) : (
-                <Shimmer className="h-2" />
+                <Shimmer className="h-4 w-20" />
               )}
               {env ? (
-                <span className="flex flex-col items-end gap-0.5 tabular-nums">
-                  <span className="text-[13px] font-bold text-ink-display">
-                    <span className={LEVEL_TEXT[env.level]}>{baht(env.spent)}</span>
-                    <span className="text-ink-muted"> / {baht(env.budget)}</span>{' '}
-                    <span className={`ml-1 text-[11px] font-semibold ${LEVEL_TEXT[env.level]}`}>
-                      {diff >= 0 ? `เหลือ ${baht(diff)}` : `เกิน ${baht(-diff)}`}
-                    </span>
-                  </span>
-                  <span className="text-[11px] text-ink-muted">
-                    {env.avg != null && <span title={`เฉลี่ยของ${unit}ก่อนหน้า`}>เฉลี่ย {env.avgUnits} {unit} {baht(env.avg)}</span>}
-                    {env.avg != null && env.planned > 0 && ' · '}
-                    {env.planned > 0 && <span>คาดการณ์อีก {baht(env.planned)}</span>}
-                  </span>
+                <span aria-hidden="true" className="relative block flex-1 w-8 min-h-[160px] bg-surface-elevated">
+                  <span className={`absolute inset-x-0 bottom-0 ${LEVEL_BAR[env.level]}`} style={{ height: `${usedPct}%`, backgroundColor: env.level === 'ok' ? group.color ?? undefined : undefined }} />
+                  <span className="absolute inset-x-0" style={{ bottom: `${usedPct}%`, height: `${plannedPct}%`, backgroundColor: `color-mix(in srgb, ${group.color} 30%, transparent)` }} />
+                  {pace != null && (
+                    <span className="absolute right-full mr-0.5 -mb-1 w-[6px] h-2 bg-ink-display [clip-path:polygon(0_0,100%_50%,0_100%)]" style={{ bottom: `${pace * 100}%` }} />
+                  )}
+                  {env.avg != null && env.avg > 0 && (
+                    <span className="absolute left-full ml-0.5 mb-[-3px] w-1.5 h-1.5 rounded-full bg-ink-muted" style={{ bottom: `${Math.min(100, (env.avg / env.budget) * 100)}%` }} />
+                  )}
                 </span>
               ) : (
-                <Shimmer className="h-8 w-48 justify-self-end" />
+                <Shimmer className="flex-1 w-8 min-h-[160px]" />
+              )}
+              {env && (
+                <span className="flex flex-col gap-0.5 w-full min-w-0 text-[11px] tabular-nums">
+                  <span className={`font-semibold ${LEVEL_TEXT[env.level]}`}>
+                    {diff >= 0 ? `เหลือ ${baht(diff)}` : `เกิน ${baht(-diff)}`}
+                  </span>
+                  {env.avg != null && <span className="text-ink-muted truncate" title={`เฉลี่ยของ${unit}ก่อนหน้า`}>เฉลี่ย {env.avgUnits} {unit} {baht(env.avg)}</span>}
+                  {env.planned > 0 && <span className="text-ink-muted truncate">คาดการณ์อีก {baht(env.planned)}</span>}
+                </span>
               )}
             </li>
           );
         })}
       </ul>
+      <div className="flex flex-col gap-1 px-4 py-2.5 border-t border-line text-[11px] text-ink-muted">
+        {pace != null && <span className="flex items-center gap-1.5" title="ถ้าแถบสีสูงเลย ▶ ไป แปลว่าใช้เงินเร็วกว่าเวลาที่ผ่านไป"><span aria-hidden="true" className="inline-block w-[6px] h-2 shrink-0 bg-ink-display [clip-path:polygon(0_0,100%_50%,0_100%)]" />วันนี้ (ผ่านไป {Math.round(pace * 100)}% ของ{unit})</span>}
+        <span className="flex items-center gap-1.5"><span aria-hidden="true" className="inline-block w-1.5 h-1.5 shrink-0 rounded-full bg-ink-muted" />เฉลี่ย {AVG_UNITS} {unit}</span>
+        {hasPlan && <span>สีจาง = คาดการณ์จากรายการที่ลงล่วงหน้า</span>}
+      </div>
     </section>
   );
 });

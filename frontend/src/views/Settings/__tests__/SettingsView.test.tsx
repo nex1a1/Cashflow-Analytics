@@ -5,7 +5,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import SettingsView, { SettingsViewProps } from '../index';
-import { click, flush, q, type } from '@/test-utils/dom';
+import { click, type } from '@/test-utils/dom';
 import { cat, dayType, grp } from './fixtures';
 import type { CashflowGroup } from '@/types';
 
@@ -61,8 +61,6 @@ const mount = (over: Partial<SettingsViewProps> = {}) => {
 };
 /** The card whose <h2> starts with this title. */
 const section = (title: string) => [...container!.querySelectorAll('h2')].find(h2 => h2.textContent!.startsWith(title))!.closest('div.overflow-hidden') as HTMLElement;
-const names = (title: string) => [...section(title).querySelectorAll<HTMLInputElement>('input[type="text"]')].map(i => i.value);
-const addBtn = (label: string) => [...container!.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent!.trim() === label)!;
 const call = (fnRef: unknown) => (fnRef as AnyMock);
 
 beforeEach(() => {

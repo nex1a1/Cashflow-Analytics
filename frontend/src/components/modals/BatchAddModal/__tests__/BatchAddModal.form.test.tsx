@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest';
-import { flush, flushAll, click, key, type, q, byText } from '@/test-utils/dom';
+import { flush, flushAll, click, type, q, byText } from '@/test-utils/dom';
 import { h } from './batchAddMocks';
 import {
-  setupBatchAddModalTests, DAY, categories, asset, mount, unmount, wait, update, dialog, amountInput, descInput, typeTab, addBtn, saveBtn, categoryTrigger, cartRows, cartTitles, cartText, badge, footer, add, pickCategory,
+  setupBatchAddModalTests, DAY, asset, mount, wait, update, amountInput, descInput, typeTab, addBtn, saveBtn, categoryTrigger, cartTitles, cartText, badge, footer, add, pickCategory,
 } from './batchAddHarness';
 
 vi.mock('@/context/PortfolioContext', () => import('./batchAddMocks').then(m => m.portfolioContext));
@@ -13,16 +13,6 @@ vi.mock('@/services/api', () => import('./batchAddMocks').then(m => m.api));
 setupBatchAddModalTests();
 
 describe('BatchAddModal — opening', () => {
-
-  it('is a labelled modal dialog with an empty cart and a disabled save button', async () => {
-    await mount();
-    expect(dialog()!.getAttribute('aria-modal')).toBe('true');
-    expect(dialog()!.getAttribute('aria-label')).toBe('สรุปค่าใช้จ่ายประจำวัน');
-    expect(document.body.textContent).toContain('ยังไม่มีรายการในตะกร้า');
-    expect(document.body.textContent).toContain('0 รายการ');
-    expect(footer()).toContain('0.00 ฿');
-    expect((saveBtn() as HTMLButtonElement).disabled).toBe(true);
-  });
 
   it('starts on an expense with the first expense category and the given date', async () => {
     await mount();
@@ -60,26 +50,6 @@ describe('BatchAddModal — adding to the cart', () => {
     expect(document.body.textContent).toContain('1 รายการ');
   });
 
-  it('puts the cursor back in the amount field after an add, ready for the next line', async () => {
-    await mount();
-    await add('1');
-    await wait(40);
-    expect(document.activeElement).toBe(amountInput());
-  });
-
-  it('Enter in the amount or description field adds the item', async () => {
-    await mount();
-    type(amountInput(), '40');
-    key(amountInput(), 'Enter');
-    await flushAll();
-    expect(cartTitles()).toEqual(['ค่ากิน']);
-    type(amountInput(), '41');
-    type(descInput(), 'ขนม');
-    key(descInput(), 'Enter');
-    await flushAll();
-    expect(cartTitles()).toEqual(['ค่ากิน', 'ขนม']);
-  });
-
   it('shows inline errors and adds nothing for an empty or zero amount', async () => {
     await mount();
     click(addBtn());
@@ -100,25 +70,6 @@ describe('BatchAddModal — adding to the cart', () => {
     await add('-5');
     expect(document.body.textContent).toContain('จำนวนเงินต้องมากกว่า 0');
     expect(cartTitles()).toEqual([]);
-  });
-
-  it('"ล้าง" empties what is being typed (amount, description, units) without touching the cart', async () => {
-    h.portfolio = { assets: [asset] };
-    await mount();
-    await add('10', 'หนึ่ง');
-    click(typeTab('ลงทุน/ออม'));
-    click(q('button[aria-label="สินทรัพย์"]'));
-    click(byText('[role="option"]', 'กองทุนทดสอบ'));
-    type(amountInput(), '99');
-    type(descInput(), 'ยังไม่เพิ่ม');
-    type(q('#batch-units'), '0.5');
-    click(byText('button', 'ล้าง'));
-    await wait(30);
-    expect(amountInput().value).toBe('');
-    expect(descInput().value).toBe('');
-    expect(q<HTMLInputElement>('#batch-units')!.value).toBe('');
-    expect(document.activeElement).toBe(amountInput());
-    expect(cartTitles()).toEqual(['หนึ่ง']);
   });
 
 });

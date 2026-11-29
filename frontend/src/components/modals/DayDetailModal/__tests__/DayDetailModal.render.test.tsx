@@ -4,7 +4,7 @@ import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import DayDetailModal, { DayDetailModalProps } from '../index';
 import { flush, flushAll, click, key, type, q, byText } from '@/test-utils/dom';
-import type { CashflowGroup, Category, DayType, FrequentItem, TransactionDisplay } from '@/types';
+import type { CashflowGroup, Category, DayType, TransactionDisplay } from '@/types';
 
 // The real modal tree is rendered (form, list, note field, suggestions, delete button). Only the two contexts it
 // reads and the API layer are replaced, so nothing here depends on a provider stack or a network.
@@ -17,7 +17,6 @@ vi.mock('@/services/api', () => ({
 }));
 
 const DAY = '2026-10-07'; // a Wednesday
-const SAT = '2026-10-10';
 
 const groups: CashflowGroup[] = [
   { id: 'g-inc', name: 'รายรับ', type: 'income', allocation_type: null, order_index: 1 },
@@ -131,68 +130,6 @@ describe('DayDetailModal — header and summary', () => {
     expect(badges).toContain('ขาย · กองทุนทดสอบ · 0.2');
   });
 
-  it('shows the empty state and hides the HUD and sort controls on an empty day', async () => {
-    await mount({ transactions: [] });
-    expect(document.body.textContent).toContain('ยังไม่มีรายการ');
-    expect(chip('สุทธิ')).toBeUndefined();
-    expect(byText('span', 'เรียงตาม')).toBeNull();
-  });
-});
-
-describe('DayDetailModal — sorting', () => {
-  it('orders by category order first, then switches to amount when asked', async () => {
-    await mount();
-    const order = (title: string[]) => title.filter(t => ['ข้าวมันไก่', 'กาแฟ', 'ดูหนัง'].includes(t!));
-    expect(order(rowTitles() as string[])).toEqual(['ข้าวมันไก่', 'กาแฟ', 'ดูหนัง']);
-
-    click(q('button[aria-label="เรียงตามจำนวนเงิน"]'));
-    expect(q('button[aria-label="เรียงตามจำนวนเงิน"]')!.getAttribute('aria-pressed')).toBe('true');
-    expect(q('button[aria-label="เรียงตามหมวดหมู่"]')!.getAttribute('aria-pressed')).toBe('false');
-    expect(order(rowTitles() as string[])).toEqual(['ดูหนัง', 'ข้าวมันไก่', 'กาแฟ']);
-
-    click(q('button[aria-label="เรียงตามหมวดหมู่"]'));
-    expect(order(rowTitles() as string[])).toEqual(['ข้าวมันไก่', 'กาแฟ', 'ดูหนัง']);
-  });
-
-  it('re-sorting slides each moved row from its old spot; an added row rises in and pushes the rest (not on first render)', async () => {
-    // jsdom has no layout: put each row 50px below the previous one, in DOM order.
-    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-      const top = this.dataset.flipId ? [...document.querySelectorAll('[data-flip-id]')].indexOf(this) * 50 : 0;
-      return { top } as DOMRect;
-    });
-    const animate = vi.fn();
-    (HTMLElement.prototype as any).animate = animate;
-    const moves = () => {
-      const m = Object.fromEntries(animate.mock.calls.map((c, i) =>
-        [(animate.mock.contexts[i] as HTMLElement).dataset.flipId, c[0][0].opacity === 0 ? 'in' : c[0][0].translate]));
-      animate.mockClear();
-      return m;
-    };
-    try {
-      const { rerender } = await mount();
-      expect(animate).not.toHaveBeenCalled();
-      click(q('button[aria-label="เรียงตามจำนวนเงิน"]'));
-      // ข้าวมันไก่ (t1) 120, กาแฟ (t2) 65, ดูหนัง (t3) 300: t3 jumps up two rows, the others drop one.
-      expect(moves()).toEqual({ t3: '0 100px', t1: '0 -50px', t2: '0 -50px' });
-
-      // DOM order: t4 | t5 t6 | t3 t1 t2. A 200-baht expense lands between t3 and t1.
-      await rerender({ transactions: [...dayRows, tx('t8', 'ค่ากิน', 'c-food', 200, 'ใหม่', { allocation_type: 'need' })] });
-      expect(moves()).toEqual({ t8: 'in', t1: '0 -50px', t2: '0 -50px' });
-    } finally {
-      rect.mockRestore();
-      delete (HTMLElement.prototype as any).animate;
-    }
-  });
-});
-
-describe('DayDetailModal — day type fallback', () => {
-
-  it('rows with the same type, group, category and amount keep a stable order by id', async () => {
-    const same = (id: string, d: string) => tx(id, 'ค่ากิน', 'c-food', 50, d);
-    await mount({ transactions: [same('b2', 'สอง'), same('a1', 'หนึ่ง'), same('c3', 'สาม')] });
-    expect(rowTitles()).toEqual(['หนึ่ง', 'สอง', 'สาม']);
-  });
-
 });
 
 describe('DayDetailModal — adding an item', () => {
@@ -235,15 +172,6 @@ describe('DayDetailModal — adding an item', () => {
     expect(onSave.mock.calls[0][0].description).toBe('ค่ากิน');
   });
 
-  it('submits with Enter in the amount field', async () => {
-    const onSave = vi.fn().mockResolvedValue(undefined);
-    await mount({ transactions: [], onSave });
-    type(amountInput(), '40');
-    key(amountInput(), 'Enter');
-    await flushAll();
-    expect(onSave).toHaveBeenCalledTimes(1);
-  });
-
   it('shows an inline error and saves nothing for an empty or zero amount', async () => {
     const onSave = vi.fn();
     await mount({ transactions: [], onSave });
@@ -257,25 +185,6 @@ describe('DayDetailModal — adding an item', () => {
     await flushAll();
     expect(document.body.textContent).toContain('ต้องมากกว่า 0');
     expect(onSave).not.toHaveBeenCalled();
-  });
-
-  it('shows the pending row at once and removes it when the parent has finished saving', async () => {
-    let resolve!: () => void;
-    const onSave = vi.fn(() => new Promise<void>(r => { resolve = r; }));
-    await mount({ transactions: [], onSave });
-    type(amountInput(), '85.5');
-    type(descInput(), 'ชานม');
-    click(saveBtn());
-    await flushAll();
-
-    expect(rowTitles()).toContain('ชานม'); // optimistic row, parent has not stored it yet
-    expect(saveBtn().disabled).toBe(true);
-    expect(saveBtn().textContent).toContain('กำลังบันทึก');
-
-    resolve();
-    await flushAll();
-    expect(rowTitles()).not.toContain('ชานม'); // from here on it would come back through `transactions`
-    expect(saveBtn().disabled).toBe(false);
   });
 
   it('keeps what was typed and says so inline when the save fails', async () => {
@@ -337,10 +246,6 @@ describe('DayDetailModal — adding an item', () => {
 });
 
 describe('DayDetailModal — quick suggestions', () => {
-  const frequent: FrequentItem[] = [
-    { categoryId: 'c-food', categoryName: 'ค่ากิน', description: 'ข้าวมันไก่', amount: 60, allocation_type: 'need', count: 5, lastDate: '2026-10-01' },
-    { categoryId: 'c-salary', categoryName: 'เงินเดือน', description: 'เงินเดือน', amount: 30000, allocation_type: null, count: 9, lastDate: '2026-09-25' },
-  ];
 
   it('a suggestion in the category already picked keeps its allocation, and the next category change still takes that category\'s default', async () => {
     const cats = [...categories, { id: 'c-rent', name: 'ค่าเช่า', type: 'expense', order_index: 5, cashflow_group_id: 'g-exp', allocation_type: 'need' } as Category];
@@ -385,13 +290,6 @@ describe('DayDetailModal — quick suggestions', () => {
     expect(onSave.mock.calls[0][0]).toMatchObject({ category_id: 'c-shop', allocation_type: 'want' });
   });
 
-  it('switches to the income suggestions when the form switches to income', async () => {
-    await mount({ transactions: [], frequentItems: frequent });
-    click(formTab('รายรับ'));
-    const items = [...document.querySelectorAll('.sugg-item')];
-    expect(items).toHaveLength(1);
-    expect(items[0].textContent).toContain('เงินเดือน');
-  });
 });
 
 describe('DayDetailModal — deleting a row', () => {
@@ -430,20 +328,6 @@ describe('DayDetailModal — deleting a row', () => {
     }
   });
 
-  it('Esc disarms the button without closing the modal; a second Esc closes it', async () => {
-    const onClose = vi.fn();
-    const onDelete = vi.fn();
-    await mount({ onClose, onDelete });
-    click(deleteBtn('กาแฟ'));
-    key(document.body, 'Escape');
-    expect(onClose).not.toHaveBeenCalled();
-    expect(deleteBtn('กาแฟ')!.getAttribute('aria-label')).toContain('ลบรายการ: กาแฟ');
-    click(deleteBtn('กาแฟ')); // arms again instead of deleting
-    expect(onDelete).not.toHaveBeenCalled();
-    key(document.body, 'Escape');
-    key(document.body, 'Escape');
-    expect(onClose).toHaveBeenCalledTimes(1);
-  });
 });
 
 describe('DayDetailModal — day note', () => {

@@ -113,6 +113,25 @@ describe('computeCoreAnalytics — a month still in progress', () => {
       vi.useRealTimers();
     }
   });
+
+  it('rows entered ahead of today stay out of the per-day averages', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 2, 10, 12));
+    try {
+      const r = computeCoreAnalytics({
+        transactions: [...transactions, tx('8', '2026-03-20', 'c_food', 5000), tx('9', '2026-03-25', 'c_fun', 3000)],
+        categories, cashflowGroups: groups, filterPeriod: '2026-03',
+        hideFixedExpenses: false, hideWantExpenses: false, dashboardCategory: 'ALL',
+      });
+      expect(r.totals.expense).toBe(9000); // the month's total still counts them
+      expect(r.adjustedDailyAvg).toBeCloseTo(1000 / 10);
+      expect(r.livingDailyAvg).toBeCloseTo(1000 / 10);
+      expect(r.dailyWorkdayAvg).toBeCloseTo(800 / 7);
+      expect(r.habitNeedSoFar + r.habitWantSoFar).toBe(1000); // the 8,000 entered ahead is left out
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe('computeCoreAnalytics — a year with months still ahead', () => {

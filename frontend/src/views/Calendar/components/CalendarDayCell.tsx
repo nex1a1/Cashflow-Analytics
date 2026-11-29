@@ -10,6 +10,15 @@ import { DEFAULT_NOTE_ICON } from '@/constants/categoryIcons';
 import { CALENDAR_HEAT_CHIP, CALENDAR_HEAT_COLORS, getCalendarHeatLevel } from '../utils/calendarHeat';
 
 import { tc } from '@/constants/theme';
+
+/** ชื่อรายการในช่องแคบ: ตัดวงเล็บ (รุ่น/รายละเอียดย่อย) ออกให้เหลือชื่อหลัก — ชื่อเต็มยังอยู่ใน title; ถ้าตัดแล้วว่างใช้ชื่อเดิม */
+export function shortTxLabel(text: string): string {
+  const short = text.replace(/\s*[(\[（][^)\]）]*[)\]）]?/g, ' ').replace(/\s+/g, ' ').trim();
+  return short || text;
+}
+
+/** A 6-week month gets rows 5/6 as tall (and one row of items fewer per day), so it is no taller than a 5-week one. */
+export const CELL_MIN_H = { normal: 'min-h-[120px] 2xl:min-h-[145px]', dense: 'min-h-[100px] 2xl:min-h-[121px]' } as const;
 export interface CalendarDayCellProps {
   day: number | string;
   data?: {
@@ -38,6 +47,8 @@ export interface CalendarDayCellProps {
   alignRight?: boolean;
   /** the day's rows are still loading: pulse bars instead of an empty body */
   loading?: boolean;
+  /** a 6-week month: a shorter cell with one item fewer, the rest under "+N" */
+  dense?: boolean;
 }
 
 const CalendarDayCell = memo(function CalendarDayCell({
@@ -48,7 +59,8 @@ const CalendarDayCell = memo(function CalendarDayCell({
   monthEdgeLeft = false,
   popUp = false,
   alignRight = false,
-  loading = false
+  loading = false,
+  dense = false
 }: CalendarDayCellProps): React.ReactElement {
   const list = useMenu();
   const dayNum = Number(dateStr.slice(8, 10));
@@ -72,7 +84,8 @@ const CalendarDayCell = memo(function CalendarDayCell({
   const displayedInc = cellData.incItems.slice(0, 1);
   const hiddenIncCount = Math.max(0, cellData.incItems.length - 1);
 
-  const maxExp = displayedInc.length > 0 ? 3 : 4;
+  const maxItems = dense ? 3 : 4;
+  const maxExp = displayedInc.length > 0 ? maxItems - 1 : maxItems;
   const displayedExp = cellData.items.slice(0, maxExp);
   const hiddenExpCount = Math.max(0, cellData.items.length - maxExp);
 
@@ -87,7 +100,7 @@ const CalendarDayCell = memo(function CalendarDayCell({
     <div
       ref={list.rootRef}
       onClick={() => onSelectDate(dateStr)}
-      className={`min-w-0 min-h-[120px] 2xl:min-h-[145px] flex flex-col relative group select-none border-b border-line/30 ${cellBg} ${list.open ? 'z-50' : ''} hover:bg-surface-hover cursor-pointer transition-none`}
+      className={`min-w-0 ${CELL_MIN_H[dense ? 'dense' : 'normal']} flex flex-col relative group select-none border-b border-line/30 ${cellBg} ${list.open ? 'z-50' : ''} hover:bg-surface-hover cursor-pointer transition-none`}
     >
       {heat >= 2 && (
         <div className="absolute inset-0 pointer-events-none" style={{ backgroundColor: CALENDAR_HEAT_COLORS[heat] }} />
@@ -112,7 +125,8 @@ const CalendarDayCell = memo(function CalendarDayCell({
 
       {/* Header ของแต่ละวัน (วันที่ + ตัวเลือกประเภทวัน) */}
       <div className="flex items-center justify-between gap-1.5 px-2 py-1.5 shrink-0 border-b z-30 relative border-line/30 bg-surface/50">
-        <div className="flex items-center gap-1.5 flex-1 min-w-0">
+        {/* เลขวัน + ช่องป้าย/ปุ่ม + ไม่ยอมหด: ที่ไม่พอให้โน้ตหายก่อน แล้วค่อยตัดชื่อประเภทวัน (DayTypeSelect มี truncate + title) */}
+        <div className="flex items-center gap-1.5 shrink-0">
           {/* ตัวเลขวันเป็นปุ่ม: ทางเข้ารายละเอียดวันสำหรับคีย์บอร์ด (ทั้งช่องยังคลิกได้ด้วยเมาส์) */}
           <button
             type="button"
@@ -123,29 +137,36 @@ const CalendarDayCell = memo(function CalendarDayCell({
           >
             {day}
           </button>
-          {isPayDay && (
-            <span
-              className="flex items-center justify-center w-5 h-5 text-income bg-income/10 rounded-sm shrink-0"
-              title={`วันที่ ${PAY_DAY} วันเงินเดือนเข้า (เริ่มรอบใหม่)`}
-              aria-label={`วันที่ ${PAY_DAY} วันเงินเดือนเข้า`}
-            >
-              <Banknote className="w-3.5 h-3.5" />
+          {/* ป้ายวันเงินเดือนกับปุ่ม + ใช้ช่องเดียวกัน (hover แล้ว + ขึ้นแทนป้าย): ช่องแคบ ถ้าเรียงกันสามชิ้น + จะล้นไปทับ DayTypeSelect */}
+          {(isPayDay || handleOpenAddModal) && (
+            <span className="relative flex items-center justify-center w-5 h-5 shrink-0">
+              {isPayDay && (
+                <span
+                  className={`flex items-center justify-center w-5 h-5 text-income bg-income/10 rounded-sm ${handleOpenAddModal ? 'group-hover:opacity-0 group-focus-within:opacity-0' : ''}`}
+                  title={`วันที่ ${PAY_DAY} วันเงินเดือนเข้า (เริ่มรอบใหม่)`}
+                  aria-label={`วันที่ ${PAY_DAY} วันเงินเดือนเข้า`}
+                >
+                  <Banknote className="w-3.5 h-3.5" />
+                </span>
+              )}
+              {handleOpenAddModal && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleOpenAddModal(dateStr);
+                  }}
+                  className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 focus-visible:opacity-100 group-focus-within:opacity-100 text-accent-ink hover:text-ink-display transition-none cursor-pointer"
+                  title="เพิ่มรายการวันนี้"
+                  aria-label={`เพิ่มรายการวันที่ ${day}`}
+                >
+                  <PlusCircle className="w-4 h-4" />
+                </button>
+              )}
             </span>
           )}
-          {handleOpenAddModal && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                handleOpenAddModal(dateStr);
-              }}
-              className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 text-accent-ink hover:text-ink-display transition-none cursor-pointer"
-              title="เพิ่มรายการวันนี้"
-              aria-label={`เพิ่มรายการวันที่ ${day}`}
-            >
-              <PlusCircle className="w-4 h-4" />
-            </button>
-          )}
+        </div>
+        <div className="flex items-center flex-1 min-w-0">
           {/* โน้ตประจำวัน: ไอคอน + ข้อความกินที่ว่างที่เหลือข้างเลขวัน ยาวเกินตัดด้วย … (ข้อความเต็มดูได้ที่ title)
               ตัดเฉพาะแนวนอน (overflow-x-clip) เหมือน .truncate ใน index.css — overflow-hidden จะตัดสระ/วรรณยุกต์ไทยที่ล้นบรรทัด leading-none */}
           {note && (
@@ -162,7 +183,6 @@ const CalendarDayCell = memo(function CalendarDayCell({
           dayTypeConfig={dayTypeConfig}
           dateStr={dateStr}
           size="xs"
-          className="shrink-0"
         />
       </div>
 
@@ -205,11 +225,11 @@ const CalendarDayCell = memo(function CalendarDayCell({
             <div
               key={`inc_${tx.id}`}
               className="flex items-center gap-1.5 min-w-0 text-[11px] leading-tight py-0.5 group/tx"
-              title={`${tx.description} — ${formatBaht(tx.amount)}`}
+              title={`${tx.description || tx.category} — ${formatBaht(tx.amount)}`}
             >
               <div className="w-[3px] h-3.5 rounded-full shrink-0" style={{ backgroundColor: color }} />
               <span className="truncate min-w-0 font-medium text-ink-soft flex-1 group-hover/tx:text-ink-display transition-none">
-                {tx.description || tx.category}
+                {shortTxLabel(tx.description || tx.category)}
               </span>
               <span className="font-bold shrink-0 ml-1 pr-0.5 text-income tabular-nums tracking-tight">
                 +{formatAmount(tx.amount)}
@@ -225,11 +245,11 @@ const CalendarDayCell = memo(function CalendarDayCell({
             <div
               key={`exp_${tx.id}`}
               className="flex items-center gap-1.5 min-w-0 text-[11px] leading-tight py-0.5 group/tx"
-              title={`${tx.description} — ${formatBaht(tx.amount)}`}
+              title={`${tx.description || tx.category} — ${formatBaht(tx.amount)}`}
             >
               <div className="w-[3px] h-3.5 rounded-full shrink-0" style={{ backgroundColor: color }} />
               <span className="truncate min-w-0 font-medium text-ink-soft flex-1 group-hover/tx:text-ink-display transition-none">
-                {tx.description || tx.category}
+                {shortTxLabel(tx.description || tx.category)}
               </span>
               <span className={`font-bold shrink-0 ml-1 pr-0.5 tabular-nums tracking-tight ${tx.group_type === 'savings' ? 'text-savings' : 'text-expense'}`}>
                 {formatAmount(tx.amount)}

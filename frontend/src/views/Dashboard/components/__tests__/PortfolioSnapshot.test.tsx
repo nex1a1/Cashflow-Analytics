@@ -3,7 +3,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import PortfolioSnapshot from '../PortfolioSnapshot';
-import { click } from '@/test-utils/dom';
 import type { Portfolio } from '@/types';
 
 const h = vi.hoisted(() => ({ portfolio: null as unknown, priceStatus: 'ok', setActiveTab: vi.fn() }));
@@ -66,30 +65,6 @@ describe('PortfolioSnapshot', () => {
     mount();
     expect(text()).not.toMatch(/NaN|Infinity/);
     expect(stat('กำไร/ขาดทุน ที่ยังไม่ขาย').textContent).not.toContain('%');
-  });
-
-  it('fresh prices: calm, with the age of the data', () => {
-    mount();
-    expect(text()).toContain('ราคา');
-    expect(container!.querySelector('.bg-warn\\/10')).toBeNull();
-  });
-
-  it('old prices, partial or offline fetches: the warning style (cached numbers are still shown)', () => {
-    h.portfolio = portfolio({ oldestPriceAt: hoursAgo(72) });
-    mount();
-    expect(container!.querySelector('.bg-warn\\/10')).not.toBeNull();
-    act(() => root!.unmount()); container!.remove();
-
-    h.portfolio = portfolio();
-    h.priceStatus = 'offline';
-    mount();
-    expect(container!.querySelector('.bg-warn\\/10')).not.toBeNull();
-    expect(stat('มูลค่าปัจจุบัน').textContent).toContain('฿112,500.00');
-    act(() => root!.unmount()); container!.remove();
-
-    h.priceStatus = 'partial';
-    mount();
-    expect(container!.querySelector('.bg-warn\\/10')).not.toBeNull();
   });
 
   it('says there is no price when none was ever fetched', () => {

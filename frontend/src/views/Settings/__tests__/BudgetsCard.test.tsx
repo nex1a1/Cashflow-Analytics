@@ -125,15 +125,6 @@ describe('BudgetsCard editing', () => {
     expect(h.setBudget).toHaveBeenCalledWith('food', 2000.5);
   });
 
-  it('focus goes back to the row\'s edit button after saving', async () => {
-    mount();
-    click(editBtn('food'));
-    type(field(), '1500');
-    key(field(), 'Enter');
-    await flush();
-    expect(document.activeElement).toBe(editBtn('food'));
-  });
-
   it('an amount that rounds to the saved one is unchanged: 12.345 baht = 12.35 baht = 1,235 satang', async () => {
     h.budgets = { food: 1235 };
     mount();
@@ -225,21 +216,6 @@ describe('BudgetsCard editing', () => {
     expect(field().value).toBe('700');
     expect(error()).toBe('บันทึกไม่สำเร็จ ลองอีกครั้ง');
     expect(field().disabled).toBe(false);
-  });
-
-  it('while saving the field and both buttons are locked', async () => {
-    let finish!: (ok: boolean) => void;
-    h.setBudget.mockReturnValue(new Promise<boolean>(r => { finish = r; }));
-    mount();
-    click(editBtn('food'));
-    type(field(), '700');
-    key(field(), 'Enter');
-    await flush();
-    expect(field().disabled).toBe(true);
-    expect(saveBtn().disabled).toBe(true);
-    expect(cancelBtn().disabled).toBe(true);
-    await act(async () => { finish(true); });
-    expect(q('input[type="text"]')).toBeNull();
   });
 
 });

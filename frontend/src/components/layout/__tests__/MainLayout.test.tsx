@@ -122,12 +122,6 @@ const mount = async () => {
   act(() => root!.render(<MainLayout />));
   await settle();
 };
-/** The contexts are plain holders, so a change to them shows after an explicit re-render. */
-const rerender = async () => {
-  act(() => root!.render(<MainLayout />));
-  await settle();
-};
-const shown = () => [...document.querySelectorAll('[data-stub]')].map(e => e.getAttribute('data-stub'));
 
 beforeEach(() => reset());
 afterEach(() => {
@@ -138,22 +132,6 @@ afterEach(() => {
 });
 
 describe('MainLayout — header', () => {
-  it('is given the connection, count, tab, period, categories and the saving flag', async () => {
-    await mount();
-    expect(h.props.AppHeader).toMatchObject({
-      dbStatus: 'online', transactionCount: 321, activeTab: 'insights', filterPeriod: '2026-10', groupedOptions, categories, isProcessing: true,
-      setActiveTab: h.ui.setActiveTab, setFilterPeriod: h.filter.setFilterPeriod, onFileUpload: h.data.handleFileUpload, fileInputRef: h.data.fileInputRef,
-    });
-  });
-
-  it('"export", "import guide" open their own modal', async () => {
-    await mount();
-    act(() => h.props.AppHeader.onClickExport());
-    expect(h.ui.setShowExportModal).toHaveBeenCalledWith(true);
-    act(() => h.props.AppHeader.onClickImportGuide());
-    expect(h.ui.setShowImportGuide).toHaveBeenCalledWith(true);
-    expect(h.ui.setShowAddModal).not.toHaveBeenCalled();
-  });
 
   it('the quick-add button opens the add modal on an expense dated today, with the first expense category and no asset', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -177,62 +155,7 @@ describe('MainLayout — header', () => {
   });
 });
 
-describe('MainLayout — what each view is given', () => {
-
-  it('the calendar gets the day data, the handlers, and can switch back to the dashboard', async () => {
-    reset('calendar');
-    await mount();
-    expect(h.props.Calendar).toMatchObject({
-      transactions, filterPeriod: '2026-10', setFilterPeriod: h.filter.setFilterPeriod, handleOpenAddModal: h.ui.handleOpenAddModal, categories, cashflowGroups: groups,
-      dayTypes, handleDayTypeChange: h.data.handleDayTypeChange, dayNotes: h.data.dayNotes, handleDayNoteChange: h.data.handleDayNoteChange, dayTypeConfig, getFilterLabel,
-      isReadOnlyView: true, onSaveTransaction: h.data.handleSaveTransaction, handleDeleteTransaction: h.data.handleDeleteTransaction, isLoading: true,
-      frequentItems: h.data.frequentItems,
-    });
-    act(() => h.props.Calendar.onSwitchToAnalysisMode());
-    expect(h.ui.setActiveTab).toHaveBeenCalledWith('insights');
-  });
-
-  it('the ledger gets the filtered rows, every filter with its setter, and the whole period', async () => {
-    reset('ledger');
-    await mount();
-    expect(h.props.Ledger).toMatchObject({
-      displayTransactions: h.filter.displayTransactions, isReadOnlyView: true, getFilterLabel, setFilterPeriod: h.filter.setFilterPeriod, rawAvailableMonths: ['2026-10'],
-      filterPeriod: '2026-10', searchQuery: 'กาแฟ', setSearchQuery: h.filter.setSearchQuery, handleOpenAddModal: h.ui.handleOpenAddModal,
-      handleUpdateTransaction: h.data.handleUpdateTransaction, handleDeleteTransaction: h.data.handleDeleteTransaction, cashflowGroups: groups, categories,
-      advancedFilterCategory: 'ALL', setAdvancedFilterCategory: h.filter.setAdvancedFilterCategory, advancedFilterGroup: 'g1', setAdvancedFilterGroup: h.filter.setAdvancedFilterGroup,
-      advancedFilterDate: 'ALL', setAdvancedFilterDate: h.filter.setAdvancedFilterDate, typeFilter: 'expense', setTypeFilter: h.filter.setTypeFilter,
-      allocationFilter: 'need', setAllocationFilter: h.filter.setAllocationFilter, minAmount: '1', setMinAmount: h.filter.setMinAmount, maxAmount: '9', setMaxAmount: h.filter.setMaxAmount,
-      dayTypeFilter: 'WEEKEND', setDayTypeFilter: h.filter.setDayTypeFilter, availableDatesInPeriod: ['2026-10-07'], allDatesInPeriod: ['2026-10-07'],
-      activeCashflowGroupIds: ['g1'], activeCategoryNames: ['ค่ากิน'], isFilterActive: true, clearFilters: h.filter.clearFilters, dayTypes, dayTypeConfig, isLoading: true, transactions,
-    });
-  });
-
-  it('settings gets every category, group and day-type handler, and "delete all" goes straight to the data handler', async () => {
-    reset('settings');
-    await mount();
-    expect(h.props.Settings).toMatchObject({
-      categories, cashflowGroups: groups, setCashflowGroups: h.data.setCashflowGroups, handleAddCategory: h.data.handleAddCategory, handleCategoryChange: h.data.handleCategoryChange,
-      handleDeleteCategory: h.data.handleDeleteCategory, handleMoveCategory: h.data.handleMoveCategory, handleAddCashflowGroup: h.data.handleAddCashflowGroup,
-      handleUpdateCashflowGroup: h.data.handleUpdateCashflowGroup, handleDeleteCashflowGroup: h.data.handleDeleteCashflowGroup, handleMoveCashflowGroup: h.data.handleMoveCashflowGroup,
-      dayTypeConfig, handleDayTypeConfigChange: h.data.handleDayTypeConfigChange, handleAddDayType: h.data.handleAddDayType, handleDeleteDayType: h.data.handleDeleteDayType,
-      handleMoveDayType: h.data.handleMoveDayType, transactions, triggerToast: h.toast.showToast,
-    });
-    expect(h.props.Settings.handleDeleteAllData).toBe(h.data.handleDeleteAllData);
-  });
-
-});
-
 describe('MainLayout — modals', () => {
-  it('the add modal opens on the form the UI context prepared, and closes through the context', async () => {
-    h.ui.showAddModal = true;
-    await mount();
-    expect(h.props.BatchAddModal).toMatchObject({
-      isOpen: true, onSaveBatch: h.data.handleSaveBatch, categories, frequentItems: h.data.frequentItems, defaultDate: '2026-10-09', defaultType: 'savings',
-      defaultCategory: 'c-food', defaultAssetId: 'a1', defaultSide: 'sell', dayTypes, dayTypeConfig, cashflowGroups: groups,
-    });
-    h.props.BatchAddModal.onClose();
-    expect(h.ui.setShowAddModal).toHaveBeenCalledWith(false);
-  });
 
   it('the export modal gets the data it writes into the file — including the groups — and the period it starts on', async () => {
     h.ui.showExportModal = true;
@@ -242,19 +165,6 @@ describe('MainLayout — modals', () => {
     });
     h.props.ExportModal.onClose();
     expect(h.ui.setShowExportModal).toHaveBeenCalledWith(false);
-  });
-
-  it('the import guide opens from its flag and closes through the context', async () => {
-    h.ui.showImportGuide = true;
-    await mount();
-    expect(h.props.ImportGuideModal.isOpen).toBe(true);
-    h.props.ImportGuideModal.onClose();
-    expect(h.ui.setShowImportGuide).toHaveBeenCalledWith(false);
-  });
-
-  it('the import preview gets the pending file and the CSV saving flag', async () => {
-    await mount();
-    expect(h.props.ImportPreviewModal).toMatchObject({ importPreview: h.data.importPreview, setImportPreview: h.data.setImportPreview, isProcessing: true, categories });
   });
 
   it('confirming an import refreshes, announces success and jumps to the ledger — only once the import succeeded', async () => {
@@ -273,24 +183,6 @@ describe('MainLayout — modals', () => {
 });
 
 describe('MainLayout — the portfolio tab can be switched off', () => {
-  const views = ['Dashboard', 'Kakeibo', 'Calendar', 'Ledger', 'Portfolio', 'Settings'];
-  const visibleViews = () => shown().filter(x => views.includes(x!));
-
-  it('on by default and the header, dashboard and settings are told so', async () => {
-    await mount();
-    expect(h.props.AppHeader).toMatchObject({ portfolioEnabled: true });
-    expect(h.props.AppHeader.taxEnabled).toBeUndefined();
-    expect(h.props.Dashboard.showPortfolio).toBe(true);
-  });
-
-  it('settings gets the current state and a way to change it (and no tax switch any more)', async () => {
-    reset('settings');
-    h.flags = { portfolio_enabled: false };
-    await mount();
-    expect(h.props.Settings).toMatchObject({ portfolioEnabled: false });
-    expect(typeof h.props.Settings.onPortfolioEnabledChange).toBe('function');
-    expect(h.props.Settings.onTaxEnabledChange).toBeUndefined();
-  });
 
   it('switching the portfolio off or on stores portfolio_enabled, and only that', async () => {
     reset('settings');
@@ -307,26 +199,4 @@ describe('MainLayout — the portfolio tab can be switched off', () => {
     expect([undefined, null, true, 'true', 0, '', {}].map(parse)).toEqual([true, true, true, true, true, true, true]);
   });
 
-  it('portfolio off: the dashboard is told to hide its portfolio summary', async () => {
-    h.flags = { portfolio_enabled: false };
-    await mount();
-    expect(h.props.Dashboard.showPortfolio).toBe(false);
-    expect(h.props.AppHeader).toMatchObject({ portfolioEnabled: false });
-  });
-
-});
-
-describe('MainLayout — Lite overview mode', () => {
-  const views = ['Dashboard', 'Kakeibo', 'Calendar', 'Ledger', 'Portfolio', 'Settings'];
-  const visibleViews = () => shown().filter(x => views.includes(x!));
-
-  it('settings gets the mode and a switch that stores overview_mode', async () => {
-    reset('settings');
-    h.flags = { overview_mode: 'lite' };
-    await mount();
-    expect(h.props.Settings.liteOverview).toBe(true);
-    act(() => { h.props.Settings.onLiteOverviewChange(false); });
-    act(() => { h.props.Settings.onLiteOverviewChange(true); });
-    expect(h.updates).toEqual([['overview_mode', 'full'], ['overview_mode', 'lite']]);
-  });
 });

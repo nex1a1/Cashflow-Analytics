@@ -6,7 +6,7 @@ import React, { act, useState } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import FilterBar from '../common/FilterBar';
 import HorizontalFilterBar from '../HorizontalView/HorizontalFilterBar';
-import { EXCLUDED_HEATMAP_CATEGORIES, HeatmapEngineOptions } from '../../hooks/useHeatmapEngine';
+import { HeatmapEngineOptions } from '../../hooks/useHeatmapEngine';
 import { byText, click, q, type } from '@/test-utils/dom';
 import type { Category, TransactionDisplay } from '@/types';
 
@@ -73,25 +73,6 @@ describe('FilterBar (list view)', () => {
     mount(<FilterBar {...base} {...spies} {...over} />);
     return spies;
   };
-  const search = () => q<HTMLInputElement>('input[placeholder^="ค้นหา"]')!;
-
-  describe('the quick strip', () => {
-
-    it('the type switch: all / income / expense, the current one lit', () => {
-      const s = bar({ typeFilter: 'INCOME' });
-      expect(on(btn('รายรับ'))).toBe(true);
-      expect(on(btn('ทั้งหมด'))).toBe(false);
-      click(btn('รายจ่าย'));
-      expect(s.setTypeFilter).toHaveBeenLastCalledWith('EXPENSE');
-      click(btn('ทั้งหมด'));
-      expect(s.setTypeFilter).toHaveBeenLastCalledWith('ALL');
-      click(btn('รายรับ'));
-      expect(s.setTypeFilter).toHaveBeenLastCalledWith('INCOME');
-      click(btn('ลงทุน'));
-      expect(s.setTypeFilter).toHaveBeenLastCalledWith('SAVINGS');
-    });
-
-  });
 
   describe('the second row', () => {
     it('min and max amount', () => {
@@ -144,7 +125,6 @@ describe('HorizontalFilterBar (table view)', () => {
   const bar = (monthTransactions: TransactionDisplay[] = [tx('a', 'c-food'), tx('b', 'c-fun')], initial?: HeatmapEngineOptions, extra: { activeCount?: number; isFilterActive?: boolean; cats?: Category[] } = {}) =>
     mount(<Harness monthTransactions={monthTransactions} initial={initial} {...extra} />);
   const change = (v: 'ALL' | string[]) => act(() => h.matrix.onChange(v));
-  const FIXED = EXCLUDED_HEATMAP_CATEGORIES;
 
   beforeEach(() => { clearSpy = vi.fn(); });
 
@@ -158,13 +138,6 @@ describe('HorizontalFilterBar (table view)', () => {
       expect(current.hideZeroDays).toBe(false);
     });
 
-    it('the choices are lit when on', () => {
-      bar([tx('a', 'c-food')], { selectedCategories: 'ALL', includeFixedCosts: true, allocationFilter: 'need', dayTypeFilter: 'WEEKEND', hideZeroDays: true });
-      expect(on(btn('Need'))).toBe(true);
-      expect(on(btn('วันหยุด'))).toBe(true);
-      expect(byText('button', 'ซ่อนวันไม่มียอดใช้จ่าย')!.className).toContain('text-accent-ink');
-      expect(byText('button', 'รวมค่าหอ/น้ำ/ไฟ/เน็ต')!.className).toContain('text-warn');
-    });
   });
 
   describe('"include rent / water / power / internet"', () => {

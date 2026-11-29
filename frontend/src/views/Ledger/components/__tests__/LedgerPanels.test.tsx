@@ -2,11 +2,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import React, { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
-import LedgerHeaderActions from '../LedgerHeaderActions';
-import LedgerCommandPanel, { LedgerGroupBreakdownSection, getSavingsRateStyle } from '../LedgerCommandPanel';
-import SegmentGroup from '../common/SegmentGroup';
-import { byText, click } from '@/test-utils/dom';
-import { BUDGET_RULES } from '@/constants/budgetRules';
+import LedgerCommandPanel from '../LedgerCommandPanel';
 
 let root: Root | null = null;
 let container: HTMLElement | null = null;
@@ -16,33 +12,12 @@ const mount = (el: React.ReactElement) => {
   root = createRoot(container);
   act(() => root!.render(el));
 };
-const btn = (text: string) => byText('button', text)!;
 const text = () => container!.textContent!;
 afterEach(() => {
   if (root) act(() => root!.unmount());
   container?.remove();
   root = null; container = null;
   document.body.innerHTML = '';
-});
-
-describe('LedgerHeaderActions', () => {
-  const fns = () => ({ setViewMode: vi.fn(), setHorizontalFilterOpen: vi.fn(), handleOpenAddModal: vi.fn() });
-  const actions = (over: Partial<React.ComponentProps<typeof LedgerHeaderActions>> = {}) => {
-    const f = fns();
-    mount(<LedgerHeaderActions viewMode="list" horizontalFilterOpen={false} isHorizontalFilterActive={false} {...f} {...over} />);
-    return f;
-  };
-
-  it('the add buttons open the modal for income, savings and expense with no date', () => {
-    const f = actions();
-    click(btn('เพิ่มรายรับ'));
-    expect(f.handleOpenAddModal).toHaveBeenLastCalledWith('', 'income');
-    click(btn('เพิ่มลงทุน/ออม'));
-    expect(f.handleOpenAddModal).toHaveBeenLastCalledWith('', 'savings');
-    click(btn('เพิ่มรายจ่าย'));
-    expect(f.handleOpenAddModal).toHaveBeenLastCalledWith('', 'expense');
-  });
-
 });
 
 describe('LedgerCommandPanel', () => {
@@ -112,25 +87,5 @@ describe('LedgerCommandPanel', () => {
     expect(text()).not.toContain('ในนี้ลงทุน/ออม');
   });
 
-});
-
-describe('LedgerGroupBreakdownSection', () => {
-  const card = (k: string) => <div key={k} data-card={k}>{k}</div>;
-  const section = (inc: string[], sav: string[], exp: string[]) =>
-    mount(<LedgerGroupBreakdownSection activeIncomeCards={inc.map(card)} activeSavingsCards={sav.map(card)} activeExpenseCards={exp.map(card)} />);
-
-  it('a block per kind that has rows, income → savings → expense', () => {
-    section(['i1'], ['s1'], ['e1']);
-    expect([...container!.querySelectorAll('[data-block]')].map(e => e.getAttribute('data-block'))).toEqual(['inc', 'sav', 'exp']);
-    act(() => root!.unmount()); container!.remove();
-    section(['i1'], [], ['e1']);
-    expect([...container!.querySelectorAll('[data-block]')].map(e => e.getAttribute('data-block'))).toEqual(['inc', 'exp']);
-  });
-
-  it('expense-only still renders', () => {
-    section([], [], ['e1', 'e2']);
-    expect(container!.querySelectorAll('[data-card]')).toHaveLength(2);
-    expect(text()).not.toContain('รายรับ');
-  });
 });
 

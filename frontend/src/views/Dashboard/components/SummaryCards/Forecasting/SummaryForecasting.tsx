@@ -254,7 +254,8 @@ export const SummaryForecasting = memo(({ analytics, showSkeleton }: SummaryFore
               </div>
               <div className="flex justify-between text-[11px] font-mono text-neutral-400">
                 <span>ใช้อยู่ {actualSafePaceRatio.toFixed(0)}% ของที่ใช้ได้</span>
-                <span>เหลืออีก {remainingDays} วัน</span>
+                {/* The day count already sits in the status bar; this slot says why "ตอนนี้ใช้" is below the plain daily average. */}
+                <span>{hasOneOff ? 'ไม่รวมของเป็นก้อน' : `เหลืออีก ${remainingDays} วัน`}</span>
               </div>
             </div>
           </div>

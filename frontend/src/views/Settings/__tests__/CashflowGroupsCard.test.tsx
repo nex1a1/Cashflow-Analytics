@@ -23,7 +23,6 @@ const mount = (p: Partial<CashflowGroupsCardProps> = {}) => {
   root = createRoot(container);
   render();
 };
-const rows = () => [...container!.querySelectorAll<HTMLElement>('.group\\/cg')];
 const nameInputs = () => [...container!.querySelectorAll<HTMLInputElement>('input[type="text"]')];
 const btn = (label: string) => container!.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
 const typeBtns = () => [...container!.querySelectorAll<HTMLButtonElement>('button[aria-label="ประเภทกลุ่ม"]')];

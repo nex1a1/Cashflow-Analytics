@@ -71,7 +71,6 @@ const mount = (over: Partial<LedgerViewProps> = {}) => {
 const btn = (text: string) => byText('button', text)!;
 const text = () => container!.textContent!;
 const filterToggle = () => [...document.querySelectorAll('button')].find(b => b.textContent!.startsWith('ตัวกรอง'))!;
-const tableRows = () => container!.querySelectorAll('tbody tr');
 
 beforeEach(() => Object.values(fn).forEach(f => f.mockClear()));
 afterEach(() => {

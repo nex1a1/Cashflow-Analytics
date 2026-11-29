@@ -2,7 +2,6 @@
 import { describe, it, expect } from 'vitest';
 import { renderHook } from '@/test-utils/renderHook';
 import { useFilteredMaps } from '../useFilteredMaps';
-import { toCycleKey } from '@/utils/payCycle';
 import type { CashflowGroup, Category, TransactionDisplay } from '@/types';
 import type { Analytics } from '../types';
 

@@ -12,7 +12,6 @@ import TopTransactions from './components/TopTransactions';
 import ActivityTimeline from './components/ActivityTimeline';
 import CashflowTable from './components/CashflowTable';
 import PortfolioSnapshot from './components/PortfolioSnapshot';
-import BudgetEnvelopes from './components/BudgetEnvelopes';
 import { effectiveChartGroupBy, isDailyChartAllowed } from '@/utils/chartGrouping';
 import { TransactionDisplay, Category, CashflowGroup, DayType } from '../../types';
 
@@ -108,7 +107,6 @@ export default function DashboardView(props: DashboardViewProps) {
 
         <div className="flex flex-col gap-4 w-full">
           <SummaryCards />
-          <BudgetEnvelopes />
           {props.showPortfolio !== false && <PortfolioSnapshot />}
           <ExpenseProportion />
         </div>

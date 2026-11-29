@@ -5,7 +5,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import AllocationSelect, { AllocationSelectProps } from '../AllocationSelect';
-import { click } from '@/test-utils/dom';
 
 let root: Root;
 let onChange: AnyMock;
@@ -14,7 +13,6 @@ let parentClick: AnyMock;
 const render = (p: Partial<AllocationSelectProps> = {}) =>
   act(() => root.render(<div onClick={parentClick}><AllocationSelect onChange={onChange} {...p} /></div>));
 const radios = () => [...document.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
-const press = (el: Element, key: string) => act(() => { el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); });
 
 beforeEach(() => {
   onChange = vi.fn();

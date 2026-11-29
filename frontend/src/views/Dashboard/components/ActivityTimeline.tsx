@@ -1,19 +1,22 @@
-import React, { useState, useMemo, useCallback, useRef, useLayoutEffect } from 'react';
+import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { 
-  CalendarClock, CalendarDays, Flame, Info, TableProperties 
-} from 'lucide-react';
+import { CalendarClock, CalendarDays, Flame } from 'lucide-react';
 import { useDashboardContext } from '../context/DashboardContext';
 import useToday from '@/hooks/useToday';
 import { DayType } from '@/types';
 import { THAI_MONTHS_SHORT, formatMoney } from '@/utils/formatters';
+import { buildDateSequence, parseDateStrToObj } from '@/utils/dateHelpers';
+import { resolveDefaultDayTypeId } from '@/views/Calendar/utils/calendarPeriodHelpers';
+import { transactionService } from '@/services/api';
+import { latestOnly } from '@/utils/latestOnly';
+import { isSingleUnitPeriod } from '@/utils/payCycle';
+import { calculateGlobalMaxThreshold } from '@/utils/analyticsAggregation';
 
 import { tc, readable } from '@/constants/theme';
 import { PanelTitle } from './panelParts';
 
 // ─── TYPES & INTERFACES ──────────────────────────────────────────
 export type TimelineViewMode = 'dayType' | 'heatmap';
-export type TimelineLayoutMode = 'github' | 'calendar';
 
 export interface TimelineTooltipState {
   active: boolean;
@@ -22,22 +25,19 @@ export interface TimelineTooltipState {
   dateDisplay: string;
   dayType: DayType | null;
   amount: number;
+  hasSpend: boolean;
 }
 
-export interface DayDetails {
-  displayStr: string;
-  dayType: DayType;
-  amount: number;
-  dayOfWeek: number;
-}
-
-// ─── CONSTANTS & PALETTE (Ferrari Editorial) ───────────────────
+// ─── CONSTANTS ───────────────────────────────────────────────────
 const THAI_DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'] as const;
-const THAI_DAYS_MINI = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'] as const;
-// GitHub layout: week columns a month label needs before the next one (16px cell + 1px gap each)
+/** Months the strip shows before the selected period's last month, and after it (the month ahead, so the future shows;
+ *  only for a single month or cycle, a quarter / half / year ends where it ends). */
+export const MONTHS_BEFORE = 11;
+export const MONTHS_AFTER = 1;
+// Week columns a month label needs before the next one (14px cell + 2px gap each)
 const MONTH_LABEL_MIN_WEEKS = 3;
+const CELL = 'w-3.5 h-3.5';
 
-// Ferrari Editorial Thermal Scale: near-black -> deep zinc -> bronze -> racing orange -> Rosso Corsa
 // Spend-intensity ramp: surface → expense in 5 equal steps (level 1 = barely any spend).
 const mixHex = (a: string, b: string, t: number) =>
   '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
@@ -63,135 +63,128 @@ export const getHeatmapColor = (level: number): string => {
   return HEATMAP_SHADES[level - 1] || HEATMAP_SHADES[0];
 };
 
-// ─── SUB-COMPONENT: TimelineModeToggle ─────────────────────────
-interface TimelineModeToggleProps {
-  viewMode: TimelineViewMode;
-  setViewMode: (mode: TimelineViewMode) => void;
-}
+const isoOf = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-const TimelineModeToggle: React.FC<TimelineModeToggleProps> = ({ viewMode, setViewMode }) => {
-  const modeButtons: Array<{ id: TimelineViewMode; label: string; icon: React.ComponentType<{ className?: string }>; color: string }> = [
-    { id: 'dayType', label: 'ประเภทวัน', icon: CalendarDays, color: 'text-accent-ink' },
-    { id: 'heatmap', label: 'ระดับการจ่าย', icon: Flame, color: 'text-orange-400' }
-  ];
-
-  return (
-    <div className="relative grid grid-cols-[1fr_1fr] p-1 rounded-none border shadow-xs bg-surface border-line-strong">
-      <span aria-hidden className="m-slide absolute inset-y-1 left-1 w-[calc((100%-8px)/2)] shadow-xs bg-surface-elevated/60"
-        style={{ translate: viewMode === 'heatmap' ? '100% 0' : '0 0' }} />
-      {modeButtons.map((btn) => {
-        const Icon = btn.icon;
-        const isActive = viewMode === btn.id;
-        return (
-          <button
-            key={btn.id}
-            type="button"
-            aria-pressed={isActive}
-            onClick={() => setViewMode(btn.id)}
-            className={`relative z-10 flex items-center justify-center gap-1.5 px-3 py-1.5 text-[11px] font-bold rounded-none transition-colors duration-200 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-accent-ink ${
-              isActive ? btn.color : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <Icon className="w-3.5 h-3.5" /> 
-            <span>{btn.label}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
+/**
+ * First and last day the strip draws: from MONTHS_BEFORE months before the period's last month (or from the period's
+ * first day, when the period is longer, e.g. "all") to the end of the month after it with `withNextMonth`
+ * (a single month or cycle), otherwise to the period's last day.
+ */
+export const stripRange = (firstDay: string, lastDay: string, withNextMonth: boolean): { start: string; end: string } => {
+  const [y, m] = lastDay.split('-').map(Number);
+  const from = isoOf(new Date(y, m - 1 - MONTHS_BEFORE, 1));
+  return {
+    start: firstDay < from ? firstDay : from,
+    end: withNextMonth ? isoOf(new Date(y, m + MONTHS_AFTER, 0)) : lastDay,
+  };
 };
 
-// ─── SUB-COMPONENT: TimelineDayTypeLegend ──────────────────────
-interface TimelineDayTypeLegendProps {
-  dayTypeConfig: DayType[];
-  dayTypeCounts: Record<string, number>;
-}
+/** The strip's weeks: Sunday-first columns from the week holding `startDay` to `endDay`; days after `endDay` stay null. */
+export const buildStripWeeks = (startDay: string, endDay: string): { days: (string | null)[]; monthLabel: string | null }[] => {
+  const end = parseDateStrToObj(endDay);
+  const start = parseDateStrToObj(startDay);
+  start.setDate(start.getDate() - start.getDay());
+  const dates = buildDateSequence(start, end);
+  const weeks: { days: (string | null)[]; monthLabel: string | null }[] = [];
+  for (let i = 0; i < dates.length; i += 7) {
+    const days: (string | null)[] = dates.slice(i, i + 7);
+    while (days.length < 7) days.push(null);
+    // label the week a month starts in (and the very first week)
+    const first = days.find((d) => d && (d.endsWith('-01') || i === 0)) ?? null;
+    let monthLabel: string | null = null;
+    if (first) {
+      monthLabel = `${THAI_MONTHS_SHORT[Number(first.slice(5, 7)) - 1]} ${first.slice(2, 4)}`;
+      // a label is ~3 columns wide: drop the earlier (stub-month) label if this one would overlap it
+      for (let w = weeks.length - 1; w >= 0 && weeks.length - w < MONTH_LABEL_MIN_WEEKS; w--) weeks[w].monthLabel = null;
+    }
+    weeks.push({ days, monthLabel });
+  }
+  return weeks;
+};
 
-const TimelineDayTypeLegend: React.FC<TimelineDayTypeLegendProps> = ({ dayTypeConfig, dayTypeCounts }) => {
-  const totalDays = useMemo(
-    () => Object.values(dayTypeCounts || {}).reduce((acc, count) => acc + (Number(count) || 0), 0),
-    [dayTypeCounts]
-  );
-  
+/** A strip longer than the panel (e.g. "all") scrolls sideways and opens at its latest end; a no-op when it fits. */
+const scrollToLatest = (el: HTMLDivElement | null) => {
+  if (el) el.scrollLeft = el.scrollWidth;
+};
+
+const displayDate = (dateStr: string) => {
+  const [y, m, d] = dateStr.split('-');
+  return `${THAI_DAYS[parseDateStrToObj(dateStr).getDay()]} ${+d} ${THAI_MONTHS_SHORT[+m - 1]} ${y.slice(2)}`;
+};
+
+// ─── SUB-COMPONENT: TimelineModeToggle ─────────────────────────
+const MODE_BUTTONS: Array<{ id: TimelineViewMode; label: string; icon: React.ComponentType<{ className?: string }>; color: string }> = [
+  { id: 'dayType', label: 'ประเภทวัน', icon: CalendarDays, color: 'text-accent-ink' },
+  { id: 'heatmap', label: 'ระดับการจ่าย', icon: Flame, color: 'text-orange-400' },
+];
+
+const TimelineModeToggle = ({ viewMode, setViewMode }: { viewMode: TimelineViewMode; setViewMode: (mode: TimelineViewMode) => void }) => (
+  <div className="relative grid grid-cols-[1fr_1fr] p-0.5 shrink-0 rounded-none border bg-surface border-line-strong">
+    <span aria-hidden className="m-slide absolute inset-y-0.5 left-0.5 w-[calc((100%-4px)/2)] bg-surface-elevated/60"
+      style={{ translate: viewMode === 'heatmap' ? '100% 0' : '0 0' }} />
+    {MODE_BUTTONS.map((btn) => {
+      const Icon = btn.icon;
+      const isActive = viewMode === btn.id;
+      return (
+        <button
+          key={btn.id}
+          type="button"
+          aria-pressed={isActive}
+          onClick={() => setViewMode(btn.id)}
+          className={`relative z-10 flex items-center justify-center gap-1.5 px-2.5 py-1 text-[11px] font-bold rounded-none transition-colors duration-200 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-accent-ink ${
+            isActive ? btn.color : 'text-ink-muted hover:text-ink-display'
+          }`}
+        >
+          <Icon className="w-3.5 h-3.5" />
+          <span>{btn.label}</span>
+        </button>
+      );
+    })}
+  </div>
+);
+
+// ─── SUB-COMPONENT: legends (one line, in the header) ──────────
+const TimelineDayTypeLegend = ({ dayTypeConfig, dayTypeCounts }: { dayTypeConfig: DayType[]; dayTypeCounts: Record<string, number> }) => {
+  const totalDays = Object.values(dayTypeCounts || {}).reduce((acc, count) => acc + (Number(count) || 0), 0);
   return (
-    <div className="flex flex-col gap-1.5">
+    <div data-legend className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
       {dayTypeConfig
         .filter((dt) => (dayTypeCounts?.[dt.id] || 0) > 0)
         .map((dt) => {
           const count = dayTypeCounts[dt.id] || 0;
           const percentage = totalDays > 0 ? ((count / totalDays) * 100).toFixed(1) : '0.0';
           return (
-            <div key={dt.id} className="flex items-center justify-center gap-1.5">
-              <div
-                className="w-3 h-3 rounded-none shrink-0 shadow-xs border border-black/20"
-                style={{ backgroundColor: dt.color || '#475569' }} 
-              />
-              <span className="text-xs font-bold text-slate-400">
-                {dt.label} 
-                <span className="text-ink-body text-[11px] ml-1 tabular-nums">
-                  ({count} วัน / {percentage}%)
-                </span>
-              </span>
-            </div>
+            <span key={dt.id} className="flex items-center gap-1.5 text-[11px] font-semibold text-ink-body whitespace-nowrap">
+              <span aria-hidden="true" className="w-2.5 h-2.5 shrink-0" style={{ backgroundColor: dt.color || tc('ink-muted') }} />
+              {dt.label}
+              <span className="text-ink-muted tabular-nums">{count} วัน · {percentage}%</span>
+            </span>
           );
         })}
     </div>
   );
 };
 
-// ─── SUB-COMPONENT: TimelineHeatmapLegend ──────────────────────
-interface TimelineHeatmapLegendProps {
-  globalMaxThreshold: number;
-}
-
-const TimelineHeatmapLegend: React.FC<TimelineHeatmapLegendProps> = ({ globalMaxThreshold }) => {
-  return (
-    <div className="flex flex-col items-center gap-1">
-      <span className="text-[11px] font-bold text-slate-400">น้อย</span>
-      {[0, 1, 2, 3, 4, 5, 6].map((level) => (
-        <div
-          key={level}
-          className="w-3 h-3 rounded-none shrink-0 border"
-          style={{
-            backgroundColor: getHeatmapColor(level),
-            borderColor: level === 0 ? tc('line-strong') : 'transparent'
-          }}
-        />
-      ))}
-      <div className="flex items-center gap-1">
-        <span className="text-[11px] font-bold text-slate-400">มาก</span>
-        <div className="relative group/info cursor-help">
-          <Info className="w-3.5 h-3.5 text-slate-400" />
-          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 opacity-0 group-hover/info:opacity-100 pointer-events-none transition-opacity z-50 flex flex-col items-center invisible group-hover/info:visible">
-            <div className="text-left rounded-none py-2 px-3 text-[11px] font-medium shadow-2xl w-[190px] leading-relaxed bg-surface text-white border border-line-strong">
-              <p className="font-bold mb-1 text-orange-400">สีเทียบกับวันที่จ่ายมากที่สุด</p>
-              <p className="text-slate-300">
-                สีเข้มสุดคือยอดจ่ายต่อวันสูงสุดของคุณ ({formatMoney(globalMaxThreshold)} ฿)
-                สีจึงเทียบกันได้ทุกช่วงเวลา
-              </p>
-            </div>
-            <div className="w-0 h-0 border-l-[5px] border-l-transparent border-r-[5px] border-r-transparent border-t-[5px] border-t-surface" />
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-};
+const TimelineHeatmapLegend = ({ globalMaxThreshold }: { globalMaxThreshold: number }) => (
+  <div data-legend className="flex flex-wrap items-center gap-1.5 min-w-0 text-[11px] text-ink-muted">
+    <span className="font-semibold">น้อย</span>
+    {[0, 1, 2, 3, 4, 5, 6].map((level) => (
+      <span
+        key={level}
+        data-swatch
+        aria-hidden="true"
+        className="w-2.5 h-2.5 shrink-0 border"
+        style={{ backgroundColor: getHeatmapColor(level), borderColor: level === 0 ? tc('line-strong') : 'transparent' }}
+      />
+    ))}
+    <span className="font-semibold">มาก</span>
+    <span className="ml-1 tabular-nums" title="สเกลเต็มที่วันที่จ่ายมากกว่า 90% ของวันอื่น วันที่จ่ายหนักมากวันเดียวจึงไม่ทำให้วันอื่นจางหมด">· เต็มสเกล ≈ {formatMoney(globalMaxThreshold)} ฿/วัน</span>
+  </div>
+);
 
 // ─── SUB-COMPONENT: TimelineTooltip ────────────────────────────
-interface TimelineTooltipProps extends TimelineTooltipState {
-  viewMode: TimelineViewMode;
-}
-
-const TimelineTooltip: React.FC<TimelineTooltipProps> = ({
-  active,
-  x,
-  y,
-  dateDisplay,
-  amount,
-  dayType,
-  viewMode
-}) => {
+const TimelineTooltip = ({ active, x, y, dateDisplay, amount, dayType, hasSpend, viewMode }: TimelineTooltipState & { viewMode: TimelineViewMode }) => {
   if (!active) return null;
   return createPortal(
     <div
@@ -199,18 +192,18 @@ const TimelineTooltip: React.FC<TimelineTooltipProps> = ({
       style={{ left: x, top: Math.max(10, y - 6), transform: 'translate(-50%, -100%)' }}
     >
       <div className="flex flex-col items-center">
-        <div className="flex flex-col items-center text-center rounded-none py-2 px-3 text-[11px] font-bold shadow-2xl border min-w-[120px] bg-surface border-line-strong text-white">
-          <div className="text-slate-400 font-medium text-[11px] mb-1 uppercase">{dateDisplay}</div>
+        <div className="flex flex-col items-center text-center rounded-none py-2 px-3 text-[11px] font-bold shadow-2xl border min-w-[120px] bg-surface border-line-strong text-ink-display">
+          <div className="text-ink-muted font-medium text-[11px] mb-1">{dateDisplay}</div>
           {viewMode === 'dayType' ? (
             <div className="flex items-center justify-center gap-1.5" style={{ color: readable(dayType?.color || tc('gray-300')) }}>
               <div className="w-2 h-2 rounded-none shrink-0" style={{ backgroundColor: dayType?.color || tc('gray-300') }} />
               <span>{dayType?.label || 'ไม่มีข้อมูล'}</span>
             </div>
+          ) : !hasSpend ? (
+            <div className="text-ink-muted">ยังไม่มีข้อมูลยอด</div>
           ) : (
-            <div className={`flex flex-col items-center ${amount > 0 ? 'text-orange-400' : 'text-slate-400'}`}>
-              <div className="text-[13px] leading-none tabular-nums">
-                {amount > 0 ? `${formatMoney(amount)} ฿` : 'ไม่มีรายจ่าย'}
-              </div>
+            <div className={`text-[13px] leading-none tabular-nums ${amount > 0 ? 'text-orange-400' : 'text-ink-muted'}`}>
+              {amount > 0 ? `${formatMoney(amount)} ฿` : 'ไม่มีรายจ่าย'}
             </div>
           )}
         </div>
@@ -221,568 +214,209 @@ const TimelineTooltip: React.FC<TimelineTooltipProps> = ({
   );
 };
 
-// ─── SUB-COMPONENT: TimelineDayCell (High performance memoized) ─
+// ─── SUB-COMPONENT: TimelineDayCell ────────────────────────────
 interface TimelineDayCellProps {
   dateStr: string;
   isToday: boolean;
+  /** outside the selected period: drawn faint and left out of the tab order */
+  inPeriod: boolean;
+  /** after today (rows there are only a plan): muted inside the period, so a period still to come stays visible */
+  isFuture: boolean;
+  /** this day's spend is known (always inside the period; outside it once the year's rows have loaded) */
+  hasSpend: boolean;
   viewMode: TimelineViewMode;
   dayType?: DayType;
   amount: number;
   globalMaxThreshold: number;
   onHover: (e: React.MouseEvent | React.FocusEvent, dateStr: string) => void;
   onLeave: () => void;
-  className?: string;
 }
 
 const TimelineDayCell = React.memo<TimelineDayCellProps>(({
-  dateStr,
-  isToday,
-  viewMode,
-  dayType,
-  amount,
-  globalMaxThreshold,
-  onHover,
-  onLeave,
-  className = "w-4 h-4"
+  dateStr, isToday, inPeriod, isFuture, hasSpend, viewMode, dayType, amount, globalMaxThreshold, onHover, onLeave,
 }) => {
-  const level = getExpenseLevel(amount, globalMaxThreshold);
-  const backgroundColor = viewMode === 'heatmap' 
-    ? getHeatmapColor(level) 
+  const level = hasSpend ? getExpenseLevel(amount, globalMaxThreshold) : 0;
+  const backgroundColor = viewMode === 'heatmap'
+    ? (hasSpend ? getHeatmapColor(level) : tc('line'))
     : (dayType?.color || tc('line'));
 
-  const [y, m, d] = dateStr.split('-');
-  const dateObj = new Date(Number(y), +m - 1, Number(d));
-  const dayOfWeek = dateObj.getDay();
-  const displayStr = `${THAI_DAYS[dayOfWeek]} ${+d} ${THAI_MONTHS_SHORT[+m - 1]} ${y.slice(2)}`;
-
   let detailsText = 'ยอดรายจ่าย: ไม่มีรายจ่าย';
-  if (viewMode === 'dayType') {
-    detailsText = `ประเภทวัน: ${dayType?.label || 'ไม่มีข้อมูล'}`;
-  } else if (amount > 0) {
-    detailsText = `ยอดรายจ่าย: ${formatMoney(amount)} บาท`;
-  }
+  if (viewMode === 'dayType') detailsText = `ประเภทวัน: ${dayType?.label || 'ไม่มีข้อมูล'}`;
+  else if (!hasSpend) detailsText = 'ยังไม่มีข้อมูลยอด';
+  else if (amount > 0) detailsText = `ยอดรายจ่าย: ${formatMoney(amount)} บาท`;
 
-  const handleMouseEnter = useCallback((e: React.MouseEvent) => onHover(e, dateStr), [onHover, dateStr]);
-  const handleMouseLeave = useCallback(() => onLeave(), [onLeave]);
-  const handleFocus = useCallback((e: React.FocusEvent) => onHover(e, dateStr), [onHover, dateStr]);
+  const handleEnter = useCallback((e: React.MouseEvent | React.FocusEvent) => onHover(e, dateStr), [onHover, dateStr]);
 
   return (
     <button
       type="button"
-      tabIndex={0}
-      aria-label={`${displayStr}, ${detailsText}`}
-      className={`${className} rounded-none cursor-pointer border transition-[border-color,opacity] focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-accent-ink focus-visible:z-10 ${
-        isToday 
-          ? 'ring-1 ring-accent-ink z-10' 
-          : 'opacity-90 hover:opacity-100 hover:border-accent-ink hover:z-10'
-      }`}
-      style={{
-        backgroundColor,
-        borderColor: (viewMode === 'heatmap' && level === 0) ? tc('line') : 'transparent'
-      }}
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
-      onFocus={handleFocus}
-      onBlur={handleMouseLeave}
+      tabIndex={inPeriod ? 0 : -1}
+      data-in-period={inPeriod || undefined}
+      aria-label={`${displayDate(dateStr)}, ${detailsText}`}
+      className={`${CELL} rounded-none cursor-pointer border transition-[border-color,opacity] focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-accent-ink focus-visible:z-10 ${
+        isToday ? 'ring-1 ring-accent-ink z-10' : 'hover:border-accent-ink hover:z-10'
+      } ${!inPeriod ? 'opacity-30 hover:opacity-70' : isFuture ? 'opacity-55 hover:opacity-80' : ''}`}
+      style={{ backgroundColor, borderColor: (viewMode === 'heatmap' && hasSpend && level === 0) ? tc('line') : 'transparent' }}
+      onMouseEnter={handleEnter}
+      onMouseLeave={onLeave}
+      onFocus={handleEnter}
+      onBlur={onLeave}
     />
   );
 });
 
 TimelineDayCell.displayName = 'TimelineDayCell';
 
-/** GitHub layout cell + weekday-rail row size (the rail rows must match the cells) */
-const GITHUB_SIZE = { cell: "w-7 h-7", row: "h-7" } as const;
-
-/** Opens a sideways-scrolling strip at its latest (right) end; a no-op when it fits. */
-const scrollToLatest = (el: HTMLDivElement | null) => {
-  if (el) el.scrollLeft = el.scrollWidth;
-};
-
-// ─── SUB-COMPONENT: TimelineLayoutToggle ───────────────────────
-interface TimelineLayoutToggleProps {
-  layoutMode: TimelineLayoutMode;
-  setLayoutMode: (mode: TimelineLayoutMode) => void;
-}
-
-const TimelineLayoutToggle: React.FC<TimelineLayoutToggleProps> = ({ layoutMode, setLayoutMode }) => {
-  const layoutButtons: Array<{ id: TimelineLayoutMode; label: string; icon: React.ComponentType<{ className?: string }> }> = [
-    { id: 'github', label: 'GitHub แนวนอน', icon: TableProperties },
-    { id: 'calendar', label: 'ปฏิทินทั่วไป', icon: CalendarDays }
-  ];
-
-  return (
-    <div className="relative grid grid-cols-[1fr_1fr] p-1 rounded-none border shadow-xs bg-surface border-line-strong">
-      <span aria-hidden className="m-slide absolute inset-y-1 left-1 w-[calc((100%-8px)/2)] shadow-xs bg-surface-elevated/60"
-        style={{ translate: layoutMode === 'calendar' ? '100% 0' : '0 0' }} />
-      {layoutButtons.map((btn) => {
-        const Icon = btn.icon;
-        const isActive = layoutMode === btn.id;
-        return (
-          <button
-            key={btn.id}
-            type="button"
-            aria-pressed={isActive}
-            onClick={() => setLayoutMode(btn.id)}
-            className={`relative z-10 flex items-center justify-center gap-1.5 px-3 py-1.5 text-[11px] font-bold rounded-none transition-colors duration-200 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-accent-ink ${
-              isActive ? 'text-slate-100' : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <Icon className="w-3.5 h-3.5" /> 
-            <span>{btn.label}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
-};
-
 // ─── MAIN COMPONENT: ActivityTimeline ──────────────────────────
+/**
+ * A GitHub-style strip of the user's own day types: 11 months before the selected period's last month, plus the month
+ * after it for a single month or cycle
+ * (a longer period stretches it back to its first day), so one month and twelve look alike. The selected period is drawn
+ * bright up to today and muted after it; days outside it are faint. Day types are loaded for every date; the spending mode fetches the strip's rows itself the
+ * first time it is opened.
+ */
 export default function ActivityTimeline() {
-  const { analytics, dayTypeConfig, dayTypes, showSkeleton } = useDashboardContext();
+  const { analytics, dayTypeConfig, dayTypes, showSkeleton, filterPeriod } = useDashboardContext();
 
   const [viewMode, setViewMode] = useState<TimelineViewMode>('dayType');
-  const [layoutMode, setLayoutMode] = useState<TimelineLayoutMode>('github');
-
-  // The panel keeps one height whichever toggle is picked: the legend rail is pinned to the taller
-  // of its two modes (dayType / heatmap), and the grid to the taller of its two layouts
-  // (GitHub / calendar). Both measure invisible copies, never the pinned panels themselves.
-  const legendRailRef = useRef<HTMLDivElement>(null);
-  const hiddenLegendCloneRef = useRef<HTMLDivElement>(null);
-  const [legendHeight, setLegendHeight] = useState(0);
-
-  const gridPanelRef = useRef<HTMLDivElement>(null);
-  const liveGridRef = useRef<HTMLDivElement>(null);
-  const ghostGridRef = useRef<HTMLDivElement>(null);
-  const [gridHeight, setGridHeight] = useState(0);
-  const otherLayoutMode: TimelineLayoutMode = layoutMode === 'github' ? 'calendar' : 'github';
-
-  useLayoutEffect(() => {
-    setLegendHeight(hiddenLegendCloneRef.current?.offsetHeight || 0);
-  }, [showSkeleton, analytics.dayTypeCounts, dayTypeConfig]);
-
-  // Measures the contents, not the pinned panel, so a shorter period can shrink it again.
-  // Re-runs on resize: calendar cards wrap by width.
-  useLayoutEffect(() => {
-    const measure = () => {
-      const tallest = Math.max(liveGridRef.current?.offsetHeight || 0, ghostGridRef.current?.offsetHeight || 0);
-      // min-height is border-box: add the panel's own border so the contents get the full height
-      const css = panel ? getComputedStyle(panel) : null;
-      const border = css ? (Number.parseFloat(css.borderTopWidth) || 0) + (Number.parseFloat(css.borderBottomWidth) || 0) : 0;
-      setGridHeight(tallest ? tallest + border : 0);
-    };
-    const panel = gridPanelRef.current;
-    measure();
-    if (!panel || typeof ResizeObserver === 'undefined') return;
-    let lastWidth = panel.offsetWidth;
-    const ro = new ResizeObserver(() => {
-      if (panel.offsetWidth === lastWidth) return; // our own min-height change
-      lastWidth = panel.offsetWidth;
-      measure();
-    });
-    ro.observe(panel);
-    return () => ro.disconnect();
-  }, [layoutMode, showSkeleton, analytics.datesInPeriod]);
-
-  const [tooltip, setTooltip] = useState<TimelineTooltipState>({
-    active: false,
-    x: 0,
-    y: 0,
-    dateDisplay: '',
-    dayType: null,
-    amount: 0
-  });
+  const [tooltip, setTooltip] = useState<TimelineTooltipState>({ active: false, x: 0, y: 0, dateDisplay: '', dayType: null, amount: 0, hasSpend: true });
 
   const datesInPeriod = useMemo(() => analytics.datesInPeriod || [], [analytics.datesInPeriod]);
-  const dailyExpenses = useMemo(() => (analytics.dailyAllMap || {}) as Record<string, number>, [analytics.dailyAllMap]);
-  const globalMaxThreshold = (analytics.globalMaxThreshold as number) || 100;
   const datesInPeriodSet = useMemo(() => new Set(datesInPeriod), [datesInPeriod]);
-
-  // Local Timezone Today String (ป้องกันปัญหา UTC Shift)
   const todayStr = useToday();
 
-  // O(1) Map สำหรับ DayTypeConfig เพื่อลด Linear Search
-  const dayTypeMap = useMemo(() => {
-    const map = new Map<string, DayType>();
-    (dayTypeConfig || []).forEach(dt => map.set(dt.id, dt));
-    return map;
-  }, [dayTypeConfig]);
+  const lastDay = datesInPeriod.length ? datesInPeriod[datesInPeriod.length - 1] : '';
+  const { start: stripStart, end: stripEnd } = lastDay ? stripRange(datesInPeriod[0], lastDay, isSingleUnitPeriod(filterPeriod)) : { start: '', end: '' };
+  const weeks = useMemo(() => (stripStart ? buildStripWeeks(stripStart, stripEnd) : []), [stripStart, stripEnd]);
 
-  const defaultWorkday = useMemo(
-    () => dayTypeConfig?.find(t => t.name === 'workday') || dayTypeConfig?.[0],
-    [dayTypeConfig]
+  // The dashboard loads rows for the period (plus a little before it), so the spending mode fetches the strip's
+  // whole year itself, once it is opened. Best effort: until it arrives, or if it fails, only the period is coloured.
+  const [yearSpend, setYearSpend] = useState<{ key: string; byDay: Record<string, number> } | null>(null);
+  const beginFetch = useRef(latestOnly());
+  const yearKey = `${stripStart}_${stripEnd}`;
+  useEffect(() => {
+    if (viewMode !== 'heatmap' || !stripStart || yearSpend?.key === yearKey) return;
+    const isCurrent = beginFetch.current();
+    transactionService.getAll(stripStart, stripEnd).then((rows) => {
+      if (!isCurrent()) return;
+      const byDay: Record<string, number> = {};
+      for (const t of rows) {
+        if (t.group_type === 'income' || t.group_type === 'savings') continue;
+        byDay[t.date] = (byDay[t.date] || 0) + Number(t.amount);
+      }
+      setYearSpend({ key: yearKey, byDay });
+    }).catch(() => { /* keep the period-only colours */ });
+  }, [viewMode, stripStart, stripEnd, yearKey, yearSpend?.key]);
+
+  const year = yearSpend?.key === yearKey ? yearSpend.byDay : null;
+  const dailyExpenses = useMemo(
+    () => year ?? (analytics.dailyAllMap || {}) as Record<string, number>,
+    [year, analytics.dailyAllMap],
   );
-  const defaultHoliday = useMemo(
-    () => dayTypeConfig?.find(t => t.name === 'holiday') || dayTypeConfig?.[1] || dayTypeConfig?.[0],
-    [dayTypeConfig]
+  // one scale for the whole strip once the year is known, so a day reads the same in and out of the period
+  const globalMaxThreshold = useMemo(
+    () => (year ? calculateGlobalMaxThreshold(year) : (analytics.globalMaxThreshold as number)) || 100,
+    [year, analytics.globalMaxThreshold],
   );
+  const hasSpendOn = useCallback((dateStr: string) => year !== null || datesInPeriodSet.has(dateStr), [year, datesInPeriodSet]);
 
-  const weeks = useMemo(() => {
-    if (datesInPeriod.length === 0) return [];
-    const result: Array<{ days: (string | null)[]; monthLabel: string | null }> = [];
-    let currentWeek: (string | null)[] = new Array(7).fill(null);
-    let monthLabel: string | null = null;
+  const dayTypeMap = useMemo(() => new Map((dayTypeConfig || []).map(dt => [dt.id, dt])), [dayTypeConfig]);
 
-    datesInPeriod.forEach((dateStr, index) => {
-      const [y, m, d] = dateStr.split('-');
-      const dateObj = new Date(Number(y), +m - 1, Number(d));
-      const dayOfWeek = dateObj.getDay();
-
-      if (d === '01' || index === 0) {
-        monthLabel = `${THAI_MONTHS_SHORT[+m - 1]} ${y.slice(2)}`;
-      }
-      currentWeek[dayOfWeek] = dateStr;
-
-      if (dayOfWeek === 6 || index === datesInPeriod.length - 1) {
-        if (monthLabel) {
-          // A label is ~3 columns wide: drop the earlier (stub-month) label if this one would overlap it
-          for (let i = result.length - 1; i >= 0 && result.length - i < MONTH_LABEL_MIN_WEEKS; i--) {
-            result[i].monthLabel = null;
-          }
-        }
-        result.push({ days: [...currentWeek], monthLabel });
-        currentWeek = new Array(7).fill(null);
-        monthLabel = null;
-      }
-    });
-    return result;
-  }, [datesInPeriod]);
-
-  const calendarMonths = useMemo(() => {
-    if (datesInPeriod.length === 0) return [];
-    
-    const groups: Record<string, string[]> = {};
-    datesInPeriod.forEach(dateStr => {
-      const parts = dateStr.split('-');
-      if (parts.length < 2) return;
-      const key = `${parts[0]}-${parts[1]}`;
-      if (!groups[key]) {
-        groups[key] = [];
-      }
-      groups[key].push(dateStr);
-    });
-
-    const monthKeys = Object.keys(groups).sort((a, b) => a.localeCompare(b));
-
-    return monthKeys.map(key => {
-      const [yearStr, monthStr] = key.split('-');
-      const year = Number.parseInt(yearStr, 10);
-      const monthIdx = Number.parseInt(monthStr, 10) - 1;
-      
-      const firstDateObj = new Date(year, monthIdx, 1);
-      const startDayOfWeek = firstDateObj.getDay();
-      const totalDays = new Date(year, monthIdx + 1, 0).getDate();
-
-      const gridCells: (string | null)[] = [];
-      for (let i = 0; i < startDayOfWeek; i++) {
-        gridCells.push(null);
-      }
-      for (let dayNum = 1; dayNum <= totalDays; dayNum++) {
-        const dateStr = `${yearStr}-${monthStr}-${dayNum.toString().padStart(2, '0')}`;
-        gridCells.push(dateStr);
-      }
-
-      return {
-        key,
-        year,
-        monthIdx,
-        gridCells
-      };
-    });
-  }, [datesInPeriod]);
-
-  const getDayDetails = useCallback((dateStr: string): DayDetails => {
-    const [y, m, d] = dateStr.split('-');
-    const dateObj = new Date(Number(y), +m - 1, Number(d));
-    const dayOfWeek = dateObj.getDay();
-    const displayStr = `${THAI_DAYS[dayOfWeek]} ${+d} ${THAI_MONTHS_SHORT[+m - 1]} ${y.slice(2)}`;
-
-    const defaultDayType = (dayOfWeek === 0 || dayOfWeek === 6) ? defaultHoliday : defaultWorkday;
-    const configuredDayTypeId = dayTypes[dateStr]?.id || dayTypes[dateStr];
-    const dayType = (configuredDayTypeId ? dayTypeMap.get(configuredDayTypeId) : undefined) || defaultDayType || {
-      id: 'unknown',
-      name: 'unknown',
-      label: 'ทั่วไป',
-      color: tc('ink-muted'),
-      order_index: 0
-    };
-    const amount = dailyExpenses[dateStr] || 0;
-    return { displayStr, dayType, amount, dayOfWeek };
-  }, [dayTypeMap, dayTypes, dailyExpenses, defaultHoliday, defaultWorkday]);
+  const getDayType = useCallback((dateStr: string): DayType => {
+    const dow = parseDateStrToObj(dateStr).getDay();
+    const configuredId = dayTypes[dateStr]?.id || dayTypes[dateStr];
+    const id = configuredId || resolveDefaultDayTypeId(dayTypeConfig, dow === 0 || dow === 6);
+    return dayTypeMap.get(id) || { id: 'unknown', name: 'unknown', label: 'ทั่วไป', color: tc('ink-muted'), order_index: 0 } as DayType;
+  }, [dayTypeMap, dayTypes, dayTypeConfig]);
 
   const handleMouseEnter = useCallback((e: React.MouseEvent | React.FocusEvent, dateStr: string) => {
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const { displayStr, dayType, amount } = getDayDetails(dateStr);
-    const targetX = rect.left + rect.width / 2;
-    // Clamping to avoid viewport overflow
-    const clampedX = Math.max(70, Math.min(window.innerWidth - 70, targetX));
-    setTooltip({ 
-      active: true, 
-      x: clampedX, 
-      y: rect.top, 
-      dateDisplay: displayStr, 
-      dayType, 
-      amount 
+    const clampedX = Math.max(70, Math.min(window.innerWidth - 70, rect.left + rect.width / 2));
+    setTooltip({
+      active: true, x: clampedX, y: rect.top, dateDisplay: displayDate(dateStr),
+      dayType: getDayType(dateStr), amount: dailyExpenses[dateStr] || 0, hasSpend: hasSpendOn(dateStr),
     });
-  }, [getDayDetails]);
+  }, [getDayType, dailyExpenses, hasSpendOn]);
 
   const handleMouseLeave = useCallback(() => {
     setTooltip((prev) => ({ ...prev, active: false }));
   }, []);
 
-  if (!showSkeleton && (!analytics.dayTypeCounts || Object.keys(analytics.dayTypeCounts).length === 0)) {
-    return null;
-  }
-
-  // `ghost` draws the same boxes as plain divs (no buttons, no hooks for tests or a11y): it only
-  // exists so the hidden copy of the other layout can be measured.
-  const renderTimelineContent = (layout: TimelineLayoutMode, ghost = false) => {
-    if (showSkeleton) {
-      return (
-        <div className="py-12 px-3">
-          <div className="h-24 w-full rounded-none animate-pulse bg-surface-elevated" />
-        </div>
-      );
-    }
-
-    if (datesInPeriod.length === 0) {
-      return (
-        <div className="text-center text-slate-400 py-10 text-sm italic">
-          ไม่มีรายการในวันที่เลือก
-        </div>
-      );
-    }
-
-    if (layout === 'calendar') {
-      return (
-        <div className="p-3.5 w-full flex items-center justify-center overflow-x-auto custom-scrollbar">
-          <div className="flex flex-wrap items-start justify-center gap-2.5 max-w-[1022px] mx-auto">
-            {calendarMonths.map(month => (
-              <div key={month.key} className="border border-line bg-canvas px-2 pt-2 pb-2.5 flex flex-col items-center w-[162px] shrink-0 select-none shadow-xs">
-                {/* Month Title */}
-                <div className="text-[11.5px] font-black text-slate-200 uppercase mb-1.5 border-b border-line pb-1 w-full text-center flex items-center justify-center gap-1.5">
-                  <div className="w-[3.5px] h-[3.5px] bg-accent rounded-none shrink-0" />
-                  <span>{THAI_MONTHS_SHORT[month.monthIdx]} {month.year.toString().slice(-2)}</span>
-                </div>
-
-                {/* Week Day Header (Consistent Thai abbreviations) */}
-                <div className="grid grid-cols-7 gap-px mb-1 w-[146px]">
-                  {THAI_DAYS_MINI.map((day, i) => (
-                    <div key={day} className={`w-[20px] text-center text-[11px] font-black leading-tight ${i === 0 || i === 6 ? 'text-weekend' : 'text-slate-400'}`}>
-                      {day}
-                    </div>
-                  ))}
-                </div>
-
-                {/* Days Grid */}
-                <div className="grid grid-cols-7 gap-px bg-surface-elevated/30 w-[146px]">
-                  {month.gridCells.map((dateStr, idx) => {
-                    if (!dateStr) {
-                      return <div key={`empty-${month.key}-${idx}`} className="w-[20px] h-[20px] bg-transparent" />;
-                    }
-
-                    const inPeriod = datesInPeriodSet.has(dateStr);
-                    if (!inPeriod) {
-                      return <div key={dateStr} className="w-[20px] h-[20px] bg-surface/40 border border-line/10 opacity-20" />;
-                    }
-
-                    if (ghost) {
-                      return <div key={dateStr} className="w-[20px] h-[20px]" />;
-                    }
-
-                    const isToday = dateStr === todayStr;
-                    const { dayType, amount } = getDayDetails(dateStr);
-
-                    return (
-                      <div key={dateStr} className="w-[20px] h-[20px] flex items-center justify-center">
-                        <TimelineDayCell
-                          dateStr={dateStr}
-                          isToday={isToday}
-                          viewMode={viewMode}
-                          dayType={dayType}
-                          amount={amount}
-                          globalMaxThreshold={globalMaxThreshold}
-                          onHover={handleMouseEnter}
-                          onLeave={handleMouseLeave}
-                          className="w-full h-full"
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      );
-    }
-
-    // One strip, always: a long period scrolls sideways (opened at its latest end) instead of wrapping.
-    return (
-      <div
-        key={`${datesInPeriod[0]}_${datesInPeriod.length}`} // a new period remounts it, so it opens at its end again
-        ref={ghost ? undefined : scrollToLatest}
-        className="w-full flex justify-center-safe overflow-x-auto pb-4 pt-6 pr-3 custom-scrollbar"
-        style={{ scrollbarWidth: 'thin' }}
-      >
-        <div data-github-strip className="flex w-max gap-x-px pr-3">
-          {renderGithubStrip(weeks, GITHUB_SIZE, ghost)}
-        </div>
-      </div>
-    );
-  };
-
-  const renderGithubStrip = (
-    stripWeeks: typeof weeks,
-    size: typeof GITHUB_SIZE,
-    ghost: boolean,
-  ) => {
-    return (
-        <>
-          {/* Day Labels (Sticky) */}
-          <div 
-            className="flex flex-col gap-px shrink-0 sticky left-0 z-20 pl-3 pr-1.5 border-r border-line bg-surface select-none"
-          >
-            <div className="h-4" />
-            {THAI_DAYS.map((day, i) => (
-              <div
-                key={day}
-                data-day-label={ghost ? undefined : true}
-                className={`${size.row} flex items-center justify-end text-[11px] font-black ${
-                  i === 0 || i === 6 ? 'text-weekend' : 'text-slate-500'
-                }`}
-              >
-                {day}
-              </div>
-            ))}
-          </div>
-
-          {/* Weeks & Days */}
-          {stripWeeks.map((week, weekIndex) => {
-            const weekKey = week.days.find(Boolean) || `wk-${weekIndex}`;
-            return (
-              <div key={weekKey} className="flex flex-col gap-px shrink-0">
-                {/* Month Label */}
-                <div className="h-4 relative flex items-end pb-1">
-                  {week.monthLabel && (
-                    <div className="absolute left-0 bottom-0.5 flex items-end whitespace-nowrap">
-                      <div className="w-[3px] h-3 mr-1 rounded-none bg-accent/50" />
-                      <span className="text-[11px] font-black leading-none uppercase tracking-tighter text-slate-400">
-                        {week.monthLabel}
-                      </span>
-                    </div>
-                  )}
-                </div>
-
-                {/* Days in Week */}
-                {week.days.map((dateStr, dayIndex) => {
-                  if (!dateStr) {
-                    return <div key={`empty-${weekKey}-${dayIndex}`} data-empty-cell={ghost ? undefined : true} className={`${size.cell} bg-transparent`} />;
-                  }
-                  if (ghost) {
-                    return <div key={dateStr} className={size.cell} />;
-                  }
-
-                  const isToday = dateStr === todayStr;
-                  const { dayType, amount } = getDayDetails(dateStr);
-
-                  return (
-                    <TimelineDayCell
-                      key={dateStr}
-                      dateStr={dateStr}
-                      isToday={isToday}
-                      viewMode={viewMode}
-                      dayType={dayType}
-                      amount={amount}
-                      globalMaxThreshold={globalMaxThreshold}
-                      onHover={handleMouseEnter}
-                      onLeave={handleMouseLeave}
-                      className={size.cell}
-                    />
-                  );
-                })}
-              </div>
-            );
-          })}
-        </>
-    );
-  };
-
-  const renderLegendBody = (mode: TimelineViewMode) => {
-    if (showSkeleton) {
-      return <div className="h-4 w-full rounded-none animate-pulse bg-surface-elevated" />;
-    }
-    return (
-      <>
-        <span className="text-[11px] font-black uppercase text-neutral-500">
-          {mode === 'dayType' ? 'สรุปประเภทวัน' : 'ระดับความเข้ม'}
-        </span>
-        {mode === 'dayType' ? (
-          <TimelineDayTypeLegend
-            dayTypeConfig={dayTypeConfig}
-            dayTypeCounts={analytics.dayTypeCounts}
-          />
-        ) : (
-          <TimelineHeatmapLegend
-            globalMaxThreshold={globalMaxThreshold}
-          />
-        )}
-      </>
-    );
-  };
+  if (!showSkeleton && datesInPeriod.length === 0) return null;
 
   return (
-    <div className="rounded-none border shadow-xs transition-colors bg-canvas border-line">
-      {/* ─── HEADER (Editorial Style) ─── */}
-      <div className="px-4 py-2 border-b flex items-center justify-between bg-surface/80 border-line w-full gap-4 relative z-20 flex-wrap">
-        <div className="flex items-center gap-2">
-          <PanelTitle icon={CalendarClock} title="ปฏิทินการใช้จ่าย" />
-          <div className="ml-2">
-            <TimelineModeToggle viewMode={viewMode} setViewMode={setViewMode} />
-          </div>
+    <section aria-label="ไทม์ไลน์กิจกรรม" className="rounded-none border shadow-xs bg-canvas border-line">
+      <div className="px-4 py-1.5 border-b flex items-center gap-4 bg-surface/80 border-line">
+        <div className="flex items-center gap-2 shrink-0">
+          <PanelTitle icon={CalendarClock} title="ไทม์ไลน์กิจกรรม" />
+          {stripStart && (
+            <span className="text-[11px] text-ink-muted tabular-nums">
+              {displayDate(stripStart).split(' ').slice(1).join(' ')} – {displayDate(stripEnd).split(' ').slice(1).join(' ')} · สว่าง = ช่วงที่เลือก · หม่น = ในช่วงแต่ยังไม่ถึง · จาง = นอกช่วง
+            </span>
+          )}
         </div>
-        <div className="flex items-center">
-          <TimelineLayoutToggle layoutMode={layoutMode} setLayoutMode={setLayoutMode} />
+        <div className="flex-1 min-w-0 flex justify-end">
+          {showSkeleton ? (
+            <div className="h-4 w-64 animate-pulse bg-surface-elevated" />
+          ) : viewMode === 'dayType' ? (
+            <TimelineDayTypeLegend dayTypeConfig={dayTypeConfig} dayTypeCounts={analytics.dayTypeCounts} />
+          ) : (
+            <TimelineHeatmapLegend globalMaxThreshold={globalMaxThreshold} />
+          )}
         </div>
+        <TimelineModeToggle viewMode={viewMode} setViewMode={setViewMode} />
       </div>
 
-      <div className="p-4 flex flex-col lg:flex-row lg:items-stretch gap-3">
-        {/* Timeline Grid */}
+      {showSkeleton ? (
+        <div className="m-3 h-[130px] animate-pulse bg-surface-elevated" />
+      ) : (
         <div
-          ref={gridPanelRef}
-          className="flex-1 min-w-0 border rounded-none relative z-10 bg-surface border-line-strong flex flex-col justify-center min-h-[210px]"
-          style={gridHeight ? { minHeight: gridHeight } : undefined}
+          key={yearKey} // a new range remounts it, so it opens at its latest end again
+          ref={scrollToLatest}
+          className="flex justify-center-safe overflow-x-auto px-4 py-3 custom-scrollbar"
         >
-          {/* keyed by layout: switching remounts it, which replays the entrance animation */}
-          <div key={layoutMode} ref={liveGridRef} data-live-grid className="w-full min-w-0 m-in">
-            {renderTimelineContent(layoutMode)}
-          </div>
-          <div ref={ghostGridRef} aria-hidden="true" inert className="absolute inset-x-0 top-0 invisible pointer-events-none">
-            {renderTimelineContent(otherLayoutMode, true)}
-          </div>
-        </div>
-
-        {/* Legend Rail */}
-        <div
-          ref={legendRailRef}
-          className="lg:w-[220px] shrink-0 border rounded-none relative bg-surface border-line-strong p-3 flex flex-col items-center justify-center gap-2 min-h-[210px] overflow-x-hidden"
-          style={legendHeight ? { minHeight: legendHeight } : undefined}
-        >
-          {renderLegendBody(viewMode)}
-          {/* both modes stacked in one grid cell: its height is the taller of the two */}
-          <div ref={hiddenLegendCloneRef} aria-hidden="true" className="absolute inset-x-0 top-0 invisible pointer-events-none grid p-3">
-            {(['dayType', 'heatmap'] as const).map(mode => (
-              <div key={mode} className="[grid-area:1/1] flex flex-col items-center gap-2">
-                {renderLegendBody(mode)}
+          <div data-strip className="flex w-max gap-0.5">
+            {/* weekday rail */}
+            <div className="flex flex-col gap-0.5 shrink-0 pr-1.5 select-none">
+              <div className="h-4" />
+              {THAI_DAYS.map((day, i) => (
+                <div key={day} className={`h-3.5 flex items-center justify-end text-[11px] font-bold leading-none ${i === 0 || i === 6 ? 'text-weekend' : 'text-ink-muted'}`}>
+                  {i % 2 === 1 ? day : ''}
+                </div>
+              ))}
+            </div>
+            {weeks.map((week, wi) => (
+              <div key={week.days[0] ?? wi} className="flex flex-col gap-0.5 shrink-0">
+                <div className="h-4 relative">
+                  {week.monthLabel && (
+                    <span className="absolute left-0 top-0 whitespace-nowrap text-[11px] font-bold leading-none text-ink-muted">{week.monthLabel}</span>
+                  )}
+                </div>
+                {week.days.map((dateStr, di) => (dateStr ? (
+                  <TimelineDayCell
+                    key={dateStr}
+                    dateStr={dateStr}
+                    isToday={dateStr === todayStr}
+                    inPeriod={datesInPeriodSet.has(dateStr)}
+                    isFuture={dateStr > todayStr}
+                    hasSpend={hasSpendOn(dateStr)}
+                    viewMode={viewMode}
+                    dayType={getDayType(dateStr)}
+                    amount={dailyExpenses[dateStr] || 0}
+                    globalMaxThreshold={globalMaxThreshold}
+                    onHover={handleMouseEnter}
+                    onLeave={handleMouseLeave}
+                  />
+                ) : (
+                  <div key={`empty-${wi}-${di}`} data-empty-cell className={CELL} />
+                )))}
               </div>
             ))}
           </div>
         </div>
-      </div>
+      )}
 
-      <TimelineTooltip 
-        {...tooltip} 
-        viewMode={viewMode} 
-      />
-    </div>
+      <TimelineTooltip {...tooltip} viewMode={viewMode} />
+    </section>
   );
 }

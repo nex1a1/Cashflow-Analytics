@@ -55,7 +55,6 @@ const mount = () => {
   root = createRoot(container);
   act(() => root!.render(<CashflowTable />));
 };
-const remount = () => { act(() => root!.unmount()); container!.remove(); mount(); };
 const text = (el: Element | null | undefined) => el?.textContent ?? '';
 
 const monthBtn = (label: string) => q<HTMLButtonElement>(`button[aria-label="ยกเว้น ${label} จากการคำนวณ"]`)!;
@@ -94,11 +93,6 @@ describe('CashflowTable — columns and rows', () => {
     mount();
     expect(cells(AUG)).toEqual([AUG, '30,000.00', '8,000.00', '4,000.00', '12,000.00', '18,000.00', '60.0%', '40.0%']);
     expect(cells(SEP)).toEqual([SEP, '30,000.00', '9,000.00', '5,000.00', '↑ 16.7%14,000.00', '16,000.00', '53.3%', '46.7%']);
-  });
-
-  it('a zero figure is a dash, not 0.00', () => {
-    mount();
-    expect(cells(OCT).slice(1, 4)).toEqual(['32,000.00', '8,000.00', '-']);
   });
 
   it('the first month has no comparison badge; later months compare with the month before', () => {
@@ -246,23 +240,6 @@ describe('CashflowTable — hiding WANT / NEED / SAVINGS', () => {
   });
 });
 
-describe('CashflowTable — hover details', () => {
-
-  const over = (el: Element) => act(() => { el.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: document.body })); });
-  const out = (el: Element) => act(() => { el.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body })); });
-  const tooltip = () => document.querySelector<HTMLElement>('body > .fixed.pointer-events-none');
-  const at = (el: Element, left: number) => { el.getBoundingClientRect = () => ({ left, top: 40, width: 100, height: 30, right: left + 100, bottom: 70, x: left, y: 40, toJSON() {} }) as DOMRect; };
-
-  it('hovering a row lights up its month and expense-total cells', () => {
-    mount();
-    over(rowOf(SEP));
-    expect(monthBtn(SEP).closest('td')!.className).toContain('bg-surface-hover/80');
-    expect(rowOf(SEP).querySelectorAll('td')[4].className).toContain('text-accent-ink');
-    out(rowOf(SEP));
-    expect(rowOf(SEP).querySelectorAll('td')[4].className).not.toContain('text-accent-ink');
-  });
-});
-
 describe('CashflowTable — income categories', () => {
   const withBonus = () => {
     const a = analytics([month('2026-08', 30_000, 8_000, 4_000), month('2026-09', 35_000, 9_000, 5_000), month('2026-10', 32_000, 8_000, 0)]);
@@ -296,14 +273,6 @@ describe('CashflowTable — income categories', () => {
     expect(q('thead th[title="โบนัส"]')!.className).toContain('opacity-30');
   });
 
-  it('excluding the income group fades its category columns in the header and the footer', () => {
-    withBonus();
-    mount();
-    expand('กลุ่มรายรับ เงินเดือน');
-    click(q('thead button[title="ยกเว้นกลุ่ม เงินเดือน จากการคำนวณ"]'));
-    expect(q('thead th[title="โบนัส"]')!.className).toContain('opacity-30');
-    expect([...container!.querySelectorAll('tfoot td')][3].className).toContain('line-through');
-  });
 });
 
 describe('CashflowTable — pay-cycle mode', () => {

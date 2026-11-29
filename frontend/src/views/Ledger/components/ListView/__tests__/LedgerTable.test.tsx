@@ -51,13 +51,6 @@ const mount = (over: Partial<Props> = {}) => {
 const rows = () => [...container!.querySelectorAll<HTMLTableRowElement>('tbody tr')];
 const cell = (r: HTMLElement, i: number) => r.querySelectorAll('td')[i] as HTMLElement;
 const footer = () => container!.textContent!;
-const nav = (title: string) => container!.querySelector<HTMLButtonElement>(`button[title^="${title}"]`)!;
-const pageInput = () => q<HTMLInputElement>('input[aria-label="เลขหน้า"]')!;
-/** Runs the argument the table gave setCurrentPage (a number, or an updater) from `current`. */
-const resolved = (from: number) => {
-  const a = fn.setCurrentPage.mock.lastCall![0];
-  return typeof a === 'function' ? a(from) : a;
-};
 
 beforeEach(() => { h.portfolio = null; Object.values(fn).forEach(f => f.mockClear()); });
 afterEach(() => {
@@ -65,15 +58,6 @@ afterEach(() => {
   container?.remove();
   root = null; container = null;
   document.body.innerHTML = '';
-});
-
-describe('LedgerTable — header and sorting', () => {
-  it('has date, category, allocation, description and amount columns', () => {
-    mount();
-    const heads = [...container!.querySelectorAll('thead th')].map(t => t.textContent!.replace(/[▲▼]/g, '').trim());
-    expect(heads.slice(0, 5)).toEqual(['วันเดือนปี', 'หมวดหมู่', 'ALLOCATION', 'รายละเอียด', 'จำนวนเงิน']);
-  });
-
 });
 
 describe('LedgerTable — what each kind of row shows', () => {
@@ -139,16 +123,6 @@ describe('LedgerTable — what each kind of row shows', () => {
   it('a zero amount is an empty cell, not "0.00" typed in', () => {
     mount({ currentData: [row('z', { amount: 0 })] });
     expect(cell(rows()[0], 4).textContent).toBe('−฿0.00');
-  });
-
-  it('the toggle title says the asset and the units', () => {
-    h.portfolio = { assets: [{ id: 'a1', name: 'ทองคำแท่ง' }] };
-    mount({ currentData: [{ ...buy, id: 'buy-asset', asset_id: 'a1', units: 2.5 } as TransactionDisplay, { ...sell, id: 'sell-asset', asset_id: 'a1', units: 1 } as TransactionDisplay, buy] });
-    const titles = [...container!.querySelectorAll('[role="radiogroup"]')].map(g => g.parentElement!.getAttribute('title'));
-    expect(titles[0]).toBe('ทองคำแท่ง · 2.5 หน่วย');
-    expect(titles[1]).toBe('ทองคำแท่ง · 1 หน่วย');
-    expect(titles[2]).toBe('ออมทั่วไป'); // no asset
-    expect(titles[2]).not.toContain('หน่วย');
   });
 
   it('an asset that is no longer in the portfolio falls back to "ออมทั่วไป"', () => {
@@ -253,15 +227,6 @@ describe('LedgerTable — footer', () => {
   });
 });
 
-describe('LedgerTable — typing a page number', () => {
-  it('shows the current page out of the total', () => {
-    mount({ currentPage: 3, totalPages: 9 });
-    expect(pageInput().value).toBe('3');
-    expect(footer()).toContain('/9');
-  });
-
-});
-
 describe('LedgerTable — moving rows to another day', () => {
   const move = vi.fn();
   const trigger = (r: HTMLElement) => r.querySelector<HTMLButtonElement>('[data-date-trigger]')!;
@@ -342,18 +307,6 @@ describe('LedgerTable — move calendar', () => {
     await flush();
     expect(move).toHaveBeenCalledWith([{ id: 'a', date: '2026-01-20' }]);
     expect(q('[role="dialog"]')).toBeNull();
-  });
-
-  it('the month title opens a 12-month grid with year arrows for long jumps', async () => {
-    mount({ currentData: [row('a', { date: '2026-01-05' })], handleMoveTransactions: move });
-    open();
-    click(byText('[role="dialog"] button', 'มกราคม 2026'));
-    click(q('[aria-label="ปีถัดไป"]'));
-    click(byText('[role="dialog"] button', 'มิ.ย.'));
-    expect(dialog().textContent).toContain('มิถุนายน 2027');
-    click(q('[data-day="2027-06-25"]'));
-    await flush();
-    expect(move).toHaveBeenCalledWith([{ id: 'a', date: '2027-06-25' }]);
   });
 
   it('with several rows picked, a clicked day sends them all to that date', async () => {

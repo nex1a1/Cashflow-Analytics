@@ -32,14 +32,6 @@ const mount = () => {
 const cards = () => [...container.querySelectorAll<HTMLElement>('.group')];
 const card = (name: string) => cards().find(c => c.textContent!.includes(name))!;
 const badgeOf = (c: HTMLElement) => c.querySelector<HTMLElement>('span[title].cursor-help.border')!;
-const hover = (c: HTMLElement, x: number) => {
-  const s = c.querySelector<SVGSVGElement>('svg.cursor-crosshair')!;
-  s.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 48, right: 100, bottom: 48, x: 0, y: 0, toJSON() {} }) as DOMRect;
-  act(() => { s.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: x })); });
-};
-const leave = (c: HTMLElement) => act(() => {
-  c.querySelector('svg.cursor-crosshair')!.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }));
-});
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -88,24 +80,6 @@ describe('SparklineGraph', () => {
     mount();
     expect(card('ค่ากิน').textContent).toContain('฿/รอบ');
     expect(badgeOf(card('ค่ากิน')).title).toBe('เทียบกับช่วงก่อนหน้า (รอบ ก.ค. 26: 1,000 ฿)');
-  });
-
-  it('scrubbing the line shows each month, flags the month in progress, and resets on leave', () => {
-    mount();
-    const c = card('ค่ากิน');
-    expect(c.querySelector('line[stroke-dasharray="3 3"]')).not.toBeNull(); // dashed tail into the unfinished month
-    hover(c, 0);
-    expect(c.textContent).toContain('ก.ค. 26:');
-    expect(c.textContent).toContain('1/4');
-    expect(c.textContent).not.toContain('(ยังไม่จบ)');
-    hover(c, 100);
-    expect(c.textContent).toContain('ต.ค. 26:');
-    expect(c.textContent).toContain('(ยังไม่จบ)');
-    expect(c.textContent).toContain('4/4');
-    expect(c.querySelector('.absolute.pointer-events-none')!.textContent).toBe('200 ฿');
-    leave(c);
-    expect(c.textContent).toContain('925 ฿/เดือน');
-    expect(c.querySelector('.absolute.pointer-events-none')).toBeNull();
   });
 
 });

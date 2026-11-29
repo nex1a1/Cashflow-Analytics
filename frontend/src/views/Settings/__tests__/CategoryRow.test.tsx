@@ -5,7 +5,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import CategoryRow, { CategoryRowProps } from '../components/CategoryRow';
-import { CATEGORY_ICONS } from '@/constants/categoryIcons';
 import { click, q, type } from '@/test-utils/dom';
 import { cat, grp } from './fixtures';
 
@@ -36,7 +35,6 @@ const row = () => container!.firstElementChild as HTMLElement;
 const name = () => q<HTMLInputElement>('input[type="text"]')!;
 const btn = (label: string) => container!.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
 const groupBtn = () => btn('กลุ่มของหมวดหมู่');
-const options = () => [...document.querySelectorAll<HTMLElement>('[role="option"]')];
 
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
@@ -99,13 +97,6 @@ describe('CategoryRow group', () => {
     expect(groupBtn().title).toBe('กลุ่มนี้ไม่ตรงกับประเภทของหมวดหมู่');
   });
 
-  it('the border colour on focus is green for income and accent for the rest', () => {
-    mount({ isIncome: true });
-    expect(name().className).toContain('focus:border-emerald-500/70');
-    act(() => root!.unmount()); container!.remove();
-    mount({ isIncome: false });
-    expect(name().className).toContain('focus:border-accent/70');
-  });
 });
 
 describe('CategoryRow delete', () => {

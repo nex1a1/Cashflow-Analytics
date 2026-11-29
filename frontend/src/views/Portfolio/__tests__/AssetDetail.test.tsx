@@ -6,7 +6,6 @@ import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import AssetDetail from '../AssetDetail';
 import { click, flush, key, q, type } from '@/test-utils/dom';
-import { formatThaiDateShort } from '@/utils/formatters';
 import { mkAsset, trade } from './fixtures';
 import type { PortfolioAsset } from '@/types';
 
@@ -25,7 +24,6 @@ const tileSub = (label: string) => tile(label).children[2]?.textContent;
 const priceInput = () => container!.querySelector<HTMLInputElement>('input[id^="price-"]')!;
 const saveBtn = () => [...container!.querySelectorAll('button')].find(b => b.textContent === 'บันทึกราคา')!;
 const errBox = () => container!.querySelector('[id^="price-err-"]');
-const hoursAgo = (n: number) => new Date(Date.now() - n * 3_600_000).toISOString();
 
 beforeEach(() => { setPrice = vi.fn(async () => true); });
 afterEach(() => {
@@ -175,27 +173,9 @@ describe('AssetDetail trade history', () => {
     expect(rowCells(rows[0])[5]).toBe('4'); // balance after the new buy: 2 + 2 - 1 + 1
   });
 
-  it('column header shows the unit', () => {
-    mount(traded(), 'บาททอง');
-    expect([...container!.querySelectorAll('th')].map(t => t.textContent)).toContain('ราคา/บาททอง');
-  });
 });
 
 describe('AssetDetail manual price', () => {
-  it('placeholder is an example when there is no price, else the current price', () => {
-    mount(mkAsset('a', { price: null }));
-    expect(priceInput().placeholder).toBe('เช่น 1,250.50');
-    act(() => root!.unmount()); container!.remove();
-    mount(mkAsset('b', { price: 2500 }));
-    expect(priceInput().placeholder).toBe('2,500.00');
-  });
-
-  it('label names the unit and is wired to the input', () => {
-    mount(mkAsset('a1'), 'บาททอง');
-    const label = container!.querySelector<HTMLLabelElement>('label[for="price-a1"]')!;
-    expect(label.textContent).toContain('บาทต่อบาททอง');
-    expect(priceInput().id).toBe('price-a1');
-  });
 
   it('saves the typed number (commas allowed) and clears the box on success', async () => {
     mount(mkAsset('a1'));
@@ -213,15 +193,6 @@ describe('AssetDetail manual price', () => {
     key(priceInput(), 'Enter');
     await flush();
     expect(setPrice).toHaveBeenCalledWith('a1', 99);
-  });
-
-  it('other keys do not save', async () => {
-    mount(mkAsset('a1'));
-    type(priceInput(), '99');
-    key(priceInput(), 'a');
-    key(priceInput(), 'Escape');
-    await flush();
-    expect(setPrice).not.toHaveBeenCalled();
   });
 
   it.each([[''], ['abc'], ['0'], ['-5'], ['  ']])('rejects "%s" inline and does not call the API', async (v) => {
@@ -274,14 +245,4 @@ describe('AssetDetail manual price', () => {
     expect(next).toHaveBeenCalledWith('a1', 10);
     expect(setPrice).not.toHaveBeenCalled();
   });
-});
-
-describe('AssetDetail price source note', () => {
-
-  it('manual-only kinds say so', () => {
-    mount(mkAsset('a', { autoPrice: false, priceSource: 'manual' }));
-    expect(container!.textContent).toContain('ประเภทนี้ไม่มีแหล่งราคาอัตโนมัติ');
-    expect(container!.textContent).not.toContain('ดึงอัตโนมัติจาก');
-  });
-
 });

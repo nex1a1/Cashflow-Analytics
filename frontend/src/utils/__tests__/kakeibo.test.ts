@@ -83,6 +83,16 @@ describe('planLines', () => {
     expect(summarizeKakeibo(rows, '2026-10', rule)).toMatchObject({ fixed: 100_000, need: 600_000 });
   });
 
+  it('an ended pick stops counting from its end date; earlier rows stay Fix Cost', () => {
+    const rows = [
+      { date: '2026-09-02', amount: 750, group_type: 'expense', allocation_type: 'need', category_id: 'ai', category: 'AI', description: 'gemini pro' },
+      { date: '2026-11-02', amount: 750, group_type: 'expense', allocation_type: 'need', category_id: 'ai', category: 'AI', description: 'gemini pro' },
+    ];
+    const rule = { categoryIds: new Set<string>(), itemKeys: new Set(['ai|gemini pro']), until: new Map([['ai|gemini pro', '2026-10-25']]) };
+    expect(summarizeKakeibo(rows, '2026-09', rule)).toMatchObject({ fixed: 75_000, need: 75_000 });
+    expect(summarizeKakeibo(rows, '2026-11', rule)).toMatchObject({ fixed: 0, need: 75_000 });
+  });
+
   it('fixed-cost categories get their own section and leave NEED', () => {
     const p = planLines([
       { date: '2026-09-01', amount: 4500, group_type: 'expense', allocation_type: 'need', category_id: 'rent', category: 'ค่าเช่า' },

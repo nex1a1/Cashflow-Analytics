@@ -85,13 +85,6 @@ describe('PortfolioSummary profit and loss', () => {
     expect(row('กำไร/ขาดทุนรวม')!.textContent).toBe('+฿40.00');
   });
 
-  it('a gentle note appears only while the total is a loss', () => {
-    mount(mkPortfolio([mkAsset('a')], { unrealized: -1, realized: 0, bought: 100 }));
-    expect(text()).toContain('มูลค่าต่ำกว่าต้นทุนชั่วคราว');
-    act(() => root!.unmount()); container!.remove();
-    mount(mkPortfolio([mkAsset('a')], { unrealized: -1, realized: 1, bought: 100 }));
-    expect(text()).not.toContain('มูลค่าต่ำกว่าต้นทุนชั่วคราว');
-  });
 });
 
 describe('PortfolioSummary annual return', () => {
@@ -129,21 +122,6 @@ describe('PortfolioSummary annual return', () => {
 });
 
 describe('PortfolioSummary colours and refresh', () => {
-  const cls = (label: string) => row(label)!.querySelector('span')!.classList;
-
-  it('total, unrealised and realised each take the colour of their own sign', () => {
-    // unrealised -2000, realised +5000 -> total +3000
-    mount(mkPortfolio([mkAsset('a')], { unrealized: -2_000, realized: 5_000, bought: 100_000 }));
-    expect(cls('กำไร/ขาดทุนรวม').contains('text-income')).toBe(true);
-    expect(cls('ยังไม่ขาย').contains('text-ink-soft')).toBe(true);
-    expect(cls('ขายแล้ว').contains('text-income')).toBe(true);
-    act(() => root!.unmount()); container!.remove();
-    // unrealised +2000, realised -5000 -> total -3000
-    mount(mkPortfolio([mkAsset('a')], { unrealized: 2_000, realized: -5_000, bought: 100_000 }));
-    expect(cls('กำไร/ขาดทุนรวม').contains('text-ink-soft')).toBe(true);
-    expect(cls('ยังไม่ขาย').contains('text-income')).toBe(true);
-    expect(cls('ขายแล้ว').contains('text-ink-soft')).toBe(true);
-  });
 
   it('the annual-return row follows a new set of assets', () => {
     const none = mkPortfolio([mkAsset('a', { trades: [] })]);

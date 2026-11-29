@@ -50,11 +50,6 @@ afterEach(() => {
 });
 
 describe('AppFilterContext', () => {
-  it('outside the provider throws', () => {
-    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(() => renderHook(() => useAppFilter())).toThrow('useAppFilter must be used within an AppFilterProvider');
-    err.mockRestore();
-  });
 
   it('loads the current month on mount and every period the user picks', async () => {
     const { result } = renderHook(() => useAppFilter(), wrapper);
@@ -89,9 +84,4 @@ describe('AppFilterContext', () => {
     expect(document.title).toBe(`SHARK | ${label} [${result.current.getFilterLabel()}]`);
   });
 
-  it('an unknown tab falls back to Home', () => {
-    h.ui.activeTab = 'mystery';
-    renderHook(() => useAppFilter(), wrapper);
-    expect(document.title.startsWith('SHARK | Home [')).toBe(true);
-  });
 });

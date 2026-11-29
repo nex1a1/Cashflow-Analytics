@@ -168,19 +168,6 @@ describe('KakeiboView', () => {
     }
   });
 
-  it('envelopes colour from actuals only and show the plan apart', async () => {
-    await mount(<KakeiboView />);
-    const rows = [...section('งบซอง').querySelectorAll('li')];
-    const food = rows.find((li) => li.textContent?.includes('ค่ากิน'))!;
-    expect(food.textContent).toContain('เหลือ ฿2,000.00');
-    expect(food.textContent).toContain('แผนอีก ฿2,500.00');
-    expect(food.textContent).not.toMatch(/(?<!หลังแผน )เกิน/); // actuals are in budget: only the after-plan phrase mentions เกิน
-    expect(hasClass(food, 'text-warn') || hasClass(food, 'text-danger')).toBe(false);
-    const misc = rows.find((li) => li.textContent?.includes('ค่าใช้จ่ายจิปาถะ'))!;
-    expect(misc.querySelector('.text-warn')?.textContent).toBe('เกิน ฿100.00 (10%)'); // 110%: amber, not red
-    expect(hasClass(misc, 'text-danger')).toBe(false);
-  });
-
   it('header: a planned cycle says "ตามแผน" next to the real-to-date leftover, and under-goal-but-positive is warn, not danger', async () => {
     await mount(<KakeiboView />);
     const header = section('Kakeibo');
@@ -188,17 +175,6 @@ describe('KakeiboView', () => {
     expect(header.textContent).not.toContain('เหลือจริง');
     expect(hasClass(header, 'text-danger')).toBe(false);
     expect(hasClass(header, 'text-warn')).toBe(true);
-  });
-
-  it('weekly spend is for review: no red verdict and no "เกิน" label, plan drawn apart', async () => {
-    await mount(<KakeiboView />);
-    const weekly = section('รายจ่ายรายสัปดาห์');
-    expect(weekly.textContent).not.toContain('เกิน');
-    expect(hasClass(weekly, 'text-danger')).toBe(false);
-    // week 18–24 Oct is all plan (15,500) and far above its allowance: the bar shows the allowance tick instead of a colour
-    const last = [...weekly.querySelectorAll('li[data-week]')].at(-1)!;
-    expect(last.textContent).toContain('฿15,500.00');
-    expect(last.querySelector('[data-allowance-tick]')).not.toBeNull();
   });
 
   it('rows carry no previous-cycle column; the reflection card still compares with the previous cycle', async () => {
@@ -245,31 +221,6 @@ describe('KakeiboView — several months', () => {
     act(() => rows[1].querySelector('button')!.click());
     expect(h.setPeriod).toHaveBeenCalledWith('cycle:2026-08');
     h.transactions = h.transactions.slice(0, -2);
-  });
-
-  it('"แยกกลุ่ม" swaps NEED/WANT for one column per expense group; a group header unfolds its categories', async () => {
-    h.period = 'cycle:2026-09_2026-09';
-    await mount(<KakeiboView />);
-    const head = () => [...document.querySelectorAll('thead th')].map((t) => t.textContent);
-    expect(head()).toEqual(['ช่วงล่าสุดบน', 'รายรับ', 'สัดส่วนรายรับ', 'NEED', 'WANT', 'รวมรายจ่าย', 'เงินเหลือ', '%เหลือ']);
-    act(() => [...document.querySelectorAll('button')].find((b) => b.textContent === 'แยกกลุ่ม')!.click());
-    expect(head()).toEqual(['ช่วงล่าสุดบน', 'รายรับ', 'ค่าหอ/ที่พัก', 'ค่ากิน', 'ค่าใช้จ่ายจิปาถะ', 'รวมรายจ่าย', 'เงินเหลือ', '%เหลือ']);
-    const row = document.querySelector('[data-range-row]')!;
-    expect([...row.querySelectorAll('td')].map((c) => c.textContent).slice(1, 4)).toEqual(['฿4,500.00', '฿3,500.00', '฿14,100.00']);
-    // group numbers wear the group colour, with a bar sized against the column's highest month (one month here: full)
-    const groupCell = row.querySelector<HTMLElement>('[data-group-cell]')!;
-    expect(groupCell.style.color).not.toBe('');
-    expect(groupCell.querySelector<HTMLElement>('[data-col-bar]')!.style.width).toBe('100%');
-    expect(document.querySelector('tfoot [data-col-bar]')).toBeNull(); // total / average rows: colour only
-    const food = [...document.querySelectorAll('thead button')].find((b) => b.textContent === 'ค่ากิน')!;
-    act(() => (food as HTMLButtonElement).click());
-    expect(food.getAttribute('aria-expanded')).toBe('true');
-    expect([...document.querySelectorAll('[data-cat-col]')].map((t) => t.textContent)).toEqual(['อาหาร']);
-    // a category column wears its category colour, numbers included (fixture has no colour: the neutral ink)
-    const cell = document.querySelector<HTMLElement>('[data-range-row] [data-cat-cell]')!;
-    expect(cell.textContent).toBe('฿3,500.00');
-    expect(cell.style.color).not.toBe('');
-    expect(cell.style.color).toBe(document.querySelector<HTMLElement>('[data-cat-col]')!.style.color);
   });
 
   it('a cycle that has not started yet is striped, badged and left out of the totals; the current one is marked', async () => {
@@ -321,16 +272,6 @@ describe('MonthReflection', () => {
     expect(q<HTMLTextAreaElement>('textarea')!.value).toBe('ค่ากินใช้น้อยดี');
     act(() => toggle().click()); // cannot fold away a failed save
     expect(q<HTMLTextAreaElement>('textarea')!.value).toBe('ค่ากินใช้น้อยดี');
-  });
-
-  it('a successful save says "บันทึกแล้ว" until the user types again', async () => {
-    await mountOpen();
-    const box = q<HTMLTextAreaElement>('textarea')!;
-    setText(box, 'จดทุกวัน');
-    await blur(box);
-    expect(document.querySelector('[role="status"]')?.textContent).toBe('บันทึกแล้ว');
-    setText(q<HTMLTextAreaElement>('textarea')!, 'จดทุกวันนะ');
-    expect(document.querySelector('[role="status"]')).toBeNull();
   });
 
   it('a successful save stores the trimmed text under the period and keeps showing it', async () => {

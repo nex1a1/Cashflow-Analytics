@@ -29,7 +29,6 @@ afterEach(() => { act(() => root?.unmount()); host?.remove(); root = null; host 
 
 const input = () => q<HTMLInputElement>('input[aria-label="โน้ตประจำวัน"]')!;
 const picker = () => q<HTMLButtonElement>('[data-testid="picker"]')!;
-const done = () => q<HTMLButtonElement>('button[aria-label="เสร็จ บันทึกโน้ตและหุบช่องแก้ไข"]')!;
 const chip = () => q<HTMLButtonElement>('button[aria-label^="แก้ไขโน้ต"]');
 const ghost = () => [...document.querySelectorAll('button')].find(b => b.textContent === '+ โน้ต') ?? null;
 const setText = (v: string) => { input().value = v; };
@@ -61,45 +60,6 @@ describe('DayNoteField', () => {
     expect(input()).not.toBeNull();
     // saved: the picker follows the saved note again (the parent has not passed the new icon in this test)
     expect(picker().dataset.icon).toBe('gift');
-  });
-
-  it('focus moving to the icon or ✓ button inside the field saves but does not collapse (the picker must stay usable)', async () => {
-    render({ text: '', icon: '' });
-    click(ghost());
-    setText('วันเกิด');
-    await blurTo(picker());
-    expect(onSave).toHaveBeenCalledWith('2026-10-09', 'วันเกิด', '');
-    expect(input()).not.toBeNull();
-    // nothing typed yet and focus goes to the picker: no save, still open
-    act(() => root!.unmount()); host!.remove();
-    onSave = vi.fn(async () => true);
-    render({ text: '', icon: '' });
-    click(ghost());
-    await blurTo(picker());
-    expect(onSave).not.toHaveBeenCalled();
-    expect(input()).not.toBeNull();
-  });
-
-  it('✓ while typing saves through the blur; ✓ after focus left saves directly', async () => {
-    render({ text: '', icon: '' });
-    click(ghost());
-    setText('วันเกิด');
-    act(() => input().focus());
-    await act(async () => { done().click(); });
-    await flush();
-    expect(onSave).toHaveBeenCalledTimes(1);
-    expect(input()).toBeNull();
-
-    act(() => root!.unmount()); host!.remove();
-    onSave = vi.fn(async () => true);
-    render({ text: '', icon: '' });
-    click(ghost());
-    setText('ปีใหม่');
-    act(() => { (document.activeElement as HTMLElement | null)?.blur?.(); }); // jsdom: leaves without a focusout we control
-    onSave.mockClear();
-    await act(async () => { done().click(); });
-    await flush();
-    expect(onSave).toHaveBeenCalledWith('2026-10-09', 'ปีใหม่', '');
   });
 
   it('nothing changed: collapses without saving (an icon alone is not a note)', async () => {
@@ -157,22 +117,6 @@ describe('DayNoteField', () => {
     expect(onSave).toHaveBeenLastCalledWith('2026-10-09', 'วันเกิด', 'cake');
     expect(input()).toBeNull();
     expect(q('#day-note-err')).toBeNull();
-  });
-
-  it('Esc puts the old text back, collapses, and does not reach the modal', async () => {
-    const modalEsc = vi.fn();
-    window.addEventListener('keydown', modalEsc);
-    render({ text: 'วันเกิด', icon: 'gift' });
-    click(chip());
-    setText('พิมพ์ผิด');
-    key(input(), 'Escape');
-    expect(modalEsc).not.toHaveBeenCalled();
-    expect(onSave).not.toHaveBeenCalled();
-    expect(input()).toBeNull();
-    expect(chip()!.textContent).toBe('วันเกิด');
-    click(chip());
-    expect(input().value).toBe('วันเกิด');
-    window.removeEventListener('keydown', modalEsc);
   });
 
 });

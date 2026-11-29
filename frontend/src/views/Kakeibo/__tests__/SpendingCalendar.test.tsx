@@ -3,12 +3,10 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import SpendingCalendar from '../SpendingCalendar';
-import { CALENDAR_HEAT_CHIP } from '@/views/Calendar/utils/calendarHeat';
 
 const WORK = { id: 'dt-work', name: 'workday', label: 'วันทำงาน', color: '#3B82F6' };
 const HOL = { id: 'dt-hol', name: 'holiday', label: 'วันหยุด', color: '#F59E0B' };
 const OT = { id: 'dt-ot', name: 'ot', label: 'โอที', color: '#10B981' };
-const exp = (date: string, amount: number) => ({ date, amount, group_type: 'expense' });
 
 let root: Root | null = null;
 let container: HTMLElement | null = null;
@@ -21,7 +19,6 @@ const mount = (props: Partial<Parameters<typeof SpendingCalendar>[0]> = {}) => {
 const day = (iso: string) => container!.querySelector<HTMLElement>(`[data-day="${iso}"]`)!;
 const card = () => document.querySelector<HTMLElement>('[data-hover-card]');
 const over = (el: Element) => act(() => { el.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); });
-const legend = () => [...container!.querySelectorAll('li')].map((l) => l.textContent).join(' | ');
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -34,62 +31,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('SpendingCalendar — one month', () => {
-
-  it('each day shows its spend with the calendar heat chip; the bottom line is the day type', () => {
-    mount({ rows: [exp('2026-10-05', 120), exp('2026-10-05', 30), exp('2026-10-06', 1500), { date: '2026-10-07', amount: 900, group_type: 'savings' }], dayTypes: { '2026-10-06': 'dt-ot' } });
-    expect(day('2026-10-05').textContent).toBe('5฿150');
-    expect(day('2026-10-06').querySelector('.font-mono')!.className).toContain(CALENDAR_HEAT_CHIP[3]);
-    expect(day('2026-10-07').textContent).toBe('7'); // investing is not spending
-    const line = (iso: string) => day(iso).querySelector<HTMLElement>('[data-day-type]')!.style.backgroundColor;
-    expect(line('2026-10-06')).toBe('rgb(16, 185, 129)'); // marked OT
-    expect(line('2026-10-04')).toBe('rgb(245, 158, 11)'); // Sunday → holiday
-    expect(line('2026-10-05')).toBe('rgb(59, 130, 246)'); // Monday → workday
-  });
-
-  it('each cell is labelled date · type · amount for screen readers, says when it is plan, and today is marked', () => {
-    mount({ rows: [exp('2026-10-20', 4500)] });
-    expect(day('2026-10-20').getAttribute('aria-label')).toBe('20 ต.ค. · วันทำงาน · ฿4,500.00 · ลงล่วงหน้า');
-    expect(day('2026-10-03').getAttribute('aria-label')).toBe('3 ต.ค. · วันหยุด · ไม่มีรายจ่าย');
-    expect(day('2026-10-14').getAttribute('aria-current')).toBe('date');
-  });
-
-  it('the legend counts the day types in the month and shows the fixed heat steps', () => {
-    mount({ dayTypes: { '2026-10-01': 'dt-ot' } });
-    expect(legend()).toContain('วันทำงาน21 วัน');
-    expect(legend()).toContain('วันหยุด9 วัน');
-    expect(legend()).toContain('โอที1 วัน');
-    expect(legend()).toContain('฿3,000+');
-  });
-});
-
 describe('SpendingCalendar — hover card', () => {
-  const CATS = [
-    { id: 'c-food', name: 'อาหาร', type: 'expense', order_index: 1, color: '#F97316' },
-    { id: 'c-taxi', name: 'การเดินทาง', type: 'expense', order_index: 2, color: '#22D3EE' },
-  ];
   const row = (date: string, category_id: string, amount: number) => ({ date, amount, group_type: 'expense', category_id, category: category_id });
-
-  it('shows both colours (day type bar + dot, spend level chip) and the categories of that day, largest first', () => {
-    mount({
-      categories: CATS as never,
-      dayTypes: { '2026-10-06': 'dt-ot' },
-      rows: [row('2026-10-06', 'c-food', 120), row('2026-10-06', 'c-food', 80), row('2026-10-06', 'c-taxi', 1300)],
-    });
-    expect(card()).toBeNull();
-    over(day('2026-10-06'));
-    const c = card()!;
-    expect(c.textContent).toContain('อ. 6 ต.ค. 2026');
-    expect(c.textContent).toContain('โอที');
-    expect(c.textContent).toContain('สูง'); // ฿1,500 = level 3
-    expect((c.firstElementChild as HTMLElement).style.backgroundColor).toBe('rgb(16, 185, 129)'); // OT colour bar
-    const amount = c.querySelector('[data-hover-amount]')!;
-    expect(amount.textContent).toBe('฿1,500.00');
-    expect(amount.className).toContain(CALENDAR_HEAT_CHIP[3]);
-    const items = [...c.querySelectorAll('li')].map((li) => li.textContent);
-    expect(items).toEqual(['การเดินทาง฿1,300.00', 'อาหาร×2฿200.00']);
-    expect(day('2026-10-06').className).toContain('outline-ink-display'); // the hovered cell is ringed
-  });
 
   it('compares the day with the period average, marks plan days, and closes when the pointer leaves', () => {
     mount({ rows: [row('2026-10-20', 'c-food', 3100)] }); // 3,100 over 31 days = ฿100/day

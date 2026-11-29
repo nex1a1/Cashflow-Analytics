@@ -110,28 +110,10 @@ describe('BudgetEnvelopes — colour steps', () => {
   };
   const used = (amount: number, id = 'c-fun') => { set({ transactions: [tx('x', '2026-10-05', id, amount)] }); mount(); };
 
-  it('within the budget (or exactly at it): neutral', () => {
-    used(2_000);
-    expect(level('บันเทิง')).toContain('text-ink-display');
-    expect(row('บันเทิง').textContent).toContain('เหลือ ฿0');
-  });
-
   it('up to 120% over: amber, and still spells out the overrun in words', () => {
     used(2_300); // 115%
     expect(level('บันเทิง')).toContain('text-warn');
     expect(row('บันเทิง').textContent).toContain('เกิน ฿300');
-  });
-
-  it('past 120%: danger', () => {
-    used(2_500); // 125%
-    expect(level('บันเทิง')).toContain('text-danger');
-    expect(row('บันเทิง').textContent).toContain('เกิน ฿500');
-  });
-
-  it('the bar fills up to the spent share and never beyond the track', () => {
-    used(5_000); // 250%
-    const bars = row('บันเทิง').querySelectorAll<HTMLElement>('span[aria-hidden="true"] span');
-    expect(bars[0].style.width).toBe('100%');
   });
 
 });

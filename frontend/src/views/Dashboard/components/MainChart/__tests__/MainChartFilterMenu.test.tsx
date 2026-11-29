@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 import { act, useRef, useState } from 'react';
 import { createRoot, Root } from 'react-dom/client';
-import { MainChartFilterMenu, MainChartCategorySelector } from '../MainChartCategoryFilter';
-import { click, byText, q, type } from '@/test-utils/dom';
+import { MainChartFilterMenu } from '../MainChartCategoryFilter';
 import type { Category } from '@/types';
 
 const categories: Category[] = [
@@ -18,8 +17,6 @@ const categories: Category[] = [
 // Names that have data in the period — income / savings never appear in the picker, and 'ไม่มีข้อมูล' has none.
 const withData = new Set(['ค่าเช่า', 'ค่ากิน', 'บันเทิง', 'เที่ยว', 'เงินเดือน', 'ออมทอง']);
 
-type Probe = { open: boolean; category: string[]; log: boolean; hideFixed: boolean; hideWant: boolean };
-let probe: Probe;
 
 interface HarnessProps {
   open?: boolean; category?: string | string[]; log?: boolean; hideFixed?: boolean; hideWant?: boolean;
@@ -32,7 +29,6 @@ function Harness({ open = true, category = ['ALL'], log = false, hideFixed = fal
   const [hf, setHf] = useState(hideFixed);
   const [hw, setHw] = useState(hideWant);
   const ref = useRef<HTMLDivElement>(null);
-  probe = { open: isOpen, category: Array.isArray(cat) ? cat : [cat], log: isLog, hideFixed: hf, hideWant: hw };
   return (
     <MainChartFilterMenu
       showSkeleton={showSkeleton} showCatMenu={isOpen} setShowCatMenu={setOpen} filterMenuRef={ref}
@@ -53,17 +49,8 @@ const mount = (props: HarnessProps = {}) => {
   root = createRoot(container);
   act(() => root!.render(<Harness {...props} />));
 };
-const btn = (text: string) => byText('button', text) as HTMLButtonElement;
-// The count badge is part of the button's text once a category filter is on, so match the start.
-const trigger = () => [...document.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent!.startsWith('ตัวเลือกแสดงผล'))!;
-const panel = () => q('div.z-45');
 const chips = () => [...document.querySelectorAll<HTMLButtonElement>('div.grid.grid-cols-2 button')];
-const chip = (name: string) => chips().find(c => c.textContent?.trim() === name)!;
-const isOn = (c: HTMLElement) => c.querySelector('span.w-3.h-3 svg') !== null;
-const footer = () => q('div.border-t.pt-2\\.5')!.textContent!.replace(/\s+/g, ' ').trim();
-const search = () => q<HTMLInputElement>('input[placeholder="ค้นหาหมวดหมู่..."]')!;
 
-beforeEach(() => { probe = undefined as unknown as Probe; });
 afterEach(() => {
   if (root) act(() => root!.unmount());
   container?.remove();

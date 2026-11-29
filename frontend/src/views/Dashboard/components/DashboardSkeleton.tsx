@@ -35,7 +35,7 @@ export default function DashboardSkeleton() {
       </div>
 
       {/* Activity Timeline Skeleton */}
-      <div className={`h-[250px] w-full rounded-none border ${border} ${surface} ${shimmer}`} />
+      <div className={`h-[170px] w-full rounded-none border ${border} ${surface} ${shimmer}`} />
 
       {/* Cashflow Table Skeleton */}
       <div className={`h-[400px] w-full rounded-none border ${border} ${surface} ${shimmer}`} />

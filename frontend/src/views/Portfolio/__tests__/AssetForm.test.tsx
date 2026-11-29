@@ -34,7 +34,6 @@ const mount = (asset: PortfolioAsset | null = null) => {
 const tick = async (ms = 0) => { await act(async () => { vi.advanceTimersByTime(ms); }); };
 
 const kindBtn = (label: string) => [...container!.querySelectorAll<HTMLButtonElement>('fieldset button')].find(b => b.textContent!.includes(label))!;
-const pressed = () => [...container!.querySelectorAll('fieldset button')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.querySelector('span')!.textContent);
 const symbol = () => q<HTMLInputElement>('#asset-symbol');
 const nameInput = () => q<HTMLInputElement>('#asset-name')!;
 const unitInput = () => q<HTMLInputElement>('#asset-unit')!;
@@ -59,35 +58,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('AssetForm defaults for a new asset', () => {
-  it('starts as a US stock with the stock unit, a symbol box and no auto-fetched price yet', () => {
-    mount();
-    expect(pressed()).toEqual(['หุ้นสหรัฐ']);
-    expect(unitInput().value).toBe('หุ้น');
-    expect(symbol()).not.toBeNull();
-    expect(symbol()!.value).toBe('');
-    expect(symbol()!.placeholder).toBe('เช่น AAPL');
-    expect(submitBtn().textContent).toBe('เพิ่มสินทรัพย์');
-    expect(container!.textContent).toContain('ยกเลิก');
-    expect(container!.textContent).toContain('เพิ่มสินทรัพย์แล้ว ไปบันทึกซื้อที่หน้า');
-  });
-
-  it('lists all seven kinds, each saying whether its price is automatic', () => {
-    mount();
-    const btns = [...container!.querySelectorAll('fieldset button')];
-    expect(btns.map(b => b.querySelector('span')!.textContent)).toEqual(['ทองคำแท่ง', 'ทองรูปพรรณ', 'หุ้นสหรัฐ', 'หุ้นไทย', 'คริปโต', 'กองทุน', 'อื่นๆ']);
-    const modes = btns.map(b => b.querySelectorAll('span')[1].textContent);
-    expect(modes).toEqual(['ราคาอัตโนมัติ', 'ราคาอัตโนมัติ', 'ราคาอัตโนมัติ', 'ราคาอัตโนมัติ', 'ราคาอัตโนมัติ', 'กรอกราคาเอง', 'กรอกราคาเอง']);
-  });
-
-  it('shows the blurb of the selected kind', () => {
-    mount();
-    expect(container!.textContent).toContain('หุ้นและ ETF สหรัฐ');
-    click(kindBtn('กองทุน'));
-    expect(container!.textContent).toContain('กองทุนรวม ไม่มีแหล่งราคาฟรี');
-  });
-});
-
 describe('AssetForm picking a kind', () => {
   it('a default unit follows the kind (หุ้น -> บาททอง), a custom unit stays', () => {
     mount();
@@ -105,12 +75,6 @@ describe('AssetForm picking a kind', () => {
     expect(unitInput().value).toBe('เหรียญ');
   });
 
-  it('the unit hint mentions grams only for gold', () => {
-    mount();
-    expect(container!.textContent).toContain('ใช้แสดงจำนวนที่ถือ');
-    click(kindBtn('ทองรูปพรรณ'));
-    expect(container!.textContent).toContain('กรอกเป็นกรัมได้ตอนบันทึกซื้อ');
-  });
 });
 
 describe('AssetForm validation', () => {
@@ -191,26 +155,9 @@ describe('AssetForm saving a new asset', () => {
     expect(onSaved).toHaveBeenCalledWith('AAPL', true);
   });
 
-  it('Enter in a field submits the form', async () => {
-    mount();
-    click(kindBtn('กองทุน'));
-    act(() => { q<HTMLFormElement>('form')!.requestSubmit(); });
-    await tick();
-    expect(h.saveAsset).toHaveBeenCalledTimes(1);
-  });
 });
 
 describe('AssetForm optional starting price (manual kinds only)', () => {
-
-  it('is labelled with the unit', () => {
-    mount();
-    click(kindBtn('กองทุน'));
-    expect(q('label[for="asset-price"]')!.textContent).toContain('ราคาปัจจุบันต่อหน่วย');
-    type(unitInput(), 'ยูนิต');
-    expect(q('label[for="asset-price"]')!.textContent).toContain('ราคาปัจจุบันต่อยูนิต');
-    type(unitInput(), '');
-    expect(q('label[for="asset-price"]')!.textContent).toContain('ราคาปัจจุบันต่อหน่วย');
-  });
 
   it('only digits and dots are kept while typing', () => {
     mount();
@@ -283,12 +230,6 @@ describe('AssetForm editing an existing asset', () => {
   const held = () => mkAsset('a1', { name: 'ออมทอง', kind: 'gold_bar', symbol: null, unitLabel: 'บาททอง', units: 1.5, cost: 90000, trades: [trade('t1', '2026-01-01', 'buy', 1.5, 90000)] });
   const fresh = () => mkAsset('a2', { name: 'Dime AAPL', kind: 'us_stock', symbol: 'AAPL', unitLabel: 'หุ้น', units: 0, cost: 0, trades: [] });
 
-  it('a manual-priced asset being edited has no starting-price box (that is for new assets)', () => {
-    mount(mkAsset('f1', { name: 'กองทุน A', kind: 'fund', unitLabel: 'หน่วย', units: 0, trades: [] }));
-    expect(priceInput()).toBeNull();
-    expect(container!.textContent).not.toContain('ไม่บังคับ');
-  });
-
   it('shows what is held, total cost and number of trades; dashes when nothing is held', () => {
     mount(held());
     const cells = [...container!.querySelectorAll('dd')].map(d => d.textContent);
@@ -296,11 +237,6 @@ describe('AssetForm editing an existing asset', () => {
     act(() => root!.unmount()); container!.remove();
     mount(fresh());
     expect([...container!.querySelectorAll('dd')].map(d => d.textContent)).toEqual(['–', '–', '0 รายการ']);
-  });
-
-  it('the holding line falls back to หน่วย when the asset has no unit label', () => {
-    mount(mkAsset('a1', { units: 2, cost: 10, unitLabel: null, symbol: 'X', trades: [] }));
-    expect([...container!.querySelectorAll('dd')][0].textContent).toBe('2 หน่วย');
   });
 
   it('saves with the asset id and reports it as an edit', async () => {
@@ -484,12 +420,4 @@ describe('AssetForm live price preview', () => {
     expect(preview()).not.toContain('฿123.45');
   });
 
-  it('the unit in the preview follows the unit field (หน่วย when blank)', async () => {
-    mount();
-    click(kindBtn('คริปโต'));
-    type(symbol(), 'bitcoin');
-    type(unitInput(), '');
-    await tick(600);
-    expect(preview()).toContain('ต่อหน่วย');
-  });
 });

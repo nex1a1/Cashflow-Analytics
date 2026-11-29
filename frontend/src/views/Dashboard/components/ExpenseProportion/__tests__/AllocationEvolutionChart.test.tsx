@@ -16,7 +16,6 @@ globalThis.ResizeObserver = class {
 
 // Default box 800 × 210: plot x 38 → 784, y 16 (100%) → 184 (0%).
 const PAD_L = 38, PLOT_W = 746;
-const yOf = (pct: number) => 184 - (pct / 100) * 168;
 const xOf = (i: number, n: number) => PAD_L + (i / Math.max(1, n - 1)) * PLOT_W;
 
 /** Percentages of a ฿10,000 income (0/0/0 = a month with nothing recorded); above 100 in sum = overspent. */
@@ -29,7 +28,6 @@ const m = (ym: string, need: number, want: number, sav: number): AllocationEvolu
   };
 };
 const MONTHS = [m('2026-06', 40, 20, 40), m('2026-07', 55, 35, 10), m('2026-08', 0, 0, 0), m('2026-09', 30, 10, 60)];
-const run = (n: number) => Array.from({ length: n }, (_, i) => m(`20${24 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`, 50, 30, 20));
 
 let root: Root | null = null;
 let container: HTMLElement;
@@ -46,9 +44,7 @@ const hover = (x: number, width = 800) => {
   s.getBoundingClientRect = () => ({ left: 0, top: 0, width, height: 210, right: width, bottom: 210, x: 0, y: 0, toJSON() {} }) as DOMRect;
   act(() => { s.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: x })); });
 };
-const leave = () => act(() => { svg().dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body })); });
 const tip = () => container.querySelector('g.pointer-events-none');
-const ticks = () => [...container.querySelectorAll('text[text-anchor="middle"]')].map(t => t.textContent);
 const pct = (label: string) => [...tip()!.querySelectorAll('tspan')].find(s => s.textContent === label)!;
 const callout = () => container.querySelector('.text-danger.bg-danger\\/5');
 

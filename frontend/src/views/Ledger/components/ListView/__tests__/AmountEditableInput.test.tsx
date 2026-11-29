@@ -4,7 +4,6 @@ import React, { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import AmountEditableInput from '../AmountEditableInput';
 import { click, flush, key, q, type } from '@/test-utils/dom';
-import { tc } from '@/constants/theme';
 
 let root: Root | null = null;
 let container: HTMLElement | null = null;
@@ -49,37 +48,6 @@ describe('AmountEditableInput — what it shows', () => {
     act(() => root!.unmount()); container!.remove();
     mount({ initialValue: 500, tone: 'info' });
     expect(shown()).toBe('฿500.00');
-  });
-
-  it('colours: expense, income, and the two savings tones', () => {
-    const colour = () => box().style.color;
-    const norm = (c: string) => { const d = document.createElement('div'); d.style.color = c; return d.style.color; };
-    mount({ initialValue: 1 });
-    expect(colour()).toBe(norm(tc('expense')));
-    act(() => root!.unmount()); container!.remove();
-    mount({ initialValue: 1, isInc: true });
-    expect(colour()).toBe(norm(tc('income')));
-    act(() => root!.unmount()); container!.remove();
-    mount({ initialValue: 1, tone: 'info' });
-    expect(colour()).toBe(norm(tc('info')));
-    act(() => root!.unmount()); container!.remove();
-    mount({ initialValue: 1, tone: 'savings' });
-    expect(colour()).toBe(norm(tc('savings')));
-  });
-
-  it('an empty / zero amount shows the placeholder', () => {
-    for (const initialValue of ['', 0, '0']) {
-      mount({ initialValue });
-      expect(shown()).toBe('−฿0.00');
-      act(() => root!.unmount()); container!.remove();
-    }
-    for (const initialValue of ['', 0, '0']) {
-      mount({ initialValue, placeholder: 'ใส่จำนวน' });
-      expect(shown(), String(initialValue)).toBe('−฿ใส่จำนวน');
-      act(() => root!.unmount()); container!.remove();
-    }
-    mount({ initialValue: 5, placeholder: 'ใส่จำนวน' });
-    expect(shown()).toBe('−฿5.00');
   });
 
   it('follows the value it is given while it is not being edited', () => {

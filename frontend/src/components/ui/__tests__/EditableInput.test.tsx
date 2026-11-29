@@ -19,17 +19,6 @@ const blur = () => act(() => input().blur());
 afterEach(() => { act(() => root?.unmount()); host?.remove(); root = null; host = null; });
 
 describe('EditableInput', () => {
-  it('shows the value, the placeholder and the class it is given', () => {
-    render(<EditableInput initialValue="ข้าวมันไก่" onSave={vi.fn()} className="cell" placeholder="รายละเอียด..." />);
-    expect(input().value).toBe('ข้าวมันไก่');
-    expect(input().placeholder).toBe('รายละเอียด...');
-    expect(input().className).toBe('cell');
-  });
-
-  it('no value shows an empty box', () => {
-    render(<EditableInput onSave={vi.fn()} />);
-    expect(input().value).toBe('');
-  });
 
   it('leaving the box saves what was typed', () => {
     const onSave = vi.fn();

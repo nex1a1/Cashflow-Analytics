@@ -4,12 +4,11 @@ import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import { GroupTooltip } from '../GroupTooltip';
 import type { HoveredGroupState } from '../types';
-import type { CashflowGroup, Category } from '@/types';
+import type { CashflowGroup } from '@/types';
 import '@/test-utils/dom';
 
 const group = (over: Partial<CashflowGroup> = {}): CashflowGroup =>
   ({ id: 'g', name: 'ค่ากิน', type: 'expense', allocation_type: 'need', order_index: 1, color: '#336699', ...over });
-const cat = (id: string, name: string, color?: string): Category => ({ id, name, cashflow_group_id: 'g', color } as Category);
 
 let root: Root | null = null;
 const show = (state: HoveredGroupState | null) => {

@@ -3,8 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import TopTransactions from '../TopTransactions';
-import { THAI_MONTHS_SHORT } from '@/utils/formatters';
-import { choose, q } from '@/test-utils/dom';
+import { q } from '@/test-utils/dom';
 import type { Category, TransactionDisplay } from '@/types';
 
 const h = vi.hoisted(() => ({ ctx: {} as Record<string, unknown>, setTopXLimit: vi.fn() }));
@@ -89,11 +88,6 @@ describe('TopTransactions — the total chip', () => {
 });
 
 describe('TopTransactions — row details', () => {
-  const dateTag = (rowId: string) => [...document.querySelectorAll('p[title]')].find(p => p.textContent === rowId)!.parentElement!.querySelector('span.rounded-pill')!.textContent!.trim();
-  const iso = (offsetDays: number) => {
-    const d = new Date(); d.setDate(d.getDate() + offsetDays);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  };
 
   it('shows the amount without a sign and the category name from the category list', () => {
     set({ transactions: [tx('a', -1234.5, 'c-food')] });

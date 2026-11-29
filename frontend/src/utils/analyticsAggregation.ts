@@ -202,7 +202,9 @@ function accumulateDayOfWeekStats(amt: number, isoDate: string, isFood: boolean,
   const dateObj = parseDateStrToObj(isoDate);
   const dow = dateObj.getDay();
   totals.dayOfWeekMap[dow] += amt;
+  totals.expenseDailyMap[isoDate] = (totals.expenseDailyMap[isoDate] || 0) + amt;
   if (isRent) return;
+  totals.livingDailyMap[isoDate] = (totals.livingDailyMap[isoDate] || 0) + amt;
   if (dow === 0 || dow === 6) {
     totals.weekend += amt;
     if (isFood) totals.foodWeekend += amt;
@@ -526,6 +528,13 @@ function accumulateExpenseItem(
   } else if (isWant) {
     totals.variable += amt;
   }
+  // Money-left-per-day: bills (rent, subscriptions) spread over the period; the rest is habit spend, kept by date
+  // so only the days that have passed are averaged.
+  if (isNeed || isWant) {
+    const side = isNeed ? 'need' : 'want';
+    if (flags.isRent || flags.isSubscription) totals.bills[side] += amt;
+    else totals.habitDaily[side][isoDate] = (totals.habitDaily[side][isoDate] || 0) + amt;
+  }
 
   if (checkExpenseFilterPass(isNeed, isWant, catId, catObj.name, opts)) {
     accumulateFilteredExpense({ amt, catId, aType, isWant, cGroup, groupObj }, ym, isoDate, stateRef);
@@ -713,21 +722,44 @@ export function elapsedDatesOf(datesInPeriod: string[], todayIso: string): strin
   return past.length > 0 ? past : datesInPeriod;
 }
 
-function calculateWorkdayAndHolidayStats(datesInPeriod: string[], totals: Totals) {
+const sumOver = (map: Record<string, number>, dates: string[]) => dates.reduce((s, d) => s + (map[d] || 0), 0);
+
+/**
+ * Per-day averages over the given dates only, summed from the per-date maps: rows entered ahead
+ * (rent due on the 30th, a bill next week) must not be divided by the days that have passed.
+ */
+function calculateWorkdayAndHolidayStats(dates: string[], totals: Totals) {
   let weekendDaysCount = 0;
-  datesInPeriod.forEach(d => {
-    const dateObj = parseDateStrToObj(d);
-    const dow = dateObj.getDay();
-    if (dow === 0 || dow === 6) weekendDaysCount++;
+  let weekday = 0, weekend = 0, foodWeekday = 0, foodWeekend = 0;
+  let expense = 0, living = 0, food = 0;
+  dates.forEach(d => {
+    const dow = parseDateStrToObj(d).getDay();
+    const day = totals.livingDailyMap[d] || 0;
+    const dayFood = totals.foodDailyMap[d] || 0;
+    expense += totals.expenseDailyMap[d] || 0;
+    living += day;
+    food += dayFood;
+    if (dow === 0 || dow === 6) {
+      weekendDaysCount++;
+      weekend += day;
+      foodWeekend += dayFood;
+    } else {
+      weekday += day;
+      foodWeekday += dayFood;
+    }
   });
-  const weekdayDaysCount = Math.max(1, datesInPeriod.length - weekendDaysCount);
+  const days = Math.max(1, dates.length);
+  const weekdayDaysCount = Math.max(1, dates.length - weekendDaysCount);
   const validWeekendDays = Math.max(1, weekendDaysCount);
 
   return {
-    foodWorkdayAvg: totals.foodWeekday / weekdayDaysCount,
-    foodHolidayAvg: totals.foodWeekend / validWeekendDays,
-    dailyWorkdayAvg: totals.weekday / weekdayDaysCount,
-    dailyHolidayAvg: totals.weekend / validWeekendDays,
+    adjustedDailyAvg: expense / days,
+    livingDailyAvg: living / days,
+    adjustedFoodDailyAvg: food / days,
+    foodWorkdayAvg: foodWeekday / weekdayDaysCount,
+    foodHolidayAvg: foodWeekend / validWeekendDays,
+    dailyWorkdayAvg: weekday / weekdayDaysCount,
+    dailyHolidayAvg: weekend / validWeekendDays,
     maxFoodDayAmount: Object.keys(totals.foodDailyMap).length > 0
       ? Math.max(...Object.values(totals.foodDailyMap))
       : 0
@@ -946,6 +978,10 @@ function createInitialAnalyticsState() {
     rentSub: { rent: 0, electricity: 0, internet: 0, water: 0 },
     weekend: 0, weekday: 0,
     foodWeekend: 0, foodWeekday: 0, foodDailyMap: {} as Record<string, number>,
+    // Per-date expense (all, and without rent): per-day averages sum only the days that have passed.
+    expenseDailyMap: {} as Record<string, number>, livingDailyMap: {} as Record<string, number>,
+    bills: { need: 0, want: 0 },
+    habitDaily: { need: {} as Record<string, number>, want: {} as Record<string, number> },
     dayOfWeekMap: { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 } as Record<number, number>
   };
 
@@ -1059,7 +1095,8 @@ function applyBackendMonthlyCashflow(cashflowMap: CashflowMap, summaryData: Anal
   });
 }
 
-function calculateGlobalMaxThreshold(globalDailySum: Record<string, number>) {
+/** Top of the spend heat scale: the 90th-percentile day, so one huge day does not wash out the rest. */
+export function calculateGlobalMaxThreshold(globalDailySum: Record<string, number>) {
   const globalValues = Object.values(globalDailySum).filter(v => v > 0).sort((a, b) => a - b);
   if (globalValues.length === 0) return 100;
   const p90Index = Math.floor(globalValues.length * 0.9);
@@ -1220,6 +1257,9 @@ export function computeCoreAnalytics({
   const elapsedDates = elapsedDatesOf(datesInPeriod, stateRef.todayIso);
   const elapsedDays = Math.max(1, elapsedDates.length);
   const {
+    adjustedDailyAvg,
+    livingDailyAvg,
+    adjustedFoodDailyAvg,
     foodWorkdayAvg,
     foodHolidayAvg,
     dailyWorkdayAvg,
@@ -1267,11 +1307,6 @@ export function computeCoreAnalytics({
     monthlyIncomeMap
   );
 
-  const adjustedDailyAvg = totals.expense / elapsedDays;
-  // Day-to-day spending: rent is a fixed lump, not something the day's choices move.
-  const livingDailyAvg = Math.max(0, totals.expense - totals.rent) / elapsedDays;
-  const adjustedFoodDailyAvg = totals.food / elapsedDays;
-
   return {
     catMapLookup, windowMeta, datesInPeriod, state, totals, prevTotals, vitals,
     netCashflow, savingsRate, numMonths, chartTotal,
@@ -1283,6 +1318,9 @@ export function computeCoreAnalytics({
     showForecasting, forecastingDetails, projectedExpense, safeToSpend, projectedSurplus,
     allocationEvolution,
     adjustedDailyAvg, livingDailyAvg, adjustedFoodDailyAvg, elapsedDays,
+    billNeed: totals.bills.need, billWant: totals.bills.want,
+    habitNeedSoFar: sumOver(totals.habitDaily.need, elapsedDates),
+    habitWantSoFar: sumOver(totals.habitDaily.want, elapsedDates),
     useBackendTotals,
   };
 }

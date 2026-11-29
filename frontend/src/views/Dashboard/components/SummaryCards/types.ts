@@ -103,6 +103,12 @@ export interface SummaryAnalytics {
   datesInPeriod?: string[];
   /** Days of the period up to today (the whole period once it is over): the divisor of every per-day average. */
   elapsedDays?: number;
+  /** NEED / WANT bills (rent, subscriptions) for the whole period: spread over every day of it. */
+  billNeed?: number;
+  billWant?: number;
+  /** NEED / WANT habit spend (not bills) dated up to today: averaged over elapsedDays. */
+  habitNeedSoFar?: number;
+  habitWantSoFar?: number;
   prevTotals?: PrevTotals;
   vitals?: VitalTotals;
   periodLabel?: string;

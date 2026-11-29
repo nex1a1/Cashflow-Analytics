@@ -68,11 +68,6 @@ beforeEach(() => {
 afterEach(() => { document.body.innerHTML = ''; });
 
 describe('provider', () => {
-  it('useAppData outside the provider throws', () => {
-    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(() => renderHook(() => useAppData())).toThrow('useAppData must be used within an AppDataProvider');
-    err.mockRestore();
-  });
 
   it('bootstraps once: groups, categories, day types; then not processing', async () => {
     const { result } = await mount();

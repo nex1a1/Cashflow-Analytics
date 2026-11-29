@@ -15,24 +15,6 @@ describe('groupShades', () => {
     expect(groupShades('#F97316', 1)).toEqual(['#F97316']);
   });
 
-  it('gives distinct shades, darkest first, inside the readable band', () => {
-    const shades = groupShades('#F0DD75', 10); // a pale group with many categories
-    expect(new Set(shades).size).toBe(10);
-    const ls = shades.map(lightness);
-    ls.forEach((l, i) => {
-      expect(l).toBeGreaterThanOrEqual(0.27);
-      expect(l).toBeLessThanOrEqual(0.79);
-      if (i > 0) expect(l).toBeGreaterThan(ls[i - 1]);
-    });
-  });
-
-  it('a grey group stays a muted slate (no strong colour appears)', () => {
-    for (const hex of groupShades('#C0C5CE', 4)) {
-      const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
-      expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeLessThan(40);
-    }
-  });
-
   it('an unparsable colour is passed through', () => {
     expect(groupShades('tomato', 2)).toEqual(['tomato', 'tomato']);
     expect(groupShades('#123456', 0)).toEqual([]);

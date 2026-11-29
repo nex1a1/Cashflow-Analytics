@@ -2,10 +2,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React, { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
-import OrphanWarningBanner from '../components/OrphanWarningBanner';
 import DangerZone from '../components/DangerZone';
-import { click, key } from '@/test-utils/dom';
-import { cat, grp } from './fixtures';
+import { click } from '@/test-utils/dom';
 
 let root: Root | null = null;
 let container: HTMLElement | null = null;

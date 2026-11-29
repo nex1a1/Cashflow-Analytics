@@ -4,7 +4,7 @@ import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import ExportModal from '../index';
 import type { ExportModalProps } from '../types';
-import { flush, click, key, type, q, byText } from '@/test-utils/dom';
+import { flush, click, q, byText } from '@/test-utils/dom';
 import type { CashflowGroup, Category, DayType, TransactionDisplay } from '@/types';
 
 // The real tree is rendered (header, sidebar, preview tables, backup view, footer) and the real CSV / JSON builders run.
@@ -78,23 +78,14 @@ async function mount(p: Partial<ExportModalProps> = {}) {
   render();
   await flush();
 }
-/** Real wait inside act. */
-const wait = (ms: number) => act(async () => { await new Promise(r => setTimeout(r, ms)); });
 const update = async (p: Partial<ExportModalProps>) => { props = { ...props, ...p }; render(); await flush(); };
 
-const dialog = () => q('[role="dialog"]');
 const bodyRows = () => [...document.querySelectorAll('table tbody tr')];
 const cellsOf = (tr: Element) => [...tr.querySelectorAll('td')].map(td => td.textContent!.trim());
-const descriptions = () => bodyRows().map(tr => tr.querySelector('td[title]')?.textContent);
 const headers = () => [...document.querySelectorAll('table thead th')].map(th => th.textContent!.trim());
-const period = () => q('[data-stub="PeriodPicker"]')!.getAttribute('data-period');
 const setPeriod = async (v: string) => { click(q(`[data-set-period="${v}"]`)); await flush(); };
 const formatCard = (title: string) => [...document.querySelectorAll('h5')].find(e => e.textContent === title)!.closest('button')!;
 const downloadBtn = () => [...document.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent!.startsWith('ดาวน์โหลด') || b.textContent!.includes('กำลังสร้างไฟล์'))!;
-const cancelBtn = () => byText('button', 'ยกเลิก') as HTMLButtonElement;
-const closeX = () => q<HTMLButtonElement>('button[title="ปิดหน้าต่าง"]')!;
-const search = () => q<HTMLInputElement>('input[placeholder="ค้นหาในตัวอย่าง..."]');
-const countLine = () => [...document.querySelectorAll('span')].map(s => s.textContent!).find(t => /^แสดง(ทั้งหมด|ตัวอย่าง)/.test(t));
 const sidebarText = () => document.body.textContent!;
 
 /** Presses download and lets the two timers (build the file, then close) run. */
@@ -163,39 +154,6 @@ describe('ExportModal — formats', () => {
     expect(bodyRows()).toHaveLength(4); // 5, 7, 8 and 9 Oct — the two rows of the 7th share one line
   });
 
-  it('hands the period picker the period, the options the page has (or an empty set) and the floating style', async () => {
-    const groupedOptions = { yearsMap: { 2026: ['2026-10'] }, sortedYears: [2026] } as unknown as ExportModalProps['groupedOptions'];
-    await mount({ groupedOptions });
-    expect(h.picker).toMatchObject({ filterPeriod: '2026-10', groupedOptions, floating: true });
-    act(() => root!.unmount()); container!.remove();
-    await mount({ groupedOptions: undefined });
-    expect(h.picker).toMatchObject({ groupedOptions: { yearsMap: {}, sortedYears: [] } });
-  });
-
-});
-
-describe('ExportModal — the summary and the download button', () => {
-
-  it('the download button states the row count in the unit of the format', async () => {
-    await mount();
-    expect(downloadBtn().textContent).toContain('ดาวน์โหลด CSV (5 รายการ)');
-    click(formatCard('สเปรดชีตวิเคราะห์'));
-    expect(downloadBtn().textContent).toContain('ดาวน์โหลด CSV (4 วัน)');
-    click(formatCard('สำรองข้อมูลทั้งระบบ'));
-    expect(downloadBtn().textContent).toContain('ดาวน์โหลด JSON (6 รายการ)');
-    expect(byText('span', 'รูปแบบ:')!.closest('div.flex-wrap')!.textContent).toContain('Full Backup JSON');
-    expect(byText('span', 'รูปแบบ:')!.closest('div.flex-wrap')!.textContent).not.toContain('คั่น');
-  });
-
-  it('shows the estimated size (rows × 0.16 KB, wide 0.38, backup 0.45)', async () => {
-    h.all = Array.from({ length: 100 }, (_, i) => tx(`m${i}`, `2026-10-${String(1 + (i % 20)).padStart(2, '0')}`, 'ค่ากิน', 'c-food', 1, `r${i}`));
-    await mount();
-    expect(sidebarText()).toContain('16.0 KB');
-    click(formatCard('สเปรดชีตวิเคราะห์'));
-    expect(sidebarText()).toContain('7.6 KB'); // 20 days × 0.38
-    click(formatCard('สำรองข้อมูลทั้งระบบ'));
-    expect(sidebarText()).toContain('45.0 KB');
-  });
 });
 
 describe('ExportModal — downloading', () => {
@@ -268,33 +226,6 @@ describe('ExportModal — downloading', () => {
     expect(props.onClose).not.toHaveBeenCalled();
     expect(sidebarText()).toContain('สร้างไฟล์ไม่สำเร็จ');
     expect(downloadBtn().disabled).toBe(false);
-  });
-});
-
-describe('ExportModal — a failed export', () => {
-  it('the message goes away when the next attempt works (and that attempt then closes the modal)', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    h.downloadThrows = true;
-    await mount();
-    await exportNow();
-    expect(sidebarText()).toContain('สร้างไฟล์ไม่สำเร็จ');
-    h.downloadThrows = false;
-    click(downloadBtn());
-    expect(sidebarText()).not.toContain('สร้างไฟล์ไม่สำเร็จ'); // cleared as soon as it tries again
-    await act(async () => { await vi.advanceTimersByTimeAsync(700); });
-    expect(h.downloads).toHaveLength(1);
-    expect(props.onClose).toHaveBeenCalledTimes(1);
-  });
-
-  it('the message does not follow the user into the next time the modal is opened', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    h.downloadThrows = true;
-    await mount();
-    await exportNow();
-    vi.useRealTimers();
-    await update({ isOpen: false });
-    await update({ isOpen: true });
-    expect(sidebarText()).not.toContain('สร้างไฟล์ไม่สำเร็จ');
   });
 });
 

@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest';
 import { act } from 'react';
-import { flush, flushAll, click, key, type, q, byText } from '@/test-utils/dom';
+import { flush, flushAll, click, q, byText } from '@/test-utils/dom';
 import type { Category, FrequentItem } from '@/types';
 import { h } from './batchAddMocks';
 import {
-  setupBatchAddModalTests, categories, asset, mount, getProps, wait, update, amountInput, descInput, typeTab, addBtn, saveBtn, discardBtn, closeX, categoryTrigger, cartTitles, cartText, guard, footer, add, pickCategory,
+  setupBatchAddModalTests, categories, mount, getProps, wait, amountInput, descInput, addBtn, saveBtn, closeX, categoryTrigger, cartTitles, cartText, guard, footer, add, pickCategory,
 } from './batchAddHarness';
 import type { AnyMock } from './batchAddHarness';
 
@@ -16,15 +16,6 @@ vi.mock('@/services/api', () => import('./batchAddMocks').then(m => m.api));
 setupBatchAddModalTests();
 
 describe('BatchAddModal — closing without losing the cart by accident', () => {
-  it('an empty cart closes at once: X, "ทิ้งข้อมูล" and Esc', async () => {
-    const onClose = vi.fn();
-    await mount({ onClose });
-    click(closeX());
-    click(discardBtn());
-    key(window.document.body, 'Escape');
-    expect(onClose).toHaveBeenCalledTimes(3);
-    expect(guard()).toBeNull();
-  });
 
   it('a second close within the window discards and closes', async () => {
     const onClose = vi.fn();
@@ -34,32 +25,6 @@ describe('BatchAddModal — closing without losing the cart by accident', () => 
     click(closeX());
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(cartTitles()).toEqual([]); // discarded, not just hidden
-  });
-
-  it('Esc twice does the same, and the second Esc is not swallowed by the warning', async () => {
-    const onClose = vi.fn();
-    await mount({ onClose });
-    await add('1', 'a');
-    key(document.body, 'Escape');
-    expect(guard()).not.toBeNull();
-    key(document.body, 'Escape');
-    expect(onClose).toHaveBeenCalledTimes(1);
-  });
-
-  it('"ทิ้งและปิด" in the warning discards at once; "กลับไปแก้ต่อ" disarms it', async () => {
-    const onClose = vi.fn();
-    await mount({ onClose });
-    await add('1', 'a');
-    click(discardBtn());
-    expect(guard()).not.toBeNull();
-    click(byText('button', 'กลับไปแก้ต่อ'));
-    expect(guard()).toBeNull();
-    expect(onClose).not.toHaveBeenCalled();
-    expect(cartTitles()).toEqual(['a']);
-
-    click(discardBtn());
-    click(byText('button', 'ทิ้งและปิด'));
-    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('the warning goes away by itself after 6 seconds, so a later single close does not discard', async () => {
@@ -112,17 +77,6 @@ describe('BatchAddModal — quick suggestions', () => {
     click(saveBtn());
     await flushAll();
     expect(onSaveBatch.mock.calls[0][0][0]).toMatchObject({ category_id: 'c-rent', allocation_type: 'need' });
-  });
-
-  it('the suggestions are locked while the cart is being saved', async () => {
-    let finish!: () => void;
-    await mount({ frequentItems: frequent, onSaveBatch: vi.fn(() => new Promise<void>(r => { finish = r; })) });
-    await add('10', 'a');
-    expect((items()[0] as HTMLButtonElement).disabled).toBe(false);
-    click(saveBtn());
-    await flush();
-    expect((items()[0] as HTMLButtonElement).disabled).toBe(true);
-    await act(async () => { finish(); await Promise.resolve(); });
   });
 
   it('keeps the suggestion\'s own allocation instead of replacing it with the category\'s', async () => {

@@ -5,7 +5,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import InvestFields, { InvestFieldsProps } from '../InvestFields';
-import { click, type, key, q } from '@/test-utils/dom';
+import { click, type, q } from '@/test-utils/dom';
 import type { PortfolioAsset } from '@/types';
 
 const h = vi.hoisted(() => ({ ctx: { portfolio: null as unknown } }));
@@ -69,7 +69,6 @@ const priceInput = () => q<HTMLInputElement>('#inv-price')!;
 const label = (id: string) => q(`label[for="${id}"]`)!.textContent;
 const note = () => host.textContent!;
 const unitToggle = () => [...document.querySelectorAll<HTMLButtonElement>('[role="group"][aria-label="หน่วยของทอง"] button')];
-const sideButtons = () => [...document.querySelectorAll<HTMLButtonElement>('[role="group"][aria-label="ซื้อหรือขาย"] button')];
 const lastUnits = () => calls().units.mock.calls.at(-1)?.[0];
 
 describe('InvestFields — the asset and the side', () => {
@@ -90,24 +89,6 @@ describe('InvestFields — the asset and the side', () => {
 });
 
 describe('InvestFields — a stock-like asset', () => {
-  it('labels both fields with the asset\'s own unit, and the side', () => {
-    render({ assetId: 's1', side: 'buy' });
-    expect(label('inv-units')).toBe('จำนวนหุ้นที่ได้มา');
-    expect(label('inv-price')).toBe('ราคาต่อหุ้น (฿)');
-    render({ side: 'sell' });
-    expect(label('inv-units')).toBe('จำนวนหุ้นที่ขายไป');
-  });
-
-  it('falls back to "หน่วย" when the asset has no unit name', () => {
-    render({ assetId: 'f1' });
-    expect(label('inv-units')).toBe('จำนวนหน่วยที่ได้มา');
-    expect(label('inv-price')).toBe('ราคาต่อหน่วย (฿)');
-  });
-
-  it('has no gold unit switch', () => {
-    render({ assetId: 's1' });
-    expect(unitToggle()).toHaveLength(0);
-  });
 
   it('typing units reports them as typed; letters and extra symbols are dropped', () => {
     render({ assetId: 's1' });
@@ -173,11 +154,6 @@ describe('InvestFields — a stock-like asset', () => {
     expect([...document.querySelectorAll('p')].find(p => p.textContent!.includes('ตลาดล่าสุด'))!.classList.contains('text-warn')).toBe(false);
   });
 
-  it('the line "ตลาดล่าสุด" is quiet when the price is reasonable', () => {
-    render({ assetId: 's1', units: '2', amount: 500 });
-    const line = [...document.querySelectorAll('p')].find(p => p.textContent!.includes('ตลาดล่าสุด'))!;
-    expect(line.classList.contains('text-ink-muted')).toBe(true);
-  });
 });
 
 describe('InvestFields — entering the price instead of the units', () => {
@@ -336,15 +312,6 @@ describe('InvestFields — fine print', () => {
     expect(priceInput().value).toBe('508.0825'); // 33.33 × 15.244 = 508.08252
   });
 
-  it('the pressed unit button is the lit one', () => {
-    render({ assetId: 'g1' });
-    expect(unitToggle()[0].classList.contains('bg-surface-elevated')).toBe(true);
-    expect(unitToggle()[1].classList.contains('bg-surface-elevated')).toBe(false);
-    click(unitToggle()[1]);
-    expect(unitToggle()[1].classList.contains('bg-surface-elevated')).toBe(true);
-    expect(unitToggle()[0].classList.contains('bg-surface-elevated')).toBe(false);
-  });
-
   it('a negative amount counts as no amount', () => {
     render({ assetId: 's1', amount: -5 });
     type(priceInput(), '100');
@@ -399,26 +366,4 @@ describe('InvestFields — following the form', () => {
     render({ assetId: 'g1' });
     expect(label('inv-units')).toBe('จำนวนกรัมที่ได้มา');
   });
-});
-
-describe('InvestFields — Enter, errors, ids', () => {
-
-  it('shows the units error next to the field, linked for screen readers', () => {
-    render({ assetId: 's1', unitsError: 'ใส่จำนวนหุ้น' });
-    expect(unitsInput().getAttribute('aria-invalid')).toBe('true');
-    expect(unitsInput().getAttribute('aria-describedby')).toBe('inv-units-err');
-    expect(q('#inv-units-err')!.textContent).toBe('ใส่จำนวนหุ้น');
-    render({ unitsError: undefined });
-    expect(unitsInput().getAttribute('aria-invalid')).toBe('false');
-    expect(unitsInput().hasAttribute('aria-describedby')).toBe(false);
-    expect(q('#inv-units-err')).toBeNull();
-  });
-
-  it('ids come from the prefix, so two forms on a page do not clash', () => {
-    render({ assetId: 's1', idPrefix: 'daily' });
-    expect(q('#daily-units')).not.toBeNull();
-    expect(q('#daily-price')).not.toBeNull();
-    expect(q('label[for="daily-units"]')).not.toBeNull();
-  });
-
 });

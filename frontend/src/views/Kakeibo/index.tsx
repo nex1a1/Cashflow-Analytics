@@ -153,6 +153,7 @@ const KakeiboView = memo(function KakeiboView({ isLoading = false }: { isLoading
   const fixedRule = useMemo<FixedRule>(() => ({
     categoryIds: new Set([...autoCategoryIds, ...fixedChoice.categories]),
     itemKeys: new Set(fixedChoice.items),
+    until: new Map(Object.entries(fixedChoice.until)),
   }), [autoCategoryIds, fixedChoice]);
   const fixedMenu = useMenu();
   const [fixedError, setFixedError] = useState<string | null>(null);

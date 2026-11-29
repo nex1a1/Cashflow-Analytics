@@ -20,8 +20,6 @@ const mount = (dayTypeConfig = [dayType('work', { label: 'วันทำงา�
 };
 const inputs = () => [...container!.querySelectorAll<HTMLInputElement>('input[type="text"]')];
 const btn = (label: string) => container!.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
-const locks = () => container!.querySelectorAll('span[title="ลบไม่ได้ (ต้องมีอย่างน้อย 2)"]');
-const deletes = () => container!.querySelectorAll('button[aria-label^="ลบประเภทวัน"]');
 
 beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }); });
 afterEach(() => {

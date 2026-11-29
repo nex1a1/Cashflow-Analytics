@@ -62,10 +62,17 @@ describe('processCalendarTransaction', () => {
     expect(totals).toMatchObject({ tExp: 0, tSav: 500 });
   });
 
-  it('skips excluded categories entirely', () => {
-    const { dayData, totals } = run([tx('a', '2026-10-05', 'c_fund', 1000), tx('b', '2026-10-05', 'c_rent', 10)], new Set(['c_fund']));
+  it('skips a hidden legend row entirely', () => {
+    const { dayData, totals } = run([tx('a', '2026-10-05', 'c_fund', 1000), tx('b', '2026-10-05', 'c_rent', 10)], new Set(['c_fund:savings']));
     expect(dayData[5].items).toHaveLength(1);
     expect(totals).toMatchObject({ tExp: 10, tSav: 0 });
+  });
+
+  it('hiding a category under WANT leaves its NEED rows counted', () => {
+    const rows = [tx('a', '2026-10-05', 'c_rent', 100), { ...tx('b', '2026-10-05', 'c_rent', 30), allocation_type: 'want' as const }];
+    const { totals, dayData } = run(rows, new Set(['c_rent:want']));
+    expect(totals).toMatchObject({ tExp: 100, tNeed: 100, tWant: 0 });
+    expect(dayData[5].items).toHaveLength(1);
   });
 
   it('ignores dates that are not part of the period', () => {

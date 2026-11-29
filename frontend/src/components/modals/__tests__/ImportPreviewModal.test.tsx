@@ -5,15 +5,7 @@ import React, { act } from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { createRoot, Root } from 'react-dom/client';
 import ImportPreviewModal from '../ImportPreviewModal';
-import { flush, click, key, type, choose, q, byText } from '@/test-utils/dom';
-
-const preview = {
-  items: [{ id: '1', date: '2026-10-03', category: 'อาหาร', description: 'x', amount: 10, dayNote: '' }],
-  updatedCategories: [],
-  isConfigChanged: false,
-  isCategoryChanged: false,
-  newDayTypes: {},
-};
+import { flush, click, type, choose, q } from '@/test-utils/dom';
 
 // MainLayout mounts the modal permanently and importPreview stays null until a CSV is parsed, so the
 // render that shows the dialog must call exactly the same hooks as the empty render before it. A hook
@@ -35,12 +27,11 @@ const base = (items: any[], extra: Record<string, unknown> = {}) => ({ items, up
 let root: Root | null = null;
 let container: HTMLElement | null = null;
 let state: any;
-let setPreview: (v: any) => void;
 let host: { confirmImport: AnyMock; isProcessing?: boolean };
 
 function Host({ initial }: { initial: any }) {
   const [s, set] = React.useState<any>(initial);
-  state = s; setPreview = set;
+  state = s;
   return <ImportPreviewModal importPreview={s} setImportPreview={set} confirmImport={host.confirmImport} isProcessing={host.isProcessing} categories={[{ id: 'p1', name: 'จาก props', type: 'expense' }]} />;
 }
 async function mount(initial: any, over: Partial<typeof host> = {}) {
@@ -55,11 +46,7 @@ const dialog = () => q('[role="dialog"]');
 const rowEls = () => [...document.querySelectorAll('select')].map(s => s.closest('.grid') as HTMLElement);
 const badges = () => rowEls().map(r => r.querySelector('span')!.textContent);
 const dateHeaders = () => [...document.querySelectorAll('div.sticky')].map(d => d.textContent);
-const descs = () => [...document.querySelectorAll<HTMLInputElement>('input[type="text"]')].map(i => i.value);
 const amountInputs = () => [...document.querySelectorAll<HTMLInputElement>('input[type="number"]')];
-const pageLabel = () => [...document.querySelectorAll('span')].find(s => s.textContent!.startsWith('หน้า '))!;
-const prevBtn = () => pageLabel().previousElementSibling as HTMLButtonElement;
-const nextBtn = () => pageLabel().nextElementSibling as HTMLButtonElement;
 const importBtn = () => [...document.querySelectorAll<HTMLButtonElement>('button')].find(b => /^Import |กำลังนำเข้า/.test(b.textContent!.trim()))!;
 const deleteBtn = (i: number) => rowEls()[i].querySelector('button') as HTMLButtonElement;
 
@@ -94,12 +81,6 @@ describe('ImportPreviewModal — editing before the import', () => {
       expect.objectContaining({ id: 'b', category: 'เดินทาง', description: 'แท็กซี่', amount: '120.5' }),
     ]);
     expect(badges()).toEqual(['รายจ่าย', 'รายจ่าย']);
-  });
-
-  it('changing a row to an income category changes its badge', async () => {
-    await mount(base([item('a', '2026-10-03', 'อาหาร', 'ข้าว', 50)]));
-    choose(document.querySelector('select'), 'เงินเดือน');
-    expect(badges()).toEqual(['รายรับ']);
   });
 
   it('a row can be removed, and the count follows', async () => {

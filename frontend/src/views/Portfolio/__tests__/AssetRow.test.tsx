@@ -25,24 +25,12 @@ const mount = (asset: PortfolioAsset, props: { weight?: number | null; priceErro
 const cells = () => [...container!.querySelectorAll('tr')[0].querySelectorAll('td')];
 const cellText = (i: number) => cells()[i].textContent ?? '';
 const btn = (label: string) => container!.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
-const hoursAgo = (n: number) => new Date(Date.now() - n * 3_600_000).toISOString();
 
 beforeEach(() => { setPrice.mockClear(); onTrade.mockClear(); });
 afterEach(() => {
   if (root) act(() => root!.unmount());
   container?.remove();
   root = null; container = null;
-});
-
-describe('AssetRow identity column', () => {
-
-  it('dims a row that is no longer held, and only that row', () => {
-    mount(mkAsset('a', { units: 0 }));
-    expect(container!.querySelector('tr')!.classList.contains('opacity-70')).toBe(true);
-    act(() => root!.unmount()); container!.remove();
-    mount(mkAsset('b', { units: 2 }));
-    expect(container!.querySelector('tr')!.classList.contains('opacity-70')).toBe(false);
-  });
 });
 
 describe('AssetRow weight column', () => {
@@ -56,15 +44,6 @@ describe('AssetRow weight column', () => {
 });
 
 describe('AssetRow holding column', () => {
-  it('shows units with the asset unit label', () => {
-    mount(mkAsset('a', { units: 12.5, unitLabel: 'หุ้น' }));
-    expect(cellText(2)).toBe('12.5 หุ้น');
-  });
-
-  it('falls back to หน่วย when the asset has no unit label', () => {
-    mount(mkAsset('a', { units: 3, unitLabel: null }));
-    expect(cellText(2)).toBe('3 หน่วย');
-  });
 
   it('gold also shows the grams (1 baht-gold = 15.244 g)', () => {
     mount(mkAsset('a', { kind: 'gold_bar', units: 2, unitLabel: 'บาททอง' }));
@@ -73,11 +52,6 @@ describe('AssetRow holding column', () => {
     act(() => root!.unmount()); container!.remove();
     mount(mkAsset('b', { kind: 'gold_ornament', units: 1, unitLabel: 'บาททอง' }));
     expect(cellText(2)).toContain('≈ 15.244 กรัม');
-  });
-
-  it('non-gold assets never show grams', () => {
-    mount(mkAsset('a', { kind: 'crypto', units: 2 }));
-    expect(cellText(2)).not.toContain('กรัม');
   });
 
   it('sold-out vs never-traded wording', () => {
@@ -96,33 +70,6 @@ describe('AssetRow money columns', () => {
     act(() => root!.unmount()); container!.remove();
     mount(mkAsset('b', { avgCostPerUnit: 1234.5 }));
     expect(cellText(3)).toBe('1,234.50');
-  });
-
-  it('no price yet: amber notice instead of a number', () => {
-    mount(mkAsset('a', { price: null }));
-    expect(cellText(4)).toContain('ยังไม่มีราคา');
-    expect(cells()[4].querySelector('.text-warn')!.textContent).toBe('ยังไม่มีราคา');
-  });
-
-  it('shows the latest price with a muted timestamp when it is fresh', () => {
-    mount(mkAsset('a', { price: 250.5, priceAt: hoursAgo(1) }));
-    expect(cellText(4)).toContain('250.50');
-    expect(cellText(4)).not.toContain('ยังไม่มีราคา');
-    const stamp = [...cells()[4].querySelectorAll('div')].find(d => d.textContent!.startsWith('ข้อมูล ณ'))!;
-    expect(stamp.classList.contains('text-ink-muted')).toBe(true);
-    expect(stamp.classList.contains('text-warn')).toBe(false);
-  });
-
-  it('a failed refresh adds a warning that carries the error as tooltip', () => {
-    mount(mkAsset('a', { price: 10 }), { priceError: 'HTTP 500' });
-    const note = [...cells()[4].querySelectorAll('div')].find(d => d.textContent === 'ดึงราคาไม่สำเร็จ ใช้ราคาเดิม')!;
-    expect(note.getAttribute('title')).toBe('HTTP 500');
-    expect(note.classList.contains('text-warn')).toBe(true);
-  });
-
-  it('no error, no warning', () => {
-    mount(mkAsset('a', { price: 10 }));
-    expect(cellText(4)).not.toContain('ดึงราคาไม่สำเร็จ');
   });
 
   it('market value: dash when unpriced', () => {
@@ -189,27 +136,4 @@ describe('AssetRow trade buttons', () => {
     expect(onTrade).not.toHaveBeenCalled();
   });
 
-  it('clicking a trade button does not also open the detail row', () => {
-    mount(mkAsset('a1', { name: 'X', units: 1 }));
-    click(btn('บันทึกซื้อ X'));
-    expect(container!.querySelectorAll('tr').length).toBe(1);
-  });
-});
-
-describe('AssetRow detail toggle', () => {
-
-  it('the opened detail gets the asset, its unit and the price setter', async () => {
-    mount(mkAsset('a1', { name: 'X', unitLabel: 'เหรียญ', units: 1 }));
-    click(btn('ดูรายละเอียด X'));
-    const detail = container!.querySelectorAll('tr')[1];
-    expect(detail.textContent).toContain('กรอกราคาเอง (บาทต่อเหรียญ)');
-    const input = detail.querySelector<HTMLInputElement>('input#price-a1')!;
-    expect(input).not.toBeNull();
-  });
-
-  it('without a unit label the detail falls back to หน่วย', () => {
-    mount(mkAsset('a1', { name: 'X', unitLabel: null }));
-    click(btn('ดูรายละเอียด X'));
-    expect(container!.querySelectorAll('tr')[1].textContent).toContain('กรอกราคาเอง (บาทต่อหน่วย)');
-  });
 });

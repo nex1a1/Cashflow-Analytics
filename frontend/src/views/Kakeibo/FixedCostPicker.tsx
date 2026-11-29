@@ -6,16 +6,34 @@ import { formatBaht } from '@/utils/formatters';
 import { recurringKey } from '@/utils/recurring';
 import type { Category, TransactionDisplay } from '@/types';
 
-/** settings.kakeibo_fixed — เลือกเองว่าอะไรเป็น Fix Cost นอกจากกลุ่มที่พัก: ทั้งหมวด หรือเฉพาะรายการ (recurringKey) */
-export interface FixedChoice { categories: string[]; items: string[] }
+/** settings.kakeibo_fixed — เลือกเองว่าอะไรเป็น Fix Cost นอกจากกลุ่มที่พัก: ทั้งหมวด หรือเฉพาะรายการ (recurringKey).
+ *  until: หมวด/รายการที่เอาออกแล้ว → วันแรกของช่วงที่เอาออก (ช่วงก่อนหน้ายังนับเป็น Fix Cost) */
+export interface FixedChoice { categories: string[]; items: string[]; until: Record<string, string> }
 export const FIXED_SETTING_KEY = 'kakeibo_fixed';
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 export const parseFixedChoice = (raw: unknown): FixedChoice => {
   const o = raw && typeof raw === 'object' ? (raw as Partial<FixedChoice>) : {};
   const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
-  return { categories: strings(o.categories), items: strings(o.items) };
+  const until: Record<string, string> = {};
+  if (o.until && typeof o.until === 'object') {
+    for (const [k, v] of Object.entries(o.until)) if (typeof v === 'string' && ISO_DATE.test(v)) until[k] = v;
+  }
+  return { categories: strings(o.categories), items: strings(o.items), until };
 };
 
-const toggle = (list: string[], value: string) => (list.includes(value) ? list.filter((x) => x !== value) : [...list, value]);
+/** ยังนับเป็น Fix Cost ในช่วงที่เริ่ม start ไหม */
+const activeIn = (choice: FixedChoice, list: string[], key: string, start: string) =>
+  list.includes(key) && !(choice.until[key] && choice.until[key] <= start);
+
+/** ติ๊ก/เอาออกในช่วงที่เริ่ม start: เอาออก = ไม่นับตั้งแต่ช่วงนี้ไป ช่วงก่อนหน้ายังนับ ·
+ *  ติ๊กกลับ = นับทุกช่วงอีกครั้ง · ติ๊กออกตั้งแต่ช่วงแรกที่เลือก = เท่ากับลบทิ้ง */
+export const toggleFixed = (choice: FixedChoice, field: 'categories' | 'items', key: string, start: string): FixedChoice => {
+  const list = choice[field];
+  const until = { ...choice.until };
+  delete until[key];
+  if (activeIn(choice, list, key, start)) return { ...choice, until: { ...until, [key]: start } };
+  return { ...choice, [field]: list.includes(key) ? list : [...list, key], until };
+};
 
 /** รายการให้ติ๊ก: รายจ่าย NEED ของช่วงนี้ (WANT ไม่ใช่ Fix Cost) แยกตามหมวด → ชื่อรายการ (ไม่รวมหมวดในกลุ่มที่พัก ซึ่งเป็น Fix Cost อยู่แล้ว) */
 const FixedCostPicker = memo(function FixedCostPicker({ rows, range, autoCategoryIds, catById, choice, onChange }: {
@@ -40,16 +58,16 @@ const FixedCostPicker = memo(function FixedCostPicker({ rows, range, autoCategor
       cat.items.set(key, item);
       byCat.set(t.category_id, cat);
     }
-    // ที่เลือกไว้แต่ช่วงนี้ไม่มีแถว (เช่น บิลเดือนหน้ายังไม่ลง) ต้องยังเห็นและเอาออกได้
+    // ที่เลือกไว้แต่ช่วงนี้ไม่มีแถว (เช่น บิลเดือนหน้ายังไม่ลง) ต้องยังเห็นและเอาออกได้ — ยกเว้นที่เอาออกไปแล้ว
     const ensure = (id: string) => {
       let cat = byCat.get(id);
       if (!cat) { cat = { id, name: catById.get(id)?.name ?? '(หมวดที่ไม่พบ)', total: 0, items: new Map() }; byCat.set(id, cat); }
       return cat;
     };
-    for (const id of choice.categories) if (!autoCategoryIds.has(id)) ensure(id);
+    for (const id of choice.categories) if (!autoCategoryIds.has(id) && activeIn(choice, choice.categories, id, range.start)) ensure(id);
     for (const key of choice.items) {
       const id = key.slice(0, key.indexOf('|'));
-      if (!id || autoCategoryIds.has(id)) continue;
+      if (!id || autoCategoryIds.has(id) || !activeIn(choice, choice.items, key, range.start)) continue;
       const cat = ensure(id);
       if (!cat.items.has(key)) cat.items.set(key, { key, label: key.slice(id.length + 1) || '(ไม่มีชื่อรายการ)', total: 0 });
     }
@@ -60,12 +78,12 @@ const FixedCostPicker = memo(function FixedCostPicker({ rows, range, autoCategor
 
   return (
     <div className="flex flex-col max-h-[420px] overflow-y-auto overflow-x-hidden">
-      <p className="px-4 py-2 text-[11px] text-ink-muted">เลือกได้เฉพาะรายการ NEED · ติ๊กทั้งหมวด หรือกดชื่อหมวดเพื่อเลือกเฉพาะรายการ</p>
+      <p className="px-4 py-2 text-[11px] text-ink-muted">เลือกได้เฉพาะรายการ NEED · ติ๊กทั้งหมวด หรือกดชื่อหมวดเพื่อเลือกเฉพาะรายการ · เอาออกแล้วมีผลตั้งแต่ช่วงนี้ ช่วงก่อนหน้ายังนับเป็น Fix Cost</p>
       <ul className="flex flex-col gap-1 p-2 border-t border-line">
         {groups.map((g) => {
           const cat = catById.get(g.id);
-          const whole = choice.categories.includes(g.id);
-          const picked = [...g.items.keys()].filter((k) => choice.items.includes(k)).length;
+          const whole = activeIn(choice, choice.categories, g.id, range.start);
+          const picked = [...g.items.keys()].filter((k) => activeIn(choice, choice.items, k, range.start)).length;
           const isOpen = open.has(g.id) && !whole;
           const color = cat?.color ?? tc('ink-body');
           const tint = (pct: number) => `color-mix(in srgb, ${color} ${pct}%, transparent)`;
@@ -77,7 +95,7 @@ const FixedCostPicker = memo(function FixedCostPicker({ rows, range, autoCategor
                   type="checkbox"
                   aria-label={`${g.name} ทั้งหมวด`}
                   checked={whole}
-                  onChange={() => onChange((c) => ({ ...c, categories: toggle(c.categories, g.id) }))}
+                  onChange={() => onChange((c) => toggleFixed(c, 'categories', g.id, range.start))}
                 />
                 <button
                   onClick={() => setOpen((prev) => { const next = new Set(prev); if (next.has(g.id)) next.delete(g.id); else next.add(g.id); return next; })}
@@ -96,14 +114,14 @@ const FixedCostPicker = memo(function FixedCostPicker({ rows, range, autoCategor
               {isOpen && (
                 <ul className="m-reveal py-1 pl-[44px] pr-4 bg-canvas">
                   {[...g.items.values()].sort((a, b) => b.total - a.total).map((it) => {
-                    const on = choice.items.includes(it.key);
+                    const on = activeIn(choice, choice.items, it.key, range.start);
                     return (
                     <li key={it.key}>
                       <label
                         className={`flex items-center gap-2 min-w-0 px-2 py-0.5 text-[11px] cursor-pointer hover:bg-surface-hover ${on ? 'font-bold text-ink-display' : 'text-ink-body'}`}
                         style={on ? { backgroundColor: tint(12) } : undefined}
                       >
-                        <input type="checkbox" checked={on} onChange={() => onChange((c) => ({ ...c, items: toggle(c.items, it.key) }))} />
+                        <input type="checkbox" checked={on} onChange={() => onChange((c) => toggleFixed(c, 'items', it.key, range.start))} />
                         <span className="min-w-0 truncate" title={it.label}>{it.label}</span>
                         <span className="ml-auto shrink-0 font-mono tabular-nums">{it.total ? formatBaht(it.total / 100) : 'ไม่มีในช่วงนี้'}</span>
                       </label>

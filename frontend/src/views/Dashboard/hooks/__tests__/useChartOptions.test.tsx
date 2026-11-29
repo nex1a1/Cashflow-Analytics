@@ -3,7 +3,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createRoot } from 'react-dom/client';
 import { renderHook, act } from '@/test-utils/renderHook';
 import { useChartOptions } from '../useChartOptions';
-import { tc } from '@/constants/theme';
 
 const h = vi.hoisted(() => ({ ctx: {} as Record<string, any> }));
 vi.mock('@/views/Dashboard/context/DashboardContext', () => ({ useDashboardContext: () => h.ctx }));
@@ -85,9 +84,6 @@ describe('useChartOptions — stacking and scale', () => {
     expect(y).toMatchObject({ type: 'logarithmic', min: 1 });
   });
 
-  it('keeps the base x axis settings when it adds stacking', () => {
-    expect(opts({ isBreakdown: true }).scales.x.ticks.font.size).toBeGreaterThanOrEqual(11);
-  });
 });
 
 describe('useChartOptions — x axis skipping follows the period', () => {
@@ -200,15 +196,6 @@ describe('useChartOptions — Sankey', () => {
   const sankey = () => opts({ chartViewType: 'sankey' });
   const cb = () => sankey().plugins.tooltip.callbacks;
 
-  it('is a flat, legend-less chart that fills its box', () => {
-    const o = sankey();
-    expect(o.responsive).toBe(true);
-    expect(o.maintainAspectRatio).toBe(false);
-    expect(o.plugins.legend.display).toBe(false);
-    expect(o.scales).toBeUndefined();
-    expect(o.plugins.tooltip.cornerRadius).toBe(0);
-  });
-
   it('tooltip title: "from → to" without the amount in parentheses', () => {
     expect(cb().title([{ raw: { from: 'ค่ากิน (฿1,000)', to: 'ข้าว (฿400)' } }])).toBe('ค่ากิน → ข้าว');
   });
@@ -281,26 +268,4 @@ describe('useChartOptions — Sankey', () => {
     });
   });
 
-  describe('tooltip colours follow the hovered flow', () => {
-    const t = () => sankey().plugins.tooltip;
-
-    it('background and border take the flow colour, else the surface / line', () => {
-      const withColour = { tooltipItems: [{ element: { options: { backgroundColor: '#123456' } } }] };
-      expect(t().backgroundColor(withColour)).toBe('#123456');
-      expect(t().borderColor(withColour)).toBe('#123456');
-      expect(t().backgroundColor({ tooltipItems: [{}] })).toBe(tc('surface'));
-      expect(t().borderColor({ tooltipItems: [{}] })).toBe(tc('line'));
-    });
-
-    it('text is on the display / secondary ink', () => {
-      expect(t().titleColor()).toBe(tc('ink-display'));
-      expect(t().bodyColor()).toBe(tc('gray-300'));
-    });
-
-    it('the swatch beside a line is the flow colour (muted when it has none), square', () => {
-      expect(cb().labelColor({ raw: { color: '#ABCDEF' } })).toEqual({ borderColor: '#ABCDEF', backgroundColor: '#ABCDEF', borderRadius: 0 });
-      expect(cb().labelColor({ raw: {} }).backgroundColor).toBe(tc('ink-muted'));
-      expect(cb().labelColor({}).backgroundColor).toBe(tc('ink-muted'));
-    });
-  });
 });

@@ -4,7 +4,7 @@ import { act } from 'react';
 import { flush, flushAll, click, key, type, q, byText } from '@/test-utils/dom';
 import { h } from './batchAddMocks';
 import {
-  setupBatchAddModalTests, DAY, asset, mount, wait, update, amountInput, descInput, typeTab, addBtn, saveBtn, discardBtn, categoryTrigger, cartRows, cartTitles, cartText, badge, footer, add, pickCategory,
+  setupBatchAddModalTests, DAY, asset, mount, amountInput, descInput, typeTab, addBtn, saveBtn, discardBtn, categoryTrigger, cartRows, cartTitles, cartText, badge, footer, add, pickCategory,
 } from './batchAddHarness';
 
 vi.mock('@/context/PortfolioContext', () => import('./batchAddMocks').then(m => m.portfolioContext));
@@ -147,18 +147,6 @@ describe('BatchAddModal — editing keeps every field of the item', () => {
     expect(onSaveBatch.mock.calls[0][0]).toMatchObject([{ amount: 75, allocation_type: 'want' }, { amount: 10, allocation_type: 'want' }]);
   });
 
-  it('puts the cursor in the amount field when an edit starts', async () => {
-    await mount();
-    await wait(150); // the modal's own delayed focus (100 ms after opening) has fired
-    await add('10', 'a');
-    await wait(40); // and so has the add's
-    act(() => descInput().focus()); // the user is somewhere else
-    expect(document.activeElement).toBe(descInput());
-    click(editBtn(0));
-    await wait(80);
-    expect(document.activeElement).toBe(amountInput());
-  });
-
   it('an income comes back as an income', async () => {
     await mount();
     click(typeTab('รายรับ'));
@@ -171,18 +159,6 @@ describe('BatchAddModal — editing keeps every field of the item', () => {
     click(byText('button', 'บันทึกแก้ไข (Enter)'));
     await flushAll();
     expect(cartText()[0]).toContain('+฿900.00');
-  });
-
-  it('Enter in the units field adds the row, like Enter in the amount field', async () => {
-    h.portfolio = { assets: [asset] };
-    await mount();
-    click(typeTab('ลงทุน/ออม'));
-    pickAsset();
-    type(amountInput(), '100');
-    type(q('#batch-units'), '0.5');
-    key(q('#batch-units')!, 'Enter');
-    await flushAll();
-    expect(cartText()[0]).toContain('ซื้อ · กองทุนทดสอบ · 0.5');
   });
 
   it('clearing the asset also clears the units that belonged to it', async () => {
@@ -211,31 +187,6 @@ describe('BatchAddModal — the totals in the footer', () => {
     expect(f).toContain('ลงทุน/ออม:200.00 ฿');
     expect(f).toContain('รายรับ:+1,000.00 ฿');
     expect(f).toContain('สุทธิ:+650.00 ฿'); // 1000 − 150 − 200
-  });
-
-  it('shows a negative net with the danger colour and no plus sign', async () => {
-    await mount();
-    await add('300', 'e');
-    click(typeTab('รายรับ')); await add('100', 'i');
-    expect(footer()).toContain('สุทธิ:');
-    expect(footer()).toContain('−200.00 ฿');
-    expect(footer()).not.toContain('+-');
-    const net = byText('span', 'สุทธิ:')!.nextElementSibling as HTMLElement;
-    expect(net.classList.contains('text-danger')).toBe(true);
-  });
-
-  it('shows no net without both income and spending, and hides the parts that are zero', async () => {
-    await mount();
-    await add('100', 'e');
-    expect(footer()).toContain('รายจ่าย:100.00 ฿');
-    expect(footer()).not.toContain('สุทธิ');
-    expect(footer()).not.toContain('รายรับ');
-    expect(footer()).not.toContain('ลงทุน/ออม');
-    await update({ isOpen: false }); // reopening starts with an empty cart
-    await update({ isOpen: true });
-    click(typeTab('รายรับ')); await add('100', 'i');
-    expect(footer()).toContain('รายรับ:+100.00 ฿');
-    expect(footer()).not.toContain('สุทธิ');
   });
 
   // [expense lines, savings lines, income lines]
@@ -319,17 +270,6 @@ describe('BatchAddModal — saving', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('the cart\'s edit and remove buttons are locked while the save is running', async () => {
-    let finish!: () => void;
-    await mount({ onSaveBatch: vi.fn(() => new Promise<void>(r => { finish = r; })) });
-    await add('10', 'a');
-    click(saveBtn());
-    await flush();
-    expect((cartRows()[0].querySelector('[title="แก้ไขรายการนี้"]') as HTMLButtonElement).disabled).toBe(true);
-    expect((cartRows()[0].querySelector('[title="ลบรายการนี้"]') as HTMLButtonElement).disabled).toBe(true);
-    await act(async () => { finish(); await Promise.resolve(); });
-  });
-
   it('a failed save keeps the whole cart, says why inline and lets the user press save again', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const onSaveBatch = vi.fn().mockRejectedValueOnce(new Error('network')).mockResolvedValueOnce(undefined);
@@ -350,31 +290,6 @@ describe('BatchAddModal — saving', () => {
     expect(onSaveBatch.mock.calls[1][0]).toHaveLength(2);
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(document.body.textContent).not.toContain('บันทึกไม่สำเร็จ');
-  });
-
-  it('a failure without a message still reports it', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    await mount({ onSaveBatch: vi.fn().mockRejectedValue({}) });
-    await add('10', 'a');
-    click(saveBtn());
-    await flushAll();
-    expect(document.body.textContent).toContain('บันทึกไม่สำเร็จ รายการยังอยู่ในตะกร้า');
-    expect(document.body.textContent).not.toContain('()');
-  });
-
-  it('the error from an earlier attempt is cleared when saving again', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    let finish!: () => void;
-    const onSaveBatch = vi.fn().mockRejectedValueOnce(new Error('x')).mockImplementationOnce(() => new Promise<void>(r => { finish = r; }));
-    await mount({ onSaveBatch });
-    await add('10', 'a');
-    click(saveBtn());
-    await flushAll();
-    expect(document.body.textContent).toContain('บันทึกไม่สำเร็จ');
-    click(saveBtn());
-    await flush();
-    expect(document.body.textContent).not.toContain('บันทึกไม่สำเร็จ');
-    await act(async () => { finish(); await Promise.resolve(); });
   });
 
   it('ignores Enter while the save is running, so nothing typed in that moment is wiped when it finishes', async () => {

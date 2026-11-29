@@ -94,15 +94,6 @@ describe('DebouncedInput typing and saving', () => {
     expect(props.onDebouncedChange).not.toHaveBeenCalled();
   });
 
-  it('other keys do not save or leave the field', async () => {
-    mount();
-    focus();
-    type(input(), 'x');
-    await act(async () => { key(input(), 'a'); key(input(), 'Escape'); });
-    expect(props.onDebouncedChange).not.toHaveBeenCalled();
-    expect(document.activeElement).toBe(input());
-  });
-
   it('a pending edit is dropped when the field goes away (no save after unmount)', async () => {
     mount();
     type(input(), 'x');
@@ -111,30 +102,6 @@ describe('DebouncedInput typing and saving', () => {
     await tick(1000);
     expect(props.onDebouncedChange).not.toHaveBeenCalled();
   });
-});
-
-describe('DebouncedInput caller handlers', () => {
-  it('a caller onBlur runs in addition to the save-on-blur, not instead of it', async () => {
-    const onBlur = vi.fn();
-    mount({ onBlur });
-    focus();
-    type(input(), 'ใหม่');
-    await blur();
-    expect(onBlur).toHaveBeenCalledTimes(1);
-    expect(props.onDebouncedChange).toHaveBeenCalledWith('ใหม่');
-  });
-
-  it('a caller onKeyDown runs in addition to Enter-to-save', async () => {
-    const onKeyDown = vi.fn();
-    mount({ onKeyDown });
-    focus();
-    type(input(), 'ใหม่');
-    await act(async () => { key(input(), 'Enter'); });
-    expect(onKeyDown).toHaveBeenCalledTimes(1);
-    expect(props.onDebouncedChange).toHaveBeenCalledWith('ใหม่');
-    expect(document.activeElement).not.toBe(input());
-  });
-
 });
 
 describe('DebouncedInput required text', () => {

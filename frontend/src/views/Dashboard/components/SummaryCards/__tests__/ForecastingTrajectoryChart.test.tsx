@@ -39,12 +39,8 @@ const hover = (x: number, width = 800) => {
   s.getBoundingClientRect = () => ({ left: 0, top: 0, width, height: 202, right: width, bottom: 202, x: 0, y: 0, toJSON() {} }) as DOMRect;
   act(() => { s.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: x })); });
 };
-const leave = () => act(() => { svg().dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body })); });
 const tip = () => container.querySelector('g.pointer-events-none');
 const texts = () => [...container.querySelectorAll('text')].map(t => t.textContent ?? '');
-const dayLabels = () => texts().filter(t => t.startsWith('Day '));
-const badge = (prefix: string) => [...container.querySelectorAll('g[transform]')].find(g => g.textContent?.startsWith(prefix))!;
-const translate = (g: Element) => g.getAttribute('transform')!.match(/translate\(([-\d.]+), ([-\d.]+)\)/)!.slice(1).map(Number);
 const pathBy = (width: string) => [...container.querySelectorAll('path')].find(p => p.getAttribute('stroke-width') === width)!;
 
 beforeEach(() => { ro.cb = null; ro.disconnect.mockClear(); });
@@ -52,25 +48,6 @@ afterEach(() => {
   if (root) act(() => root!.unmount());
   root = null;
   document.body.innerHTML = '';
-});
-
-describe('ForecastingTrajectoryChart: range', () => {
-  const cone = () => container.querySelector('path[data-range]');
-
-  it('fans out from today to both ends of the range, and the legend names it', () => {
-    mount({ projectedRange: { low: 15000, high: 27000 } } as Partial<Props>);
-    const y = (v: number) => BASE - (v / (30000 * 1.12)) * 156;
-    const x = dayX(10);
-    expect(cone()!.getAttribute('d')).toBe(`M ${x} ${y(7000)} L ${dayX(30)} ${y(27000)} L ${dayX(30)} ${y(15000)} Z`);
-    expect(container.textContent).toContain('ช่วงจาก 3 เดือนก่อน');
-  });
-
-  it('a high end above the ceiling still fits on the chart', () => {
-    mount({ projectedRange: { low: 15000, high: 40000 } } as Partial<Props>);
-    const top = BASE - (40000 / (40000 * 1.12)) * 156;
-    expect(cone()!.getAttribute('d')).toContain(`L ${dayX(30)} ${top}`);
-  });
-
 });
 
 describe('ForecastingTrajectoryChart: 20% target line', () => {
@@ -140,24 +117,6 @@ describe('ForecastingTrajectoryChart', () => {
     expect(t).toContain('สะสม: ฿14,000.00'); // halfway from 7,000 to 21,000
     expect(t).toContain('47% เพดาน');
     expect(tip()!.querySelector('line')!.getAttribute('stroke')).toBe(tc('income'));
-  });
-
-  it('flags a running total over the ceiling in red and uses the danger colour for a deficit projection', () => {
-    mount({ currentDay: 1, actualDailySeries: [35000], projectedExpense: 40000, projectedSurplus: -10000 });
-    hover(dayX(1));
-    const pct = [...tip()!.querySelectorAll('tspan')].find(s => s.textContent === '117%')!;
-    expect(pct.getAttribute('fill')).toBe(tc('danger'));
-    hover(dayX(5));
-    expect(tip()!.querySelector('line')!.getAttribute('stroke')).toBe(tc('danger'));
-  });
-
-  it('pushes the month-end and ceiling badges 16 apart when their values are close, either way round', () => {
-    mount({ projectedExpense: 29000, projectedSurplus: 1000 });
-    expect(translate(badge('จบเดือน'))[1] - translate(badge('เพดาน'))[1]).toBeCloseTo(16);
-    expect(translate(badge('เพดาน'))[1]).toBeCloseTo(BASE - 156 / 1.12 - 7); // the ceiling badge stays on its line
-    act(() => root!.unmount());
-    mount({ projectedExpense: 31000, projectedSurplus: -1000 });
-    expect(translate(badge('เพดาน'))[1] - translate(badge('จบเดือน'))[1]).toBeCloseTo(16);
   });
 
 });

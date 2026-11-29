@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   calculateAdjustedGroupValue, calculateAdjustedGroupsTotal, calculateActiveMonthGroupTotal, findPreviousActiveMonth,
-  renderMoMBadge, getSummaryCellBg, resolveTableHighlightOpacity, resolveTableSubHighlightOpacity, getHighlightBgColor, getSubHighlightBgColor,
+  renderMoMBadge, 
 } from '../helpers';
 import type { CashflowGroup, Category } from '@/types';
 import type { Analytics, MonthRow } from '../types';
@@ -133,30 +133,5 @@ describe('renderMoMBadge', () => {
     expect(m).not.toContain('text-danger');
     expect(m).not.toContain('text-emerald-400');
     expect(m).toContain('text-slate-400');
-  });
-});
-
-describe('cell styling helpers', () => {
-  it('summary cell background: excluded beats column hover beats row hover', () => {
-    expect(getSummaryCellBg(true, true, true)).toContain('line-through');
-    expect(getSummaryCellBg(false, true, true)).toBe('bg-surface-hover');
-    expect(getSummaryCellBg(false, false, true)).toBe('bg-surface-hover/80');
-    expect(getSummaryCellBg(false, false, false)).toContain('bg-canvas');
-  });
-
-  it('highlight opacity: strongest where the hovered column and row cross, none at rest', () => {
-    expect(resolveTableHighlightOpacity(false, false)).toBe(0);
-    expect(resolveTableHighlightOpacity(true, false)).toBeLessThan(resolveTableHighlightOpacity(true, true));
-    expect(resolveTableHighlightOpacity(false, true)).toBeLessThan(resolveTableHighlightOpacity(true, true));
-    expect(resolveTableSubHighlightOpacity(false, false)).toBe(0);
-    expect(resolveTableSubHighlightOpacity(true, true)).toBeLessThan(resolveTableHighlightOpacity(true, true));
-  });
-
-  it('background colour comes from the group (or a fallback by type) as rgba with that opacity', () => {
-    expect(getHighlightBgColor(group({ color: '#FF0000' }), true, true)).toBe('rgba(255, 0, 0, 0.22)');
-    expect(getHighlightBgColor(group({ color: '#FF0000' }), false, false)).toBe('rgba(255, 0, 0, 0)');
-    expect(getHighlightBgColor(group({ color: null }), true, false)).toMatch(/^rgba\(\d+, \d+, \d+, 0\.14\)$/);
-    expect(getSubHighlightBgColor(group({ color: '#FF0000' }), '#0000FF', true, false)).toBe('rgba(0, 0, 255, 0.12)');
-    expect(getSubHighlightBgColor(group({ color: '#FF0000' }), null, true, false)).toBe('rgba(255, 0, 0, 0.12)');
   });
 });

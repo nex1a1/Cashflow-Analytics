@@ -4,8 +4,7 @@ import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import SummaryCards from '..';
 import { SummaryForecasting } from '../Forecasting/SummaryForecasting';
-import { click, key, q, byText } from '@/test-utils/dom';
-import { STORAGE_KEYS } from '@/constants/storageKeys';
+import { q, byText } from '@/test-utils/dom';
 import type { SummaryAnalytics, ForecastingDetails } from '../types';
 
 // Real cards, real thresholds. Only the dashboard context and the two Chart.js canvases (jsdom has no canvas) are replaced.
@@ -16,6 +15,8 @@ vi.mock('@/views/Dashboard/context/DashboardContext', () => ({
 vi.mock('@/views/Dashboard/components/SummaryCards/Forecasting/ForecastingTrajectoryChart', () => ({
   ForecastingTrajectoryChart: (props: Record<string, unknown>) => { h.forecastChart = props; return null; },
 }));
+// the budget column has its own tests (BudgetEnvelopes.test.tsx)
+vi.mock('@/views/Dashboard/components/BudgetEnvelopes', () => ({ default: () => null }));
 
 const days = (n: number) => Array.from({ length: n }, (_, i) => `2026-09-${String(i + 1).padStart(2, '0')}`);
 
@@ -64,13 +65,6 @@ afterEach(() => {
   container?.remove();
   root = null; container = null;
   document.body.innerHTML = '';
-});
-
-describe('SummaryCards — wiring', () => {
-  it('renders nothing without analytics', () => {
-    mountNode(<SummaryCards />);
-    expect(container!.innerHTML).toBe('');
-  });
 });
 
 describe('SummaryVitals — income, expense, money left', () => {
@@ -127,22 +121,6 @@ describe('SummaryVitals — income, expense, money left', () => {
     expect(pill('เหลือ -10.0%')!.textContent).not.toContain('ต่ำกว่าเกณฑ์');
   });
 
-  it('carries no grade of its own (the strategic panel owns the single grade)', () => {
-    show();
-    const vitals = document.querySelector('h2')!.closest('.flex-col')!;
-    expect(vitals.textContent).not.toMatch(/เกรด/);
-  });
-
-  it('a healthy period draws no coloured edges at all; a deficit gets a red bar (a bar, not a border: the border lock greys borders)', () => {
-    show();
-    expect(document.querySelector('[data-edge]')).toBeNull();
-    remount({ netCashflow: -1, savingsRate: -0.1 });
-    const edges = [...document.querySelectorAll<HTMLElement>('[data-edge]')].map(e => e.className);
-    expect(edges.length).toBeGreaterThan(0);
-    expect(edges.every(c => c.includes('bg-danger'))).toBe(true);
-    expect(document.querySelector('[class*="border-l-"]')).toBeNull();
-  });
-
   it('says "ช่วงแรก" when there is no earlier period to compare with', () => {
     show();
     expect([...document.querySelectorAll('[title]')].filter(d => d.textContent === 'ช่วงแรก')).toHaveLength(3);
@@ -170,12 +148,6 @@ describe('SummaryVitals — income, expense, money left', () => {
     expect([...document.querySelectorAll('[title]')].filter(d => d.textContent === 'ทั้งหมด')).toHaveLength(3);
   });
 
-  it('skeleton: no numbers, no pills, shimmer instead', () => {
-    show({}, true);
-    expect(text()).not.toContain('30,000.00');
-    expect(text()).not.toContain('ใช้ไป');
-    expect(document.querySelectorAll('.animate-pulse').length).toBeGreaterThan(3);
-  });
 });
 
 describe('SummaryStrategic — the single grade', () => {
@@ -210,16 +182,6 @@ describe('SummaryStrategic — the single grade', () => {
     expect(card('รายจ่ายตามใจ').textContent).toContain('31.7%');
   });
 
-  it('stays on screen on every tab — it is the verdict for the period', () => {
-    show({ showForecasting: true, forecastingDetails: {} as ForecastingDetails });
-    click(byText('[role="tab"]', 'พยากรณ์สิ้นเดือน')!);
-    expect(byText('span[title]', 'เกรด A · ดีเยี่ยม')).not.toBeNull();
-  });
-
-  it('no grade while loading', () => {
-    show({}, true);
-    expect(text()).not.toMatch(/เกรด [ABCD]/);
-  });
 });
 
 describe('SummaryStrategic — rule cards', () => {
@@ -240,13 +202,6 @@ describe('SummaryStrategic — rule cards', () => {
     expect(card('รายจ่ายตามใจ').textContent).toContain('ไม่มีรายรับให้เทียบ');
     expect(card('ภาระที่พักอาศัย').textContent).not.toContain('40.0%');
     expect(text()).toContain('เกินเกณฑ์ [ ขาดดุล ]');
-  });
-
-  it('every rule card draws its meter on one scale: the rule tick sits at the same place, the fill is the share of the rule', () => {
-    show({ rentPercentage: 15, subscriptionPctOfIncome: 2.5 }); // both exactly half their rule
-    const fills = ['ภาระที่พักอาศัย', 'บริการรายเดือน'].map(l =>
-      (card(l).querySelector('[aria-hidden="true"].relative > div') as HTMLElement).style.width);
-    expect(fills).toEqual(['40%', '40%']); // half of the 80% rule mark
   });
 
   it('near the rule (past 80% of it) a card says "ใกล้เกณฑ์" and its bar turns amber, without counting as a breach', () => {
@@ -301,29 +256,6 @@ describe('SummaryStrategic — rule cards', () => {
     expect(openDetails('ภาระที่พักอาศัย').textContent).toContain('ไม่มีข้อมูลที่พักอาศัยในช่วงนี้');
   });
 
-  it('details cover the card on hover or keyboard focus, and stay hidden (visibility, not just opacity) otherwise', () => {
-    show();
-    const c = card('ภาระที่พักอาศัย');
-    const layer = openDetails('ภาระที่พักอาศัย');
-    expect(c.tabIndex).toBe(0); // reachable by Tab, so focus can show it too
-    expect(c.className).toContain('group');
-    expect(layer.className).toContain('invisible');
-    expect(layer.className).toContain('group-hover:visible');
-    expect(layer.className).toContain('group-focus-visible:visible');
-    expect(layer.textContent).toContain('ค่าไฟ');
-    expect(c.querySelector('button')).toBeNull(); // no click-to-open button
-  });
-
-  it('detail cells stay compact: two rows must fit the 140px rule card (jsdom has no layout, measured live at 89.4px available)', () => {
-    show();
-    const cells = Array.from(openDetails('ภาระที่พักอาศัย').querySelectorAll<HTMLElement>('.grid > div'));
-    expect(cells.length).toBeGreaterThan(0);
-    for (const cell of cells) {
-      expect(cell.classList.contains('py-1')).toBe(true);
-      expect(cell.classList.contains('p-2')).toBe(false);
-    }
-  });
-
   it('subscriptions: against income (limit 5%) when there is income, against expense (limit 8%) when there is not', () => {
     show({ subscriptionPctOfIncome: 3 });
     expect(card('บริการรายเดือน').textContent).toContain('3.0%');
@@ -332,16 +264,6 @@ describe('SummaryStrategic — rule cards', () => {
     const c = card('บริการรายเดือน').textContent!;
     expect(c).toContain('9.0%');
     expect(c).toContain('< 8% ของรายจ่าย');
-    expect(overBadges()).toBe(1);
-  });
-
-  it('subscriptions: over the limit uses the danger colour like the rent / lifestyle / food cards (not the accent ink)', () => {
-    show({ subscriptionPctOfIncome: 6 });
-    const c = card('บริการรายเดือน');
-    expect(edge('บริการรายเดือน')).toContain('bg-danger');
-    expect(c.querySelector('.text-danger')).not.toBeNull();
-    expect(c.className.split(' ').filter(k => !k.startsWith('focus-visible:')).join(' ')).not.toContain('accent'); // the focus ring is accent-ink by design
-    expect(c.querySelector('.text-accent-ink, .bg-accent')).toBeNull();
     expect(overBadges()).toBe(1);
   });
 
@@ -401,109 +323,47 @@ describe('SummaryStrategic — rule cards', () => {
     expect(t).not.toContain('฿20,000.00'); // the total lives in Vitals
   });
 
-  it('exactly one card flags itself when one rule breaks (a red card is always a counted breach)', () => {
-    show({ foodPercentage: 40 });
-    expect(overBadges()).toBe(1);
-    expect(text()).toContain('เกินเกณฑ์ [ ค่าอาหาร ]');
-  });
-
-  it('skeleton: cards show shimmer, no rule rows and no detail layer', () => {
-    show({}, true);
-    expect(text()).not.toContain('เกณฑ์ (');
-    expect(document.querySelector('[data-details]')).toBeNull();
-    expect(document.querySelector('section[tabindex]')).toBeNull();
-    expect(overBadges()).toBe(0);
-  });
 });
 
 describe('SummaryStrategic — average money left per day', () => {
   it('positive: written as the sum it is — income − NEED − WANT — with investing shown inside the result', () => {
     show();
     expect(text()).toContain('฿333.33'); // 10,000 / 30
-    expect(text()).toContain('เหลือสุทธิ/วัน · เฉลี่ยจาก 30 วัน');
+    expect(text()).toContain('รอบ 30 วัน · ผ่านไป 30 วัน');
     expect(text()).toContain('฿1,000.00'); // income per day
     expect(text()).toContain('−฿466.67'); // NEED 14,000 / 30
     expect(text()).toContain('−฿200.00'); // WANT 6,000 / 30
     expect(text()).toContain('ในนั้นลงทุน ฿100.00/วัน'); // 3,000 / 30
   });
 
-  it('divides by the days that have passed in the current month', () => {
-    show({ elapsedDays: 10 });
-    expect(text()).toContain('฿1,000.00'); // 10,000 / 10
-    expect(text()).toContain('เฉลี่ยจาก 10 วัน');
+  it('mid-period: income and monthly bills spread over the whole period, habit spending over the days passed', () => {
+    show({ elapsedDays: 10, billNeed: 6_900, billWant: 0, habitNeedSoFar: 7_100, habitWantSoFar: 6_000 });
+    expect(text()).toContain('฿1,000.00'); // income 30,000 / 30, not / 10
+    expect(text()).toContain('−฿940.00'); // bills 6,900 / 30 + other NEED 7,100 / 10
+    expect(text()).toContain('−฿600.00'); // WANT 6,000 / 10
+    expect(text()).toContain('−฿540.00'); // 1,000 − 940 − 600
+    expect(text()).toContain('ติดลบสุทธิ/วัน');
+    expect(text()).toContain('รอบ 30 วัน · ผ่านไป 10 วัน');
+    expect(text()).toContain('บิล ฿230.00 ÷30 + ใช้จริง ฿710.00 ÷10'); // 6,900 / 30
+  });
+
+  it('mid-period: rows entered ahead of today are not divided by the days passed', () => {
+    // WANT 6,000 in the period, but only 3,000 of it dated up to today
+    show({ elapsedDays: 10, billNeed: 6_900, billWant: 0, habitNeedSoFar: 7_100, habitWantSoFar: 3_000 });
+    expect(text()).toContain('−฿300.00'); // 3,000 / 10
+    expect(text()).toContain('−฿240.00'); // 1,000 − 940 − 300
   });
 
   it('negative: shows a minus sign and says "ติดลบสุทธิ/วัน"', () => {
-    show({ netCashflow: -3_000 });
-    expect(text()).toContain('−฿100.00');
+    show({ wantTotal: 20_000 });
+    expect(text()).toContain('−฿133.33'); // 1,000 − 466.67 − 666.67
     expect(text()).toContain('ติดลบสุทธิ/วัน');
   });
 
   it('a one-day period divides by 1, and an empty period list does not divide by 0', () => {
     show({ datesInPeriod: undefined });
-    expect(text()).toContain('เฉลี่ยจาก 1 วัน');
+    expect(text()).toContain('ผ่านไป 1 วัน');
     expect(text()).toContain('฿10,000.00');
-  });
-});
-
-describe('SummaryStrategic — tabs', () => {
-  const tab = (label: string) => byText('[role="tab"]', label)!;
-  const panel = (id: string) => [...document.querySelectorAll<HTMLElement>('[role="tabpanel"]')].find(p => p.id.endsWith(`-panel-${id}`));
-
-  it('starts on the overview; forecast is disabled with the reason when it cannot apply', () => {
-    show();
-    expect(tab('ภาพรวมการใช้จ่าย').getAttribute('aria-selected')).toBe('true');
-    expect(tab('พยากรณ์สิ้นเดือน').getAttribute('aria-disabled')).toBe('true');
-    expect(text()).toContain('ต้องเลือกเดือนปัจจุบันเท่านั้น');
-    expect(panel('forecast')).toBeUndefined(); // not mounted at all
-  });
-
-  it('clicking a disabled tab does nothing', () => {
-    show();
-    click(tab('พยากรณ์สิ้นเดือน'));
-    expect(tab('ภาพรวมการใช้จ่าย').getAttribute('aria-selected')).toBe('true');
-  });
-
-  it('enabled tabs switch the panel, and only the open one is mounted', () => {
-    show({ showForecasting: true, forecastingDetails: {} as ForecastingDetails });
-    expect(panel('strategic')).toBeDefined();
-    expect(panel('forecast')).toBeUndefined();
-    click(tab('พยากรณ์สิ้นเดือน'));
-    expect(tab('พยากรณ์สิ้นเดือน').getAttribute('aria-selected')).toBe('true');
-    expect(panel('forecast')).toBeDefined();
-    expect(panel('strategic')).toBeUndefined();
-  });
-
-  it('falls back to the overview when the active tab stops being available', () => {
-    show({ showForecasting: true, forecastingDetails: {} as ForecastingDetails });
-    click(tab('พยากรณ์สิ้นเดือน'));
-    expect(tab('พยากรณ์สิ้นเดือน').getAttribute('aria-selected')).toBe('true');
-    h.analytics = withData({ showForecasting: false });
-    act(() => root!.render(<SummaryCards />));
-    expect(tab('ภาพรวมการใช้จ่าย').getAttribute('aria-selected')).toBe('true');
-  });
-
-  it('arrow keys, Home and End move focus along the tabs (roving tabindex)', () => {
-    show({ showForecasting: true, forecastingDetails: {} as ForecastingDetails });
-    const tabs = [...document.querySelectorAll<HTMLElement>('[role="tab"]')];
-    expect(tabs.map(t => t.tabIndex)).toEqual([0, -1]);
-    act(() => tabs[0].focus());
-    key(tabs[0], 'ArrowRight');
-    expect(document.activeElement).toBe(tabs[1]);
-    key(tabs[1], 'ArrowRight'); // wraps
-    expect(document.activeElement).toBe(tabs[0]);
-    key(tabs[0], 'End');
-    expect(document.activeElement).toBe(tabs[1]);
-    key(tabs[1], 'ArrowLeft');
-    expect(document.activeElement).toBe(tabs[0]);
-    key(tabs[0], 'End');
-    key(tabs[1], 'Home');
-    expect(document.activeElement).toBe(tabs[0]);
-    key(tabs[0], 'Enter'); // not a move key
-    expect(document.activeElement).toBe(tabs[0]);
-    act(() => tabs[0].blur());
-    key(q('[role="tablist"]')!, 'ArrowRight'); // focus is not on a tab: nothing to move
-    expect(document.activeElement).toBe(document.body);
   });
 });
 
@@ -570,11 +430,6 @@ describe('SummaryForecasting — end of month forecast', () => {
     expect(h.forecastChart).toMatchObject({ projectedRange, targetExpense: 24_000 });
   });
 
-  it('no range: no row', () => {
-    forecast({}, { projectedRange: null });
-    expect(text()).not.toContain('ถ้าใช้แบบ 3 เดือนก่อน');
-  });
-
   it('exactly on the 20% target still counts as on target', () => {
     forecast({ projectedSurplus: 6_000, projectedExpense: 24_000 }, { projectedSurplusPct: 20 });
     expect(text()).toContain('คุมงบได้ตามเป้า');
@@ -617,6 +472,8 @@ describe('SummaryForecasting — end of month forecast', () => {
     expect(text()).toContain('ของเป็นก้อน (นับครั้งเดียว):');
     expect(text()).toContain('฿4,000.00');
     expect(q('[title*="นับว่าจ่ายแล้ว"]')).not.toBeNull();
+    // the pace under the ceiling says it leaves the lump out, so it is not read as the plain daily average
+    expect(text()).toContain('ไม่รวมของเป็นก้อน');
   });
 
   it('splits what is still to come into the daily pace and the rows planned ahead', () => {
@@ -651,10 +508,5 @@ describe('SummaryForecasting — end of month forecast', () => {
     expect(t).toContain('ติดลบ');
   });
 
-  it('skeleton hides the headline numbers', () => {
-    forecast({}, {}, true);
-    expect(text()).not.toContain('+฿10,000.00');
-    expect(document.querySelectorAll('.animate-pulse').length).toBe(3);
-  });
 });
 

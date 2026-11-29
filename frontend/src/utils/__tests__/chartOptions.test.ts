@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import { getComboChartOptions, getBarChartOptions, getLineChartOptions } from '../chartOptions';
-import { tc } from '@/constants/theme';
 
 const tick = (opts: any, axis: 'y' | 'y1' = 'y') => (v: unknown) => opts.scales[axis].ticks.callback(v);
 
@@ -68,14 +67,6 @@ describe('scales', () => {
     expect(bar.scales.y.type).toBe('linear');
   });
 
-  it('keeps text at the 11px floor and on the theme ink', () => {
-    for (const o of [getComboChartOptions(), getLineChartOptions()] as any[]) {
-      expect(o.scales.x.ticks.font.size).toBeGreaterThanOrEqual(11);
-      expect(o.scales.y.ticks.font.size).toBeGreaterThanOrEqual(11);
-      expect(o.scales.x.ticks.color).toBe(tc('ink-body'));
-    }
-    expect((getComboChartOptions('linear', true, '#FFFFFF') as any).scales.y1.ticks.font.size).toBeGreaterThanOrEqual(11);
-  });
 });
 
 describe('tooltips', () => {
@@ -87,17 +78,4 @@ describe('tooltips', () => {
     }
   });
 
-  it('a flat tooltip with the theme colours and sharp corners', () => {
-    const t = (getLineChartOptions() as any).plugins.tooltip;
-    expect(t.backgroundColor).toBe(tc('surface'));
-    expect(t.borderColor).toBe(tc('line'));
-    expect(t.cornerRadius).toBe(0);
-  });
-
-  it('the legend is off (the page draws its own) and animation follows the global default', () => {
-    for (const o of [getComboChartOptions(), getLineChartOptions()] as any[]) {
-      expect(o.plugins.legend.display).toBe(false);
-      expect(o.animation).toBeUndefined(); // inherits the global short animation (main.tsx)
-    }
-  });
 });

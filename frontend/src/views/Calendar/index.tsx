@@ -6,7 +6,7 @@ import CalendarBlock from './components/CalendarBlock';
 import LegendAllocationBlock, { LegendGroupItem, AllocationTotals, AllocCatItem } from './components/LegendAllocationBlock';
 import MonthOnlyNotice from './components/MonthOnlyNotice';
 import { resolveDefaultDayTypeId, THAI_MONTHS } from './utils/calendarPeriodHelpers';
-import { processCalendarTransaction, CalendarDayData, CalendarTotals, CategoryAllocationAmount } from './utils/calendarAggregates';
+import { processCalendarTransaction, hiddenKey, CalendarDayData, CalendarTotals, CategoryAllocationAmount } from './utils/calendarAggregates';
 import { periodUnitDates, parseDateStrToObj } from '../../utils/dateHelpers';
 import { isCyclePeriod, isSingleUnitPeriod, stripCycle, toCycleKey, CYCLE_PREFIX, cycleLabel, cycleRangeLabel } from '../../utils/payCycle';
 import useToday from '@/hooks/useToday';
@@ -21,7 +21,7 @@ import {
 } from '../../types';
 import { STORAGE_KEYS } from '../../constants';
 
-import { tc, readable } from '@/constants/theme';
+import { tc } from '@/constants/theme';
 
 export interface CalendarViewProps {
   transactions: TransactionDisplay[];
@@ -59,16 +59,22 @@ function CalendarView({
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [excludedCategoryIds, setExcludedCategoryIds] = useState<Set<string>>(new Set());
   const [legendSortMode, setLegendSortMode] = useState<'structure' | 'amount'>(() => (localStorage.getItem(STORAGE_KEYS.CALENDAR_LEGEND_SORT) as 'structure' | 'amount') || 'structure');
-  const [legendLayoutMode, setLegendLayoutMode] = useState<'compact' | 'grouped'>(() => (localStorage.getItem(STORAGE_KEYS.CALENDAR_LEGEND_LAYOUT) as 'compact' | 'grouped') || 'compact');
 
   const handleSetSortMode = useCallback((mode: 'structure' | 'amount') => {
     setLegendSortMode(mode);
     localStorage.setItem(STORAGE_KEYS.CALENDAR_LEGEND_SORT, mode);
   }, []);
 
-  const handleSetLayoutMode = useCallback((mode: 'compact' | 'grouped') => {
-    setLegendLayoutMode(mode);
-    localStorage.setItem(STORAGE_KEYS.CALENDAR_LEGEND_LAYOUT, mode);
+  /** Hides (or shows) a whole set at once: a NEED / WANT / SAVE / income section of the legend. */
+  const setCategoriesHidden = useCallback((catIds: string[], hidden: boolean) => {
+    setExcludedCategoryIds(prev => {
+      const next = new Set(prev);
+      for (const id of catIds) {
+        if (hidden) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
   }, []);
 
   const toggleCategory = useCallback((catId: string) => {
@@ -134,7 +140,7 @@ function CalendarView({
   }, [categories]);
 
   // Derive calendar grid data and base aggregates
-  const { dayData: calendarData, monthInc, monthExp, monthNeed, monthWant, monthSav, catAllocAmounts, maxDailyExpense } = useMemo(() => {
+  const { dayData: calendarData, monthInc, monthExp, monthNeed, monthWant, monthSav, maxDailyExpense } = useMemo(() => {
     const dayData: Record<number, CalendarDayData> = {};
     const totals: CalendarTotals = { tInc: 0, tExp: 0, tNeed: 0, tWant: 0, tSav: 0 };
     const catAllocAmounts: Record<string, CategoryAllocationAmount> = {};
@@ -156,7 +162,7 @@ function CalendarView({
       }
     }
 
-    return { dayData, monthInc: totals.tInc, monthExp: totals.tExp, monthNeed: totals.tNeed, monthWant: totals.tWant, monthSav: totals.tSav, catAllocAmounts, maxDailyExpense };
+    return { dayData, monthInc: totals.tInc, monthExp: totals.tExp, monthNeed: totals.tNeed, monthWant: totals.tWant, monthSav: totals.tSav, maxDailyExpense };
   }, [currentMonthTransactions, periodDates, findCategory, cashflowGroups, excludedCategoryIds]);
 
   const dayTypeCounts = useMemo(() => {
@@ -269,67 +275,58 @@ function CalendarView({
     return { sortedGroups, catAmounts };
   }, [currentMonthTransactions, findCategory, cashflowGroups, legendSortMode]);
 
+  // Each category's split over NEED / WANT / SAVE with nothing hidden: a hidden category keeps its row (dimmed) in the
+  // legend so it can be shown again, while the totals below count only what is shown.
+  const fullCatAllocAmounts = useMemo(() => {
+    const dayData: Record<number, CalendarDayData> = {};
+    for (const iso of periodDates) dayData[Number(iso.slice(8, 10))] = { inc: 0, exp: 0, items: [], incItems: [] };
+    const all: Record<string, CategoryAllocationAmount> = {};
+    const totals: CalendarTotals = { tInc: 0, tExp: 0, tNeed: 0, tWant: 0, tSav: 0 };
+    const none = new Set<string>();
+    currentMonthTransactions.forEach(t => processCalendarTransaction(t, findCategory, cashflowGroups, none, dayData, all, totals));
+    return all;
+  }, [currentMonthTransactions, periodDates, findCategory, cashflowGroups]);
+
   // Derived Allocation details
   const allocationTotals: AllocationTotals = useMemo(() => {
     const needCats: AllocCatItem[] = [];
     const wantCats: AllocCatItem[] = [];
     const savingsCats: AllocCatItem[] = [];
 
-    categories.forEach(cat => {
-      if (excludedCategoryIds.has(cat.id)) return;
-
-      const allocs = catAllocAmounts[cat.id];
-      if (!allocs) return;
-
-      const groupObj = cashflowGroups.find(g => g.id === (cat.cashflowGroup || cat.cashflow_group_id));
-      const groupName = groupObj ? groupObj.name : 'หมวดหมู่อื่นๆ';
-      const groupOrder = groupObj?.order_index ?? 9999;
-      const catOrder = cat.order_index ?? 9999;
-
-      if (allocs.need > 0) {
-        needCats.push({
+    // every category that has rows this period, the ones without a category (yet) included
+    for (const { groupObj, categories: groupCats } of groupedLegendData.sortedGroups) {
+      if (groupObj.type === 'income') continue;
+      for (const cat of groupCats) {
+        const allocs = fullCatAllocAmounts[cat.id];
+        if (!allocs) continue;
+        const base = {
           name: cat.name,
-          groupName,
-          amount: allocs.need,
-          color: readable(cat.color || groupObj?.color || tc('ink-body')),
-          groupOrder,
-          catOrder
-        });
+          groupName: groupObj.name,
+          groupOrder: groupObj.order_index ?? 9999,
+          catOrder: cat.order_index ?? 9999,
+          color: cat.color || groupObj.color || tc('ink-body'),
+        };
+        // one row per category and section: hiding food under WANT leaves food under NEED shown
+        const rowOf = (section: 'need' | 'want' | 'savings', amount: number): AllocCatItem => {
+          const id = hiddenKey(cat.id, section);
+          return { ...base, id, amount, excluded: excludedCategoryIds.has(id) };
+        };
+        if (allocs.need > 0) needCats.push(rowOf('need', allocs.need));
+        if (allocs.want > 0) wantCats.push(rowOf('want', allocs.want));
+        if (allocs.savings > 0) savingsCats.push(rowOf('savings', allocs.savings));
       }
-
-      if (allocs.want > 0) {
-        wantCats.push({
-          name: cat.name,
-          groupName,
-          amount: allocs.want,
-          color: readable(cat.color || groupObj?.color || tc('warn')),
-          groupOrder,
-          catOrder
-        });
-      }
-
-      if (allocs.savings > 0) {
-        savingsCats.push({
-          name: cat.name,
-          groupName,
-          amount: allocs.savings,
-          color: readable(cat.color || groupObj?.color || tc('income')),
-          groupOrder,
-          catOrder
-        });
-      }
-    });
+    }
 
     // เงินเหลือ = รายรับ − รายจ่าย (เหมือน Dashboard) — เงินลงทุน/ออมอยู่ในนี้ จึงแสดงเป็นรายการย่อยของเงินเหลือ
-    // รายการย่อยต้องบวกกันได้เท่ายอดเงินเหลือ: ลงทุนเกินเงินเหลือ (เช่น เอาเงินเก่ามาลงทุน) ก็ไม่แตกรายการ
+    // ลงทุนเกินเงินเหลือ (เช่น เอาเงินเก่ามาลงทุน): รายการย่อยบวกกันเกินยอด จึงมีหมายเหตุบอกไว้
     const netCashflow = monthInc - monthExp;
     const netSavingsActual = Math.max(0, netCashflow);
     const totalAllocation = monthNeed + monthWant + netSavingsActual;
 
-    const investedListed = savingsCats.reduce((sum, c) => sum + c.amount, 0);
-    if (investedListed > netSavingsActual) {
-      savingsCats.length = 0;
-    } else if (netSavingsActual > investedListed) {
+    const investedListed = savingsCats.reduce((sum, c) => sum + (c.excluded ? 0 : c.amount), 0);
+    // investing more than this month left (old money): the rows stay, so each can still be hidden, with a note
+    const savingsOverLeftover = investedListed > netSavingsActual;
+    if (!savingsOverLeftover && netSavingsActual > investedListed) {
       savingsCats.push({
         name: 'ยังไม่ได้ใช้',
         groupName: 'กระแสเงินสด',
@@ -368,8 +365,9 @@ function CalendarView({
       needCats,
       wantCats,
       savingsCats,
+      savingsOverLeftover,
     };
-  }, [categories, cashflowGroups, catAllocAmounts, monthInc, monthExp, monthNeed, monthWant, excludedCategoryIds, legendSortMode]);
+  }, [groupedLegendData, fullCatAllocAmounts, monthInc, monthExp, monthNeed, monthWant, excludedCategoryIds, legendSortMode]);
 
   const currentMonthStr = isCycle ? CYCLE_PREFIX + toCycleKey(today) : today.slice(0, 7);
   const goToCurrentMonth = useCallback(() => setFilterPeriod(currentMonthStr), [setFilterPeriod, currentMonthStr]);
@@ -391,7 +389,8 @@ function CalendarView({
     );
   } else {
     content = (
-      <div className="flex flex-col h-full space-y-3.5 w-full">
+      // Month on the left, categories + allocation as a column on the right: the eye stays inside a narrower week row
+      <div className="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-3.5 w-full">
         {/* 1. Calendar Block (Header, Grid, Footer) */}
         <CalendarBlock
           dates={periodDates}
@@ -417,15 +416,14 @@ function CalendarView({
           loadedRange={loadedRange}
         />
 
-        {/* 2. Legend & Allocation Block */}
+        {/* 2. Legend & Allocation Block (right column) */}
         <LegendAllocationBlock
           sortedGroups={groupedLegendData.sortedGroups}
           catAmounts={groupedLegendData.catAmounts}
           excludedCategoryIds={excludedCategoryIds}
           toggleCategory={toggleCategory}
-          legendLayoutMode={legendLayoutMode}
           legendSortMode={legendSortMode}
-          handleSetLayoutMode={handleSetLayoutMode}
+          setCategoriesHidden={setCategoriesHidden}
           handleSetSortMode={handleSetSortMode}
           allocationTotals={allocationTotals}
         />

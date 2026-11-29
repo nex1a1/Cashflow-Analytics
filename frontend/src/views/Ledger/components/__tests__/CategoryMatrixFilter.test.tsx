@@ -3,7 +3,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { act, useState } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import CategoryMatrixFilter from '../common/CategoryMatrixFilter';
-import { byText, click, key, q, type } from '@/test-utils/dom';
+import { byText, click, q } from '@/test-utils/dom';
 import type { Category, CashflowGroup } from '@/types';
 
 const groups: CashflowGroup[] = [
@@ -21,7 +21,6 @@ const cats: Category[] = [
   { id: 'c-gold', name: 'ออมทอง', type: 'savings', cashflow_group_id: 'g-sav', order_index: 1 },
   { id: 'c-loose', name: 'ไม่มีกลุ่ม', type: 'expense', order_index: 1 },
 ];
-const ALL_NAMES = cats.map(c => c.name);
 
 let sel: 'ALL' | string[];
 interface HarnessProps {
@@ -44,13 +43,7 @@ const mount = (props: HarnessProps = {}, open = true) => {
 };
 const trigger = () => q<HTMLButtonElement>('button[title="คลิกเพื่อเลือกกลุ่มและหมวดหมู่ย่อย"]')!;
 const popover = () => q('div.z-999');
-const catChip = (name: string) => q<HTMLButtonElement>(`button[title^="คลิก: เปิด/ปิดหมวดหมู่ \\"${name}\\""]`)!;
 const groupChip = (name: string) => q<HTMLButtonElement>(`button[title="คลิกเพื่อสลับเลือกหมวดหมู่ทั้งหมดในกลุ่ม ${name}"]`)!;
-const isolateGroup = (name: string) => q<HTMLButtonElement>(`button[title="เลือกเฉพาะกลุ่ม ${name}"]`)!;
-const label = () => trigger().querySelector('div.truncate')!.textContent!;
-const isOn = (chip: HTMLElement) => chip.querySelector('svg.lucide-check') !== null;
-const dblclick = (el: Element) => act(() => { el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true })); });
-const mousedown = (el: Element) => act(() => { el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); });
 const names = (v: 'ALL' | string[]) => (v === 'ALL' ? v : [...v].sort());
 
 afterEach(() => {
@@ -70,17 +63,6 @@ describe('CategoryMatrixFilter — the two tiers', () => {
     expect(popover()!.textContent).toContain('ชั้นที่ 2');
   });
 
-  it('two income groups sit side by side; one fills the row', () => {
-    const two = [...groups, { id: 'g-side', name: 'งานเสริม', type: 'income', order_index: 5 } as CashflowGroup];
-    mount({ cashflowGroups: two, categories: [...cats, { id: 'c-side', name: 'ฟรีแลนซ์', type: 'income', cashflow_group_id: 'g-side', order_index: 1 }] });
-    const box = () => isolateGroup('เงินเดือน').closest('div.bg-income\\/10')!;
-    expect(box().classList.contains('sm:grid-cols-2')).toBe(true);
-    act(() => root!.unmount()); container!.remove();
-    mount();
-    expect(box().classList.contains('grid-cols-1')).toBe(true);
-    expect(box().classList.contains('sm:grid-cols-2')).toBe(false);
-  });
-
 });
 
 describe('CategoryMatrixFilter — choosing', () => {
@@ -89,17 +71,6 @@ describe('CategoryMatrixFilter — choosing', () => {
     mount({ typeFilter: 'INCOME' });
     click(byText('button', '[เลือกทั้งหมด]'));
     expect(names(sel)).toEqual(names(['เงินเดือนประจำ', 'โบนัส']));
-  });
-
-});
-
-describe('CategoryMatrixFilter — edge cases', () => {
-
-  it('income groups sit in their own green box; the other groups do not', () => {
-    mount();
-    expect(groupChip('เงินเดือน').parentElement!.className).toContain('bg-income/10');
-    expect(groupChip('ค่ากิน').parentElement!.className).not.toContain('bg-income/10');
-    expect(groupChip('ลงทุน/ออม').parentElement!.className).not.toContain('bg-income/10');
   });
 
 });

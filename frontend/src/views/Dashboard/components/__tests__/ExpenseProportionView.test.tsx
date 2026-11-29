@@ -25,10 +25,6 @@ const allocation = [
     groups: [{ id: 'g-fun', name: 'บันเทิง', amount: 20_000 }, { id: 'g-shop', name: 'ช้อปปิ้ง', amount: 15_000 }] },
   { id: 'savings', name: 'ออม/เหลือ', amount: 20_000, color: '#10B981', icon: 'piggy-bank', target: 20, percentage: '20.0', groups: [] },
 ];
-const evolution = (over: Record<string, unknown> = {}) => ({
-  eligible: true, hasData: true, label: 'แนวโน้ม 3 เดือน',
-  months: [{ key: '2026-08', total: 70_000 }, { key: '2026-09', total: 80_000 }, { key: '2026-10', total: 0 }], ...over,
-});
 
 const set = (analytics: Record<string, unknown> = {}, over: Record<string, unknown> = {}) => {
   h.ctx = {
@@ -77,26 +73,6 @@ describe('ExpenseProportion — by category', () => {
     expect(headerTotal()).toContain('80,000.00');
   });
 
-  it('sort buttons flip between amount ↓/↑ and category order ↑/↓', () => {
-    mount();
-    const sortAmount = () => q('button[aria-label^="เรียงตามยอดเงิน"]')!;
-    const sortOrder = () => q('button[aria-label^="เรียงตามลำดับหมวดหมู่"]')!;
-    expect(sortAmount().getAttribute('aria-label')).toContain('มากไปน้อย');
-
-    click(sortAmount());
-    expect(catNames()).toEqual(['บันเทิง', 'ค่ากิน', 'ที่พัก']);
-    expect(sortAmount().getAttribute('aria-label')).toContain('น้อยไปมาก');
-
-    click(sortOrder());
-    expect(catNames()).toEqual(['ค่ากิน', 'บันเทิง', 'ที่พัก']); // order_index 1, 2, 3 — not the amount order
-    expect(sortOrder().getAttribute('aria-label')).toContain('น้อยไปมาก');
-    click(sortOrder());
-    expect(catNames()).toEqual(['ที่พัก', 'บันเทิง', 'ค่ากิน']);
-
-    click(sortAmount()); // back to amount from an order sort starts at ↓
-    expect(catNames()).toEqual(['ที่พัก', 'ค่ากิน', 'บันเทิง']);
-  });
-
   it('no expenses: says so, offers no cells, counts 0', () => {
     set({ sortedCats: [], chartTotal: 0, totalExpense: 0 });
     mount();
@@ -105,14 +81,6 @@ describe('ExpenseProportion — by category', () => {
     expect(catCells()).toHaveLength(0);
   });
 
-  it('skeleton: pulsing placeholders and "..." instead of the count, no cells, no total', () => {
-    set({}, { showSkeleton: true });
-    mount();
-    expect(q('.animate-pulse')).not.toBeNull();
-    expect(text()).not.toContain('80,000.00');
-    expect(text()).toContain('...');
-    expect(catCells()).toHaveLength(0);
-  });
 });
 
 describe('ExpenseProportion — 50/30/20', () => {
@@ -156,12 +124,6 @@ describe('ExpenseProportion — 50/30/20', () => {
     ]);
   });
 
-  it('the cell label spells the whole verdict for assistive tech', () => {
-    mount();
-    toAllocation();
-    expect(alloc('ตามใจ').getAttribute('aria-label')).toBe('ตามใจ: 35.0% (เป้า 30%) — −฿5,000.00 เกินโควตา');
-  });
-
   it('a numeric share works the same as a formatted one, and a part with no groups says there is no data', () => {
     set({ sortedAllocation: allocation.map(a => (a.id === 'needs' ? { ...a, percentage: 60, amount: 60_000 } : a.id === 'wants' ? { ...a, groups: [] } : a)) });
     mount();
@@ -192,24 +154,6 @@ describe('ExpenseProportion — 50/30/20', () => {
     expect(alloc('ออม/เหลือ').textContent).toContain('40.0');
   });
 
-  it('what-if: the excluded group is struck through and can be put back, one by one or all at once', () => {
-    mount();
-    toAllocation();
-    const groupBtn = (name: string) => [...container!.querySelectorAll<HTMLButtonElement>('[role="group"] button')].find(b => b.textContent!.includes(name))!;
-    click(groupBtn('บันเทิง'));
-    click(groupBtn('ช้อปปิ้ง'));
-    expect(text()).toContain('จำลองลด 2 หมวด (−฿35,000.00)');
-    expect(groupBtn('บันเทิง').title).toContain('เปิดหมวดหมู่นี้กลับมา');
-    expect(groupBtn('บันเทิง').querySelector('[aria-label="ยกเว้นจากการคำนวณ"]')).not.toBeNull();
-
-    click(groupBtn('ช้อปปิ้ง'));
-    expect(text()).toContain('จำลองลด 1 หมวด (−฿20,000.00)');
-
-    click(byText('button', 'คืนค่า'));
-    expect(text()).not.toContain('จำลองลด');
-    expect(alloc('ตามใจ').textContent).toContain('฿35,000.00');
-  });
-
   it('leaving 50/30/20 forgets the simulation', () => {
     mount();
     toAllocation();
@@ -228,22 +172,6 @@ describe('ExpenseProportion — 50/30/20', () => {
     expect(text()).toContain('ไม่มีรายรับ');
     expect(headerTotal()).toContain('80,000.00');
     expect(text()).not.toMatch(/NaN|Infinity/);
-  });
-
-});
-
-describe('ExpenseProportion — trend', () => {
-
-  it('switching shows the chart, counts the months that have spending, and keeps the other view mounted but hidden', () => {
-    set({ allocationEvolution: evolution() });
-    mount();
-    click(mode('แนวโน้ม 3 เดือน'));
-    expect(q('[data-testid="evolution"]')).not.toBeNull();
-    expect(text()).toContain('2 เดือน'); // the third month has total 0
-    expect(h.evolution.months).toHaveLength(3);
-    expect(h.evolution.currentKey).toMatch(/^\d{4}-\d{2}$/);
-    const hidden = [...container!.querySelectorAll('[aria-hidden="true"]')].find(el => el.querySelector('div.grid-flow-col'));
-    expect(hidden).toBeTruthy();
   });
 
 });

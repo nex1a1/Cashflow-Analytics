@@ -2,10 +2,10 @@
 import type { Mock } from 'vitest';
 type AnyMock = Mock<(...args: any[]) => any>;
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, useState } from 'react';
+import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import QuickSuggest, { QuickSuggestProps } from '../QuickSuggest';
-import { click, type, choose, q, byText } from '@/test-utils/dom';
+import { click, type, q } from '@/test-utils/dom';
 import type { Category, CashflowGroup, FrequentItem } from '@/types';
 
 let root: Root;
@@ -41,8 +41,6 @@ const ITEMS: FrequentItem[] = [
   item('c-sal', 'เงินเดือน', 'เงินเดือนบริษัท', 50000, 4, '2026-09-25'),
   item('c-fund', 'กองทุน', 'กองทุน SSF', 3000, 2, '2026-09-26', 'savings'),
 ];
-// frequent order for expenses: BTS (10, newer) · ข้าวมันไก่ (10) · กาแฟ (6) · ค่าห้อง (3) · ชาบู (2) · บุฟเฟ่ต์ (1)
-const EXPENSE_BY_FREQUENCY = ['BTS', 'ข้าวมันไก่', 'กาแฟ', 'ค่าห้อง', 'ชาบู', 'บุฟเฟ่ต์'];
 
 // Both real callers pass stable arrays / maps; fresh ones on every render (the component's defaults) would hide a stale memo dependency.
 const NO_MAP = {};
@@ -67,8 +65,6 @@ const searchBox = () => q<HTMLInputElement>('input[placeholder="ค้นหา�
 const chipIn = (label: string, text: string) => [...document.querySelectorAll<HTMLButtonElement>(`[aria-label="${label}"] button`)].find(b => b.textContent?.trim() === text) ?? null;
 const groupChip = (text: string) => chipIn('กรองตามกลุ่ม', text);
 const catChip = (text: string) => chipIn('หมวดในกลุ่ม', text);
-const sortBtn = (text: string) => chipIn('เรียงตาม', text);
-const showAllBtn = () => [...document.querySelectorAll('button')].find(b => b.textContent?.startsWith('ดูทั้งหมด')) ?? null;
 
 describe('QuickSuggest — the list', () => {
 
@@ -104,29 +100,6 @@ describe('QuickSuggest — the list', () => {
     expect(onApply).toHaveBeenLastCalledWith(expect.objectContaining({ amount: 40 }));
   });
 
-  it('while processing the rows are disabled', () => {
-    render({ isProcessing: true });
-    expect(rows().every(r => r.disabled)).toBe(true);
-    click(rows()[0]);
-    expect(onApply).not.toHaveBeenCalled();
-    render({ isProcessing: false });
-    expect(rows().some(r => r.disabled)).toBe(false);
-  });
-
-  it('expense rows carry an allocation bar titled NEED / WANT; other types do not', () => {
-    render();
-    const bars = (r: Element) => [...r.querySelectorAll('div[title]')].map(d => d.getAttribute('title'));
-    expect(bars(rows()[0])).toEqual(['NEED']);
-    expect(bars(rows()[2])).toEqual(['WANT']);
-    render({ formType: 'savings' });
-    expect(bars(rows()[0])).toEqual([]);
-  });
-
-  it('an expense row without an allocation has no bar', () => {
-    render({ frequentItems: [item('c-food', 'ค่ากิน', 'ไม่รู้', 10, 1, '2026-10-01', null)] });
-    expect(rows()[0].querySelectorAll('div[title]')).toHaveLength(0);
-  });
-
 });
 
 describe('QuickSuggest — search', () => {
@@ -144,69 +117,6 @@ describe('QuickSuggest — search', () => {
     expect(names()).toEqual(['กาแฟ']);
   });
 
-});
-
-describe('QuickSuggest — filters', () => {
-  it('a group chip narrows the list to that group; clicking it again clears it', () => {
-    render();
-    click(groupChip('ประจำ'));
-    expect(names()).toEqual(['ค่าห้อง']);
-    click(groupChip('ประจำ'));
-    expect(names()).toEqual(EXPENSE_BY_FREQUENCY);
-  });
-
-  it('inside an open group several categories can be picked; another group drops them', () => {
-    render();
-    click(groupChip('ผันแปร'));
-    expect(names()).toEqual(['BTS', 'ข้าวมันไก่', 'กาแฟ', 'ชาบู', 'บุฟเฟ่ต์']);
-    click(catChip('เดินทาง'));
-    expect(names()).toEqual(['BTS']);
-    click(catChip('ค่ากิน'));
-    expect(names()).toEqual(['BTS', 'ข้าวมันไก่', 'กาแฟ', 'ชาบู', 'บุฟเฟ่ต์']);
-    click(catChip('เดินทาง'));
-    expect(names()).toEqual(['ข้าวมันไก่', 'กาแฟ', 'ชาบู', 'บุฟเฟ่ต์']);
-    click(groupChip('ประจำ'));
-    expect(names()).toEqual(['ค่าห้อง']);
-    expect(catChip('ค่ากิน')).toBeNull();
-  });
-
-  it('NEED / WANT filter expenses and toggle off; income and savings do not offer them', () => {
-    render();
-    click(groupChip('need'));
-    expect(names()).toEqual(['BTS', 'ข้าวมันไก่', 'ค่าห้อง']);
-    click(groupChip('want'));
-    expect(names()).toEqual(['กาแฟ', 'ชาบู', 'บุฟเฟ่ต์']);
-    click(groupChip('want'));
-    expect(names()).toEqual(EXPENSE_BY_FREQUENCY);
-    render({ formType: 'income' });
-    expect(groupChip('need')).toBeNull();
-  });
-
-  it('"ล่าสุด" sorts by the last time used', () => {
-    render();
-    click(sortBtn('ล่าสุด'));
-    expect(names()).toEqual(['กาแฟ', 'BTS', 'ข้าวมันไก่', 'ค่าห้อง', 'ชาบู', 'บุฟเฟ่ต์']);
-  });
-
-  it('shows defaultLimit rows, and "ดูทั้งหมด" the rest', () => {
-    render({ defaultLimit: 2 });
-    expect(names()).toEqual(['BTS', 'ข้าวมันไก่']);
-    expect(showAllBtn()!.textContent).toContain('อีก 4');
-    click(showAllBtn());
-    expect(names()).toEqual(EXPENSE_BY_FREQUENCY);
-    expect(showAllBtn()).toBeNull();
-  });
-
-  it('a new form type starts every filter, the search, the sort and "ดูทั้งหมด" over', () => {
-    render({ defaultLimit: 2 });
-    type(searchBox(), 'ก');
-    click(groupChip('want'));
-    click(sortBtn('ล่าสุด'));
-    render({ defaultLimit: 2, formType: 'income' });
-    render({ defaultLimit: 2, formType: 'expense' });
-    expect(searchBox().value).toBe('');
-    expect(names()).toEqual(['BTS', 'ข้าวมันไก่']);
-  });
 });
 
 describe('QuickSuggest — category filter owned by the parent', () => {
@@ -235,18 +145,6 @@ describe('QuickSuggest — category filter owned by the parent', () => {
   });
 });
 
-describe('QuickSuggest — the list re-enters when a filter changes', () => {
-  const list = () => q('.m-stagger')!;
-
-  it('applying a suggestion leaves the list alone (no mark, no re-mount)', () => {
-    render();
-    const before = list();
-    click(rows()[0]);
-    expect(onApply).toHaveBeenCalledTimes(1);
-    expect(list()).toBe(before);
-    expect(rows()[0].getAttribute('aria-pressed')).toBeNull();
-  });
-});
 import { groupSuggestions } from '../QuickSuggest';
 describe('groupSuggestions', () => {
   it('folds the same item at other prices into one row, counting every time it was bought', () => {

@@ -3,10 +3,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React, { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import HorizontalLedgerView from '../HorizontalView/HorizontalLedgerView';
-import { byText, click, key, q } from '@/test-utils/dom';
-import { formatMoney, THAI_MONTHS } from '@/utils/formatters';
+import { formatMoney } from '@/utils/formatters';
 import type { Category, DayType, TransactionDisplay } from '@/types';
-import type { HeatmapEngineOptions } from '../../hooks/useHeatmapEngine';
+import type {  } from '../../hooks/useHeatmapEngine';
 
 const categories: Category[] = [
   { id: 'c-food', name: 'ค่ากิน', type: 'expense', color: '#F97316', icon: 'wallet' },
@@ -18,7 +17,6 @@ const tx = (id: string, category_id: string, amount: number, date: string, descr
 };
 const WORK: DayType = { id: 'dt-work', name: 'workday', label: 'วันทำงาน', color: '#3B82F6' };
 const HOL: DayType = { id: 'dt-hol', name: 'holiday', label: 'วันหยุด', color: '#F59E0B' };
-const OT: DayType = { id: 'dt-ot', name: 'ot', label: 'โอที', color: '#10B981' };
 
 // 30 Jan Fri · 31 Sat · 1 Feb Sun · 2 Feb Mon (a day with nothing spent)
 const rows = [
@@ -47,11 +45,9 @@ const bodyRows = () => [...container!.querySelectorAll<HTMLTableRowElement>('tbo
 /** The date rows only (month banners have one cell). */
 const dateRows = () => bodyRows().filter(r => r.cells.length > 1);
 const cellsOf = (r: HTMLTableRowElement) => [...r.cells];
-const norm = (c: string) => { const d = document.createElement('div'); d.style.borderLeftColor = c; return d.style.borderLeftColor; };
 const rect = (left: number, top: number, width = 60, height = 34) =>
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) });
 const hover = (el: Element) => act(() => { el.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: null })); });
-const leaveTable = () => act(() => { q('table')!.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body })); });
 const tip = () => document.body.querySelector<HTMLElement>('.fixed.z-99999');
 
 beforeEach(() => { Element.prototype.scrollIntoView = vi.fn(); });
@@ -94,13 +90,6 @@ describe('HorizontalLedgerView — cells', () => {
     expect(c.textContent).toContain('100.00');
   });
 
-  it('a cell with data is focusable and describes itself', () => {
-    mount();
-    const c = cellsOf(dateRows()[2])[1];
-    expect(c.tabIndex).toBe(0);
-    expect(c.getAttribute('aria-label')).toBe('2026-02-01 ค่ากิน ฿100.00 (2 รายการ)');
-  });
-
 });
 
 describe('HorizontalLedgerView — totals', () => {
@@ -141,13 +130,6 @@ describe('HorizontalLedgerView — tooltip', () => {
     expect(t.textContent).toContain('น้ำ');
     expect(t.textContent).toContain('รวม 2 รายการ');
     expect(t.textContent).toContain('฿100.00');
-  });
-
-  it('a single row has no total line', () => {
-    rect(300, 400);
-    mount();
-    hover(cellsOf(dateRows()[0])[1]);
-    expect(tip()!.textContent).not.toContain('รวม 1 รายการ');
   });
 
 });

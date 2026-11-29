@@ -1,9 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { tc } from '@/constants/theme';
 import {
   getExpenseLevel,
-  getHeatmapColor,
-  HEATMAP_SHADES
+  buildStripWeeks,
+  stripRange,
 } from '../ActivityTimeline';
 
 describe('ActivityTimeline helpers and thermal engine', () => {
@@ -27,23 +26,22 @@ describe('ActivityTimeline helpers and thermal engine', () => {
     });
   });
 
-  describe('getHeatmapColor', () => {
-    it('returns canvas for level 0', () => {
-      expect(getHeatmapColor(0)).toBe(tc('canvas'));
-    });
-
-    it('returns corresponding Ferrari thermal shades for levels 1 to 6', () => {
-      expect(getHeatmapColor(1)).toBe(HEATMAP_SHADES[0]);
-      expect(getHeatmapColor(3)).toBe(HEATMAP_SHADES[2]);
-      expect(getHeatmapColor(6)).toBe(HEATMAP_SHADES[5]);
-      expect(getHeatmapColor(6)).toBe(tc('expense'));
-    });
+  it('stripRange: 11 months before the period’s last month; a single month or cycle also gets the month after it', () => {
+    expect(stripRange('2026-11-01', '2026-11-30', true)).toEqual({ start: '2025-12-01', end: '2026-12-31' });
+    // a pay cycle ending 24 Nov: still to the end of December
+    expect(stripRange('2026-10-25', '2026-11-24', true)).toEqual({ start: '2025-12-01', end: '2026-12-31' });
+    // December rolls into next year
+    expect(stripRange('2026-12-01', '2026-12-31', true).end).toBe('2027-01-31');
+    // a quarter / half / year ends where it ends
+    expect(stripRange('2026-01-01', '2026-06-30', false)).toEqual({ start: '2025-07-01', end: '2026-06-30' });
+    // "all" from mid-2025: starts at the first day, not 11 months back
+    expect(stripRange('2025-06-10', '2027-03-31', false)).toEqual({ start: '2025-06-10', end: '2027-03-31' });
   });
 
-  describe('HEATMAP_SHADES', () => {
-    it('has exactly 6 progressive thermal levels ending in the expense color', () => {
-      expect(HEATMAP_SHADES).toHaveLength(6);
-      expect(HEATMAP_SHADES[5]).toBe(tc('expense'));
-    });
+  it('buildStripWeeks: Sunday-first weeks from the start’s week to the end day, nothing after it', () => {
+    const weeks = buildStripWeeks('2025-12-01', '2026-12-31'); // Mon → Thu
+    expect(weeks[0].days[0]).toBe('2025-11-30'); // the Sunday of the first week
+    expect(weeks.at(-1)!.days).toEqual(['2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', null, null]);
+    expect(weeks.filter(w => w.monthLabel === 'มิ.ย. 26')).toHaveLength(1);
   });
 });

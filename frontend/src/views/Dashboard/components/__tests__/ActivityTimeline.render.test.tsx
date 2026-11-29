@@ -3,11 +3,12 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import ActivityTimeline, { getHeatmapColor } from '../ActivityTimeline';
-import { click, q } from '@/test-utils/dom';
-import { tc } from '@/constants/theme';
+import { click } from '@/test-utils/dom';
 
-const h = vi.hoisted(() => ({ ctx: {} as Record<string, any> }));
+const h = vi.hoisted(() => ({ ctx: {} as Record<string, any>, yearRows: null as null | Promise<unknown[]> }));
 vi.mock('@/views/Dashboard/context/DashboardContext', () => ({ useDashboardContext: () => h.ctx }));
+// the spending mode fetches the strip's year itself; by default it never answers (period-only colours)
+vi.mock('@/services/api', () => ({ transactionService: { getAll: () => h.yearRows ?? new Promise(() => {}) } }));
 
 const WORK = { id: 'dt-work', name: 'workday', label: 'วันทำงาน', color: '#3B82F6' };
 const HOL = { id: 'dt-hol', name: 'holiday', label: 'วันหยุด', color: '#F59E0B' };
@@ -21,13 +22,11 @@ const range = (from: string, to: string) => {
 };
 // 2026-01-01 is a Thursday: week 1 = Thu–Sat, week 2 = Sun 4 – Sat 10.
 const JAN = range('2026-01-01', '2026-01-10');
-// Fri 30 Jan → Tue 3 Feb: two months, two partial weeks.
-const CROSS = range('2026-01-30', '2026-02-03');
 
 const set = (analytics: Record<string, unknown> = {}, ctx: Record<string, unknown> = {}) => {
   h.ctx = {
     analytics: { dayTypeCounts: { 'dt-work': 7, 'dt-hol': 3 }, datesInPeriod: JAN, dailyAllMap: {}, globalMaxThreshold: 600, ...analytics },
-    dayTypeConfig: [WORK, HOL, OT], dayTypes: {}, showSkeleton: false, ...ctx,
+    dayTypeConfig: [WORK, HOL, OT], dayTypes: {}, showSkeleton: false, filterPeriod: '2026-01', ...ctx,
   };
 };
 
@@ -39,7 +38,6 @@ const mount = () => {
   root = createRoot(container);
   act(() => root!.render(<ActivityTimeline />));
 };
-const remount = () => { act(() => root!.unmount()); container!.remove(); mount(); };
 
 /** Reads a colour back the way the DOM stores it, so '#3B82F6' and 'rgb(59, 130, 246)' compare equal. */
 const norm = (prop: 'backgroundColor' | 'borderColor', v: string) => {
@@ -47,19 +45,11 @@ const norm = (prop: 'backgroundColor' | 'borderColor', v: string) => {
   d.style[prop] = v;
   return d.style[prop];
 };
-const cells = () => [...document.querySelectorAll<HTMLButtonElement>('button[aria-label]')];
+/** Day cells of the selected period (the strip also draws the rest of the year, faint). */
+const cells = () => [...document.querySelectorAll<HTMLButtonElement>('button[aria-label][data-in-period]')];
+const allCells = () => [...document.querySelectorAll<HTMLButtonElement>('button[aria-label]')];
 const labels = () => cells().map(c => c.getAttribute('aria-label'));
 const toggle = (text: string) => [...document.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')].find(b => b.textContent?.trim() === text)!;
-const rail = () => q<HTMLElement>('div[class*="lg:w-[220px]"]')!;
-const clone = () => rail().querySelector<HTMLElement>(':scope > [aria-hidden="true"]');
-const liveLegend = () => [...rail().children].filter(c => c.getAttribute('aria-hidden') !== 'true').map(c => c.textContent).join(' ');
-const tip = () => document.body.querySelector<HTMLElement>('.fixed.pointer-events-none');
-const emptyCells = () => document.querySelectorAll("[data-empty-cell]").length;
-
-const hover = (el: Element) => act(() => { el.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: null })); });
-const leave = (el: Element) => act(() => { el.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: null })); });
-const rectAt = (left: number, top: number, width = 16) =>
-  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ left, top, width, height: 16, right: left + width, bottom: top + 16, x: left, y: top, toJSON: () => ({}) });
 
 beforeEach(() => {
   // "Today" must not depend on the day the suite runs.
@@ -92,16 +82,6 @@ describe('ActivityTimeline — spending level mode', () => {
     expect(new Set([0, 1, 2].map(i => cells()[i].style.backgroundColor)).size).toBe(3);
   });
 
-  it('a day with no spend is the canvas colour with a hairline border; a day with spend has none', () => {
-    set({ dailyAllMap: spend });
-    mount();
-    openHeatmap();
-    expect(labels()[3]).toBe('อา. 4 ม.ค. 26, ยอดรายจ่าย: ไม่มีรายจ่าย');
-    expect(cells()[3].style.backgroundColor).toBe(norm('backgroundColor', tc('canvas')));
-    expect(cells()[3].style.borderColor).toBe(norm('borderColor', tc('line')));
-    expect(cells()[0].style.borderColor).toBe('transparent');
-  });
-
   it('without a global maximum the scale is 100 ฿', () => {
     set({ dailyAllMap: { '2026-01-01': 50 }, globalMaxThreshold: undefined });
     mount();
@@ -111,64 +91,24 @@ describe('ActivityTimeline — spending level mode', () => {
 
 });
 
-describe('ActivityTimeline — legend rail', () => {
-  it('day type mode: each type that occurs with its days and share; types that never occur are left out', () => {
-    mount();
-    expect(liveLegend()).toContain('สรุปประเภทวัน');
-    expect(liveLegend()).toContain('วันทำงาน');
-    expect(liveLegend()).toContain('(7 วัน / 70.0%)');
-    expect(liveLegend()).toContain('วันหยุด');
-    expect(liveLegend()).toContain('(3 วัน / 30.0%)');
-    expect(liveLegend()).not.toContain('โอที');
-  });
+describe('ActivityTimeline — year strip', () => {
 
-  it('spending level mode: a seven-step scale from "น้อย" to "มาก" and the highest day it is measured against', () => {
+  it('spending mode: until the year has loaded only the period is coloured, then the whole year on one scale', async () => {
+    let answer!: (rows: unknown[]) => void;
+    h.yearRows = new Promise(r => { answer = r; });
+    set({ datesInPeriod: range('2026-01-05', '2026-01-10'), dailyAllMap: { '2026-01-05': 100 } });
     mount();
     click(toggle('ระดับการจ่าย'));
-    expect(liveLegend()).toContain('ระดับความเข้ม');
-    expect(liveLegend()).not.toContain('สรุปประเภทวัน');
-    expect(liveLegend()).toContain('น้อย');
-    expect(liveLegend()).toContain('มาก');
-    expect(liveLegend()).toContain('600.00 ฿');
-    const swatches = [...rail().children].filter(c => c.getAttribute('aria-hidden') !== 'true')
-      .flatMap(c => [...c.querySelectorAll<HTMLElement>('div.w-3.h-3.shrink-0.border')]);
-    expect(swatches).toHaveLength(7);
-    expect(swatches.map(s => s.style.backgroundColor)).toEqual([0, 1, 2, 3, 4, 5, 6].map(l => norm('backgroundColor', getHeatmapColor(l))));
-    expect(swatches[0].style.borderColor).toBe(norm('borderColor', tc('line-strong')));
-    expect(swatches[3].style.borderColor).toBe('transparent');
+    const jan1 = () => allCells().find(c => c.getAttribute('aria-label')!.startsWith('พฤ. 1 ม.ค. 26'))!;
+    expect(jan1().getAttribute('aria-label')).toContain('ยังไม่มีข้อมูลยอด');
+    await act(async () => answer([
+      { date: '2026-01-01', amount: 900, group_type: 'expense' },
+      { date: '2026-01-01', amount: 5000, group_type: 'income' },   // not spend
+      { date: '2026-01-05', amount: 100, group_type: 'expense' },
+    ]));
+    expect(jan1().getAttribute('aria-label')).toContain('900.00 บาท');
+    expect(jan1().style.backgroundColor).toBe(norm('backgroundColor', getHeatmapColor(6)));
+    expect(jan1().className).toContain('opacity-30'); // still outside the period: faint
+    h.yearRows = null;
   });
-
-});
-
-describe('ActivityTimeline — calendar layout', () => {
-  const openCalendar = () => click(toggle('ปฏิทินทั่วไป'));
-  const cards = () => [...document.querySelectorAll<HTMLElement>('div.w-\\[162px\\]')];
-
-  it('keeps the chosen mode across layouts (spending level stays spending level)', () => {
-    set({ dailyAllMap: { '2026-01-01': 600 } });
-    mount();
-    click(toggle('ระดับการจ่าย'));
-    openCalendar();
-    expect(labels()[0]).toContain('ยอดรายจ่าย: 600.00 บาท');
-    expect(cells()[0].style.backgroundColor).toBe(norm('backgroundColor', getHeatmapColor(6)));
-    expect(toggle('ปฏิทินทั่วไป').getAttribute('aria-pressed')).toBe('true');
-    expect(toggle('GitHub แนวนอน').getAttribute('aria-pressed')).toBe('false');
-  });
-
-});
-
-describe('ActivityTimeline — tooltip', () => {
-
-  it('in spending level mode it shows the amount, or "ไม่มีรายจ่าย"', () => {
-    rectAt(100, 200);
-    set({ dailyAllMap: { '2026-01-01': 1234.5 } });
-    mount();
-    click(toggle('ระดับการจ่าย'));
-    hover(cells()[0]);
-    expect(tip()!.textContent).toContain('1,234.50 ฿');
-    hover(cells()[1]);
-    expect(tip()!.textContent).toContain('ไม่มีรายจ่าย');
-    expect(tip()!.textContent).toContain('ศ. 2 ม.ค. 26');
-  });
-
 });

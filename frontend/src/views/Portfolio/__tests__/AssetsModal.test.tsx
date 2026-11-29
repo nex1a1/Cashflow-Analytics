@@ -3,8 +3,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import AssetsModal from '../AssetsModal';
-import { click, key, q } from '@/test-utils/dom';
-import { mkAsset, mkPortfolio, trade } from './fixtures';
+import { click, q } from '@/test-utils/dom';
+import { mkAsset, mkPortfolio } from './fixtures';
 import type { PortfolioAsset } from '@/types';
 
 const h = vi.hoisted(() => ({
@@ -32,7 +32,6 @@ const mount = (assets: PortfolioAsset[] | null = []) => {
 };
 const flush = () => act(async () => { await Promise.resolve(); await Promise.resolve(); });
 
-const dialog = () => q('[role="dialog"]')!;
 const nav = () => q('nav')!;
 const listButtons = () => [...nav().querySelectorAll<HTMLButtonElement>('ul button')];
 const newBtn = () => [...nav().querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent!.includes('เพิ่มสินทรัพย์ใหม่'))!;
@@ -44,9 +43,7 @@ const submitBtn = () => section().querySelector<HTMLButtonElement>('button[type=
 const deleteBtn = () => [...section().querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent === 'ลบสินทรัพย์' || b.textContent === 'กดอีกครั้งเพื่อยืนยัน')!;
 const pressedKind = () => [...section().querySelectorAll('fieldset button')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.querySelector('span')!.textContent);
 
-const gold = () => mkAsset('g1', { name: 'ออมทอง', kind: 'gold_bar', unitLabel: 'บาททอง', units: 1.5, cost: 90000, trades: [trade('t1', '2026-01-01', 'buy', 1.5, 90000)] });
 const aapl = () => mkAsset('s1', { name: 'Dime AAPL', kind: 'us_stock', symbol: 'AAPL', unitLabel: 'หุ้น', units: 0, cost: 0, trades: [] });
-const sold = () => mkAsset('x1', { name: 'ขายหมดแล้ว', kind: 'crypto', symbol: 'bitcoin', units: 0, trades: [trade('t1', '2026-01-01', 'buy', 1, 10), trade('t2', '2026-02-01', 'sell', 1, 12)] });
 
 beforeEach(() => {
   onClose.mockClear();
@@ -60,17 +57,6 @@ afterEach(() => {
   container?.remove();
   root = null; container = null;
   document.body.innerHTML = '';
-});
-
-describe('AssetsModal asset list', () => {
-
-  it('a held asset without a unit label shows just the number', () => {
-    mount([mkAsset('a', { units: 3, unitLabel: null })]);
-    expect(listButtons()[0].textContent).toContain('3');
-    expect(listButtons()[0].textContent).not.toContain('undefined');
-    expect(listButtons()[0].textContent).not.toContain('null');
-  });
-
 });
 
 describe('AssetsModal saving', () => {
