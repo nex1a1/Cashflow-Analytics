@@ -1,7 +1,8 @@
-import React from 'react';
-import { Folders, Coins, Eye, EyeOff } from 'lucide-react';
+import React, { useState } from 'react';
+import { Folders, Coins, Eye, EyeOff, ChevronDown } from 'lucide-react';
 import { formatBaht } from '../../../utils/formatters';
 import { hiddenKey } from '../utils/calendarAggregates';
+import { STORAGE_KEYS } from '@/constants/storageKeys';
 
 import { tc, ALLOCATION_COLORS } from '@/constants/theme';
 export interface LegendCategoryItem {
@@ -87,9 +88,20 @@ const LegendAllocationBlock = React.memo(function LegendAllocationBlock({
   sortedGroups, catAmounts, excludedCategoryIds, toggleCategory, setCategoriesHidden,
   legendSortMode, handleSetSortMode, allocationTotals,
 }: LegendAllocationBlockProps): React.ReactElement {
+  // folded sections stay folded across visits (a view preference: an unreadable store just starts all open)
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => {
+    try { return new Set(JSON.parse(localStorage.getItem(STORAGE_KEYS.CALENDAR_LEGEND_COLLAPSED) || '[]')); } catch { return new Set(); }
+  });
+  const toggleCollapsed = (key: string) => setCollapsed(prev => {
+    const next = new Set(prev);
+    if (next.has(key)) next.delete(key); else next.add(key);
+    try { localStorage.setItem(STORAGE_KEYS.CALENDAR_LEGEND_COLLAPSED, JSON.stringify([...next])); } catch { /* not saved: fine */ }
+    return next;
+  });
+
   if (!sortedGroups || sortedGroups.length === 0) {
     return (
-      <div className="bg-surface rounded-none border border-line p-4 text-center select-none">
+      <div className="flex-1 bg-surface rounded-none border border-line p-4 text-center select-none">
         <p className="text-xs font-bold text-ink-muted">ช่วงนี้ยังไม่มีรายการ</p>
       </div>
     );
@@ -120,8 +132,9 @@ const LegendAllocationBlock = React.memo(function LegendAllocationBlock({
   const hasExclusions = excludedCategoryIds.size > 0;
 
   return (
-    <div className="bg-surface rounded-none border border-line select-none">
-      <div className="flex items-center gap-2 px-4 py-2.5 border-b border-line">
+    // fills the column above the summary; the list scrolls when it is longer than the calendar, the header stays
+    <div className="flex-1 min-h-0 flex flex-col bg-surface rounded-none border border-line select-none">
+      <div className="shrink-0 flex items-center gap-2 px-4 py-2.5 border-b border-line">
         <span className="text-[13px] font-black text-ink-display whitespace-nowrap shrink-0">หมวดหมู่</span>
         {/* one line always: the basis note gives way (… with the full text on hover) when "แสดงทั้งหมด" needs the room */}
         <span className="flex-1 min-w-0 truncate text-[11px] text-ink-muted" title={`% = ${basisLabel}`}>· % = {basisLabel}</span>
@@ -137,9 +150,16 @@ const LegendAllocationBlock = React.memo(function LegendAllocationBlock({
         <SortToggle value={legendSortMode} onChange={handleSetSortMode} />
       </div>
 
-      <div className="flex flex-col divide-y divide-line">
+      <div className="flex-1 min-h-0 overflow-y-auto quiet-scrollbar flex flex-col divide-y divide-line">
         {sections.map(sec => (
-          <LegendSection key={sec.key} section={sec} toggleCategory={toggleCategory} setCategoriesHidden={setCategoriesHidden} />
+          <LegendSection
+            key={sec.key}
+            section={sec}
+            collapsed={collapsed.has(sec.key)}
+            onToggleCollapsed={() => toggleCollapsed(sec.key)}
+            toggleCategory={toggleCategory}
+            setCategoriesHidden={setCategoriesHidden}
+          />
         ))}
       </div>
     </div>
@@ -173,8 +193,11 @@ function SortToggle({ value, onChange }: { value: 'structure' | 'amount'; onChan
   );
 }
 
-function LegendSection({ section, toggleCategory, setCategoriesHidden }: {
+function LegendSection({ section, collapsed, onToggleCollapsed, toggleCategory, setCategoriesHidden }: {
   section: Section;
+  /** rows folded away: the header, total and share bar stay */
+  collapsed: boolean;
+  onToggleCollapsed: () => void;
   toggleCategory: (catId: string) => void;
   setCategoriesHidden: (catIds: string[], hidden: boolean) => void;
 }) {
@@ -185,13 +208,27 @@ function LegendSection({ section, toggleCategory, setCategoriesHidden }: {
 
   return (
     <div data-section={section.key} className="px-4 py-2.5 flex flex-col gap-1.5">
+      {/* the chevron sits in the left padding, so the section colour square stays in line with the row dots */}
+      <div className="flex items-center gap-0.5 -ml-3.5">
+      {/* fold: only the rows; hiding from the calendar is the header button next to it */}
+      <button
+        type="button"
+        data-section-fold
+        onClick={onToggleCollapsed}
+        aria-expanded={!collapsed}
+        aria-label={collapsed ? `แสดงรายการ ${section.label}` : `ยุบรายการ ${section.label}`}
+        title={collapsed ? `แสดงรายการ ${section.label}` : `ยุบรายการ ${section.label}`}
+        className="shrink-0 text-ink-muted hover:text-ink-display cursor-pointer"
+      >
+        <ChevronDown className={`w-3.5 h-3.5 transition-transform ${collapsed ? '-rotate-90' : ''}`} />
+      </button>
       <button
         type="button"
         data-section-head
         disabled={ids.length === 0}
         onClick={() => setCategoriesHidden(ids, anyShown)}
         title={ids.length === 0 ? undefined : anyShown ? `ซ่อน ${section.label} ทั้งหมดในปฏิทิน` : `แสดง ${section.label} ทั้งหมดในปฏิทิน`}
-        className={`group/head flex items-center justify-between gap-2 w-full text-left cursor-pointer disabled:cursor-default ${sectionOff ? 'opacity-40' : ''}`}
+        className={`group/head flex-1 min-w-0 flex items-center justify-between gap-2 text-left cursor-pointer disabled:cursor-default ${sectionOff ? 'opacity-40' : ''}`}
       >
         <span className="flex items-center gap-1.5 text-[12px] font-black text-ink-display">
           <span aria-hidden="true" className="w-2.5 h-2.5 shrink-0" style={{ backgroundColor: section.color }} />
@@ -206,6 +243,7 @@ function LegendSection({ section, toggleCategory, setCategoriesHidden }: {
           {formatBaht(section.total)}{section.pct !== undefined && ` (${section.pct}%)`}
         </span>
       </button>
+      </div>
 
       {section.pct !== undefined && (
         <span aria-hidden="true" className="block h-1 bg-surface-elevated">
@@ -213,9 +251,9 @@ function LegendSection({ section, toggleCategory, setCategoriesHidden }: {
         </span>
       )}
 
-      {section.note && <p className="text-[11px] text-ink-muted">{section.note}</p>}
+      {!collapsed && section.note && <p className="text-[11px] text-ink-muted">{section.note}</p>}
 
-      {section.rows.length > 0 && (
+      {!collapsed && section.rows.length > 0 && (
         <ul className="flex flex-col">
           {section.rows.map(row => (
             <li key={row.id ?? row.name}>
@@ -225,13 +263,13 @@ function LegendSection({ section, toggleCategory, setCategoriesHidden }: {
                   data-cat-row
                   aria-pressed={!row.excluded}
                   onClick={() => toggleCategory(row.id!)}
-                  title={`${row.groupName} · ${row.excluded ? 'กดเพื่อแสดงในปฏิทิน' : 'กดเพื่อซ่อนจากปฏิทิน'}`}
+                  title={`${row.name} (${row.groupName}) · ${row.excluded ? 'กดเพื่อแสดงในปฏิทิน' : 'กดเพื่อซ่อนจากปฏิทิน'}`}
                   className={`flex items-center gap-2 w-full py-[3px] text-left cursor-pointer hover:bg-surface-hover ${row.excluded ? 'opacity-35' : ''}`}
                 >
                   <RowBody row={row} />
                 </button>
               ) : (
-                <div data-cat-row className="flex items-center gap-2 w-full py-[3px]" title={row.groupName}>
+                <div data-cat-row className="flex items-center gap-2 w-full py-[3px]" title={`${row.name} (${row.groupName})`}>
                   <RowBody row={row} />
                 </div>
               )}
@@ -246,7 +284,8 @@ function LegendSection({ section, toggleCategory, setCategoriesHidden }: {
 function RowBody({ row }: { row: AllocCatItem }) {
   return (
     <>
-      <i aria-hidden="true" className="w-2 h-2 shrink-0" style={{ backgroundColor: row.color }} />
+      {/* the ring keeps a dark (slate) category colour visible on the dark panel */}
+      <i aria-hidden="true" className="w-2 h-2 shrink-0 ring-1 ring-line-strong" style={{ backgroundColor: row.color }} />
       <span data-cat-name className={`flex-1 min-w-0 truncate text-[12px] font-semibold text-ink-body ${row.excluded ? 'line-through' : ''}`}>{row.name}</span>
       <span className="shrink-0 text-[12px] tabular-nums tracking-tight text-ink-display">{formatBaht(row.amount)}</span>
     </>

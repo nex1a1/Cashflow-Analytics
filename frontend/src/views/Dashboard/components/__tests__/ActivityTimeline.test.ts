@@ -32,10 +32,15 @@ describe('ActivityTimeline helpers and thermal engine', () => {
     expect(stripRange('2026-10-25', '2026-11-24', true)).toEqual({ start: '2025-12-01', end: '2026-12-31' });
     // December rolls into next year
     expect(stripRange('2026-12-01', '2026-12-31', true).end).toBe('2027-01-31');
-    // a quarter / half / year ends where it ends
-    expect(stripRange('2026-01-01', '2026-06-30', false)).toEqual({ start: '2025-07-01', end: '2026-06-30' });
+    // a quarter / half / year is drawn as itself: 2027 with plans only in Jan–Mar shows just those 3 months
+    expect(stripRange('2026-01-01', '2026-06-30', false)).toEqual({ start: '2026-01-01', end: '2026-06-30' });
+    expect(stripRange('2027-01-01', '2027-03-28', false)).toEqual({ start: '2027-01-01', end: '2027-03-28' });
     // "all" from mid-2025: starts at the first day, not 11 months back
     expect(stripRange('2025-06-10', '2027-03-31', false)).toEqual({ start: '2025-06-10', end: '2027-03-31' });
+    // records start mid-June 2025: year 2025 (trimmed to June) doesn't reach back to Dec 2024
+    expect(stripRange('2025-06-01', '2025-12-31', false, '2025-06-14')).toEqual({ start: '2025-06-01', end: '2025-12-31' });
+    // a single month stops its padding at the first recorded month
+    expect(stripRange('2025-09-01', '2025-09-30', true, '2025-06-14')).toEqual({ start: '2025-06-01', end: '2025-10-31' });
   });
 
   it('buildStripWeeks: Sunday-first weeks from the start’s week to the end day, nothing after it', () => {

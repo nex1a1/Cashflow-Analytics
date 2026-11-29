@@ -1,0 +1,73 @@
+import React from 'react';
+import { formatBaht } from '../../../utils/formatters';
+import { readable } from '@/constants/theme';
+import type { DayTypeSpend } from '../utils/dayTypeSpend';
+
+export interface PeriodSummaryBlockProps {
+  monthExp: number;
+  monthNet: number;
+  /** net invested (buys − sells): inside the leftover, not an expense */
+  monthSav: number;
+  /** per day type, days so far only */
+  spendByDayType: DayTypeSpend[];
+  overallSpend: { days: number; avg: number };
+  /** rows still loading: amounts are placeholders, not ฿0 */
+  rowsPending?: boolean;
+}
+
+/**
+ * Sits under the category list: the period's expense and leftover (the leftover can go negative, which the
+ * SAVE section can't show), then the average spend per day on each of the user's day types.
+ */
+const PeriodSummaryBlock = React.memo(function PeriodSummaryBlock({
+  monthExp, monthNet, monthSav, spendByDayType, overallSpend, rowsPending = false,
+}: PeriodSummaryBlockProps): React.ReactElement {
+  const amount = (value: React.ReactNode, cls = 'text-ink-display') => rowsPending
+    ? <span className="h-3.5 w-20 bg-surface-elevated animate-pulse" aria-hidden="true" />
+    : <span data-amount className={`shrink-0 text-[12px] font-black tabular-nums tracking-tight ${cls}`}>{value}</span>;
+
+  return (
+    <div className="shrink-0 bg-surface rounded-none border border-line select-none divide-y divide-line">
+      <div className="px-4 py-2.5 flex flex-col gap-1">
+        <div data-summary="expense" className="flex items-center justify-between gap-2">
+          <span className="text-[12px] font-semibold text-ink-body">รายจ่ายรวม</span>
+          {amount(formatBaht(monthExp), 'text-expense')}
+        </div>
+        <div data-summary="net" className="flex items-center justify-between gap-2">
+          <span className="text-[12px] font-semibold text-ink-body">คงเหลือ</span>
+          {amount(formatBaht(monthNet), monthNet >= 0 ? 'text-income' : 'text-danger')}
+        </div>
+        {!rowsPending && monthSav !== 0 && (
+          <div data-summary="invested" className="flex items-center justify-between gap-2">
+            <span className="text-[11px] text-ink-muted">ในนี้ลงทุน/ออม</span>
+            {amount(formatBaht(monthSav), 'text-ink-soft font-semibold')}
+          </div>
+        )}
+      </div>
+
+      {overallSpend.days > 0 && (
+        <div className="px-4 py-2.5 flex flex-col gap-1">
+          <div data-summary="avg" className="flex items-center justify-between gap-2">
+            <span className="text-[12px] font-black text-ink-display">
+              ใช้เฉลี่ยต่อวัน <span className="text-[11px] font-normal text-ink-muted">({overallSpend.days} วันที่ผ่านมา)</span>
+            </span>
+            {amount(formatBaht(overallSpend.avg))}
+          </div>
+          <ul className="flex flex-col">
+            {spendByDayType.map(dt => (
+              <li key={dt.id} data-day-type={dt.id} className="flex items-center gap-2 py-[3px]">
+                <i aria-hidden="true" className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: dt.color || undefined }} />
+                <span className="flex-1 min-w-0 truncate text-[12px] font-semibold" style={{ color: readable(dt.color) }}>
+                  {dt.label} <span className="text-[11px] font-normal text-ink-muted tabular-nums">({dt.days})</span>
+                </span>
+                {amount(formatBaht(dt.avg), 'text-ink-display font-semibold')}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+});
+
+export default PeriodSummaryBlock;

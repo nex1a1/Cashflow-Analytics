@@ -15,11 +15,6 @@ export interface CalendarBlockProps {
   title: string;
   firstDayOfMonth: number;
   suffixDaysCount: number;
-  monthInc: number;
-  monthExp: number;
-  monthNet: number;
-  /** ลงทุน/ออมสุทธิ (ซื้อ − ขาย) — อยู่ในคงเหลือ ไม่อยู่ในรายจ่าย */
-  monthSav: number;
   calendarData: Record<number, {
     exp: number;
     inc: number;
@@ -50,10 +45,6 @@ const CalendarBlock = React.memo(function CalendarBlock({
   title,
   firstDayOfMonth,
   suffixDaysCount,
-  monthInc,
-  monthExp,
-  monthNet,
-  monthSav,
   calendarData,
   dayTypes,
   dayNotes,
@@ -101,29 +92,7 @@ const CalendarBlock = React.memo(function CalendarBlock({
             <span key={periodKey} className={swap.cls && 'm-fade-in'}>{title}</span>
           </h2>
           <div key={periodKey} className={`flex items-center gap-2 flex-wrap ${swap.cls && 'm-fade-in'}`}>
-            {rowsPending && [0, 1, 2].map(i => (
-              <span key={i} className="h-[22px] w-28 bg-surface-elevated animate-pulse" aria-hidden="true" />
-            ))}
-            {!rowsPending && monthInc > 0 && (
-              <span className="text-[12px] font-bold px-3 py-0.5 rounded-pill border tabular-nums tracking-tight bg-income/10 text-income border-income/30">
-                ▲ {formatBaht(monthInc)}
-              </span>
-            )}
-            {!rowsPending && monthExp > 0 && (
-              <span className="text-[12px] font-bold px-3 py-0.5 rounded-pill border tabular-nums tracking-tight bg-expense/10 text-expense border-expense/30">
-                ▼ {formatBaht(monthExp)}
-              </span>
-            )}
-            {!rowsPending && (monthInc > 0 || monthExp > 0) && (
-              <span className={`text-[12px] font-bold px-3 py-0.5 rounded-pill border tabular-nums tracking-tight ${monthNet >= 0 ? 'bg-income/10 text-income border-income/30' : 'bg-danger/10 text-danger border-danger/30'}`}>
-                คงเหลือ {formatBaht(monthNet)}
-              </span>
-            )}
-            {!rowsPending && monthSav !== 0 && (
-              <span className="text-[12px] font-bold px-3 py-0.5 rounded-pill border tabular-nums tracking-tight bg-surface-elevated text-ink-soft border-line">
-                ในนี้ลงทุน/ออม {monthSav < 0 ? '−' : ''}{formatBaht(Math.abs(monthSav))}
-              </span>
-            )}
+            {/* income / expense / leftover live in the right column (รายรับ section, summary block) */}
             {excludedCategoryIds?.size > 0 && (
               <button
                 onClick={() => toggleCategory?.('CLEAR_ALL')}

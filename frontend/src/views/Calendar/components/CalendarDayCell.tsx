@@ -1,4 +1,4 @@
-import React, { memo, useState } from 'react';
+import React, { memo, useLayoutEffect, useRef, useState } from 'react';
 import { PlusCircle, Banknote, X } from 'lucide-react';
 import { useMenu } from '@/hooks/useMenu';
 import { PAY_DAY, PAY_DAY_START } from '@/utils/payCycle';
@@ -17,8 +17,82 @@ export function shortTxLabel(text: string): string {
   return short || text;
 }
 
-/** A 6-week month gets rows 5/6 as tall (and one row of items fewer per day), so it is no taller than a 5-week one. */
-export const CELL_MIN_H = { normal: 'min-h-[120px] 2xl:min-h-[145px]', dense: 'min-h-[100px] 2xl:min-h-[121px]' } as const;
+/**
+ * A row name in a day cell: the full name while it fits, the name without its brackets only when it doesn't
+ * ("KATSUYA [ฟอร์จูนทาวน์]" stays whole in a wide cell), then … if even that is too long. An invisible copy of
+ * the full name is measured against the room the row gives it, again whenever either changes width.
+ */
+function FitLabel({ text: raw, className }: { text: string; className: string }) {
+  const text = raw.trim();
+  const boxRef = useRef<HTMLSpanElement>(null);
+  const probeRef = useRef<HTMLSpanElement>(null);
+  const short = shortTxLabel(text);
+  const [fits, setFits] = useState(true);
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    const probe = probeRef.current;
+    if (short === text || !box || !probe || typeof ResizeObserver === 'undefined') return;
+    const check = () => setFits(probe.offsetWidth <= box.clientWidth);
+    check();
+    // the probe too: its width changes when the web font finishes loading, the box's doesn't
+    const ro = new ResizeObserver(check);
+    ro.observe(box);
+    ro.observe(probe);
+    let live = true;
+    document.fonts?.ready.then(() => { if (live) check(); });
+    return () => { live = false; ro.disconnect(); };
+  }, [text, short]);
+  return (
+    <span ref={boxRef} className={`relative ${className}`}>
+      {fits ? text : short}
+      {short !== text && (
+        <span ref={probeRef} aria-hidden="true" className="absolute left-0 top-0 invisible whitespace-nowrap">{text}</span>
+      )}
+    </span>
+  );
+}
+
+/** "+฿25.1k" — the day's income total when the full amount doesn't fit beside the expense total */
+const compactBaht = (baht: number): string => (baht >= 1000 ? `฿${(baht / 1000).toFixed(1)}k` : formatBahtShort(baht));
+
+/**
+ * The income total on the cell's summary line: the full amount while it fits in the room the expense total
+ * leaves, "฿25.1k" when it doesn't (exact amount in title), so the line never wraps. Same probe as FitLabel.
+ */
+function FitIncome({ baht }: { baht: number }) {
+  const full = `+${formatBahtShort(baht)}`;
+  const short = `+${compactBaht(baht)}`;
+  const boxRef = useRef<HTMLSpanElement>(null);
+  const probeRef = useRef<HTMLSpanElement>(null);
+  const [fits, setFits] = useState(true);
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    const probe = probeRef.current;
+    if (short === full || !box || !probe || typeof ResizeObserver === 'undefined') return;
+    const check = () => setFits(probe.offsetWidth <= box.clientWidth);
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(box);
+    ro.observe(probe);
+    let live = true;
+    document.fonts?.ready.then(() => { if (live) check(); });
+    return () => { live = false; ro.disconnect(); };
+  }, [full, short]);
+  return (
+    <span ref={boxRef} title={fits ? undefined : full} className="relative min-w-0 flex-1 text-right overflow-x-clip">
+      {fits ? full : short}
+      {short !== full && (
+        <span ref={probeRef} aria-hidden="true" className="absolute right-0 top-0 invisible whitespace-nowrap">{full}</span>
+      )}
+    </span>
+  );
+}
+
+/**
+ * Every cell is as tall as a full one (4 rows of items; 3 in a 6-week month), so the calendar keeps its height when
+ * categories are hidden or a week is quiet. One item row is 22px (18 + 4 gap): dense = normal − 22.
+ */
+export const CELL_MIN_H = { normal: 'min-h-[166px]', dense: 'min-h-[144px]' } as const;
 export interface CalendarDayCellProps {
   day: number | string;
   data?: {
@@ -200,9 +274,10 @@ const CalendarDayCell = memo(function CalendarDayCell({
         className={`flex flex-col grow gap-1 p-2 overflow-hidden z-10 text-left w-full min-w-0 font-normal select-none ${fadeRows ? 'm-fade-in' : ''}`}
       >
         {(cellData.exp > 0 || cellData.inc > 0 || hiddenExpCount > 0) && (
-          <div className="flex justify-between items-center mb-0.5 text-[11px] font-black border-b border-line/20 pb-0.5">
+          <div className="flex justify-between items-center gap-x-1 mb-0.5 text-[11px] font-black border-b border-line/20 pb-0.5">
+             {/* บรรทัดเดียวเสมอ: ฝั่งรายจ่ายไม่หด ยอดรายรับใช้ที่เหลือ ถ้าไม่พอย่อเป็น ฿25.1k (FitIncome) */}
              {(cellData.exp > 0 || hiddenExpCount > 0) ? (
-              <span className="tabular-nums tracking-tight flex items-center gap-1">
+              <span className="shrink-0 tabular-nums tracking-tight flex items-center gap-1 whitespace-nowrap">
                 {cellData.exp > 0 && (
                   <span className={`-ml-1.5 px-1.5 rounded-pill ${CALENDAR_HEAT_CHIP[heat]}`}>{formatBahtShort(cellData.exp)}</span>
                 )}
@@ -210,9 +285,9 @@ const CalendarDayCell = memo(function CalendarDayCell({
               </span>
              ) : <span />}
              {cellData.inc > 0 && (
-              <span className="text-income tabular-nums tracking-tight flex items-center gap-1">
+              <span className="min-w-0 flex-1 justify-end text-income tabular-nums tracking-tight flex items-center gap-1 whitespace-nowrap">
                 {hiddenIncCount > 0 && <MoreButton count={hiddenIncCount} tone="income" onOpen={() => list.setOpen(o => !o)} open={list.open} triggerRef={hiddenExpCount > 0 ? undefined : list.triggerRef} />}
-                +{formatBahtShort(cellData.inc)}
+                <FitIncome baht={cellData.inc} />
               </span>
             )}
           </div>
@@ -228,9 +303,10 @@ const CalendarDayCell = memo(function CalendarDayCell({
               title={`${tx.description || tx.category} — ${formatBaht(tx.amount)}`}
             >
               <div className="w-[3px] h-3.5 rounded-full shrink-0" style={{ backgroundColor: color }} />
-              <span className="truncate min-w-0 font-medium text-ink-soft flex-1 group-hover/tx:text-ink-display transition-none">
-                {shortTxLabel(tx.description || tx.category)}
-              </span>
+              <FitLabel
+                text={tx.description || tx.category}
+                className="truncate min-w-0 font-medium text-ink-soft flex-1 group-hover/tx:text-ink-display transition-none"
+              />
               <span className="font-bold shrink-0 ml-1 pr-0.5 text-income tabular-nums tracking-tight">
                 +{formatAmount(tx.amount)}
               </span>
@@ -248,9 +324,10 @@ const CalendarDayCell = memo(function CalendarDayCell({
               title={`${tx.description || tx.category} — ${formatBaht(tx.amount)}`}
             >
               <div className="w-[3px] h-3.5 rounded-full shrink-0" style={{ backgroundColor: color }} />
-              <span className="truncate min-w-0 font-medium text-ink-soft flex-1 group-hover/tx:text-ink-display transition-none">
-                {shortTxLabel(tx.description || tx.category)}
-              </span>
+              <FitLabel
+                text={tx.description || tx.category}
+                className="truncate min-w-0 font-medium text-ink-soft flex-1 group-hover/tx:text-ink-display transition-none"
+              />
               <span className={`font-bold shrink-0 ml-1 pr-0.5 tabular-nums tracking-tight ${tx.group_type === 'savings' ? 'text-savings' : 'text-expense'}`}>
                 {formatAmount(tx.amount)}
               </span>

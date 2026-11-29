@@ -359,6 +359,17 @@ h1, h2, h3, h4, h5, h6 {
   background-color: rgb(var(--accent));
 }
 
+/* Quiet scrollbar for a list inside a panel: thin, no arrows, a hairline-coloured thumb that only firms up while
+   the pointer is over the list. (Chrome 121+ / Firefox use these standard properties and skip ::-webkit-scrollbar.) */
+.quiet-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--line)) transparent;
+}
+
+.quiet-scrollbar:hover {
+  scrollbar-color: rgb(var(--line-strong)) transparent;
+}
+
 /* Tactical Dark Scrollbar */
 .tactical-scrollbar {
   scrollbar-width: thin;

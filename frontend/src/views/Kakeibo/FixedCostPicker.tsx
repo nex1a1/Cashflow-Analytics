@@ -47,8 +47,11 @@ const FixedCostPicker = memo(function FixedCostPicker({ rows, range, autoCategor
 }) {
   const groups = useMemo(() => {
     const byCat = new Map<string, { id: string; name: string; total: number; items: Map<string, { key: string; label: string; total: number }> }>();
+    // หมวด/รายการที่มีแถวก่อนช่วงนี้ — ใช้ตัดสินว่าตัวที่เลือกไว้แต่ช่วงนี้ว่าง ควรโผล่ไหม
+    const seenBefore = new Set<string>();
     for (const t of rows) {
-      if (t.group_type !== 'expense' || t.allocation_type !== 'need' || !t.category_id || t.date < range.start || t.date > range.end || autoCategoryIds.has(t.category_id)) continue;
+      if (t.group_type !== 'expense' || t.allocation_type !== 'need' || !t.category_id || t.date > range.end || autoCategoryIds.has(t.category_id)) continue;
+      if (t.date < range.start) { seenBefore.add(t.category_id); seenBefore.add(recurringKey(t.category_id, t.description)); continue; }
       const cat = byCat.get(t.category_id) ?? { id: t.category_id, name: t.category, total: 0, items: new Map() };
       const satang = Math.round(t.amount * 100);
       const key = recurringKey(t.category_id, t.description);
@@ -59,15 +62,17 @@ const FixedCostPicker = memo(function FixedCostPicker({ rows, range, autoCategor
       byCat.set(t.category_id, cat);
     }
     // ที่เลือกไว้แต่ช่วงนี้ไม่มีแถว (เช่น บิลเดือนหน้ายังไม่ลง) ต้องยังเห็นและเอาออกได้ — ยกเว้นที่เอาออกไปแล้ว
+    // และเฉพาะตัวที่เคยมีแถวก่อนช่วงนี้: ในช่วงก่อนรายการแรก การเอาออกจะตัดทุกช่วง (until = ช่วงแรกสุด) เท่ากับลบทิ้งทั้งประวัติ
     const ensure = (id: string) => {
       let cat = byCat.get(id);
       if (!cat) { cat = { id, name: catById.get(id)?.name ?? '(หมวดที่ไม่พบ)', total: 0, items: new Map() }; byCat.set(id, cat); }
       return cat;
     };
-    for (const id of choice.categories) if (!autoCategoryIds.has(id) && activeIn(choice, choice.categories, id, range.start)) ensure(id);
+    for (const id of choice.categories) if (!autoCategoryIds.has(id) && (byCat.has(id) || seenBefore.has(id)) && activeIn(choice, choice.categories, id, range.start)) ensure(id);
     for (const key of choice.items) {
       const id = key.slice(0, key.indexOf('|'));
       if (!id || autoCategoryIds.has(id) || !activeIn(choice, choice.items, key, range.start)) continue;
+      if (!byCat.get(id)?.items.has(key) && !seenBefore.has(key)) continue;
       const cat = ensure(id);
       if (!cat.items.has(key)) cat.items.set(key, { key, label: key.slice(id.length + 1) || '(ไม่มีชื่อรายการ)', total: 0 });
     }

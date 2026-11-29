@@ -192,13 +192,10 @@ export default function MainLayout() {
                   dayNotes={dayNotes}
                   handleDayNoteChange={handleDayNoteChange}
                   dayTypeConfig={dayTypeConfig}
-                  getFilterLabel={getFilterLabel}
-                  isReadOnlyView={isReadOnlyView}
                   onSaveTransaction={handleSaveTransaction}
                   handleDeleteTransaction={handleDeleteTransaction}
                   isLoading={isProcessing}
                   frequentItems={frequentItems}
-                  onSwitchToAnalysisMode={() => setActiveTab('insights')}
                 />
               </div>
             )}

@@ -4,11 +4,14 @@ import DayDetailModal from '../../components/modals/DayDetailModal/index';
 import CalendarSkeleton from './components/CalendarSkeleton';
 import CalendarBlock from './components/CalendarBlock';
 import LegendAllocationBlock, { LegendGroupItem, AllocationTotals, AllocCatItem } from './components/LegendAllocationBlock';
-import MonthOnlyNotice from './components/MonthOnlyNotice';
+import MultiPeriodGrid from './components/MultiPeriodGrid';
+import PeriodSummaryBlock from './components/PeriodSummaryBlock';
+import { averageSpendByDayType } from './utils/dayTypeSpend';
+import { periodUnitKeys, summarizeUnit } from './utils/periodUnits';
 import { resolveDefaultDayTypeId, THAI_MONTHS } from './utils/calendarPeriodHelpers';
 import { processCalendarTransaction, hiddenKey, CalendarDayData, CalendarTotals, CategoryAllocationAmount } from './utils/calendarAggregates';
 import { periodUnitDates, parseDateStrToObj } from '../../utils/dateHelpers';
-import { isCyclePeriod, isSingleUnitPeriod, stripCycle, toCycleKey, CYCLE_PREFIX, cycleLabel, cycleRangeLabel } from '../../utils/payCycle';
+import { isCyclePeriod, isSingleUnitPeriod, stripCycle, toCycleKey, monthKeyOf, CYCLE_PREFIX, cycleLabel, cycleRangeLabel } from '../../utils/payCycle';
 import useToday from '@/hooks/useToday';
 import {
   CashflowGroup,
@@ -36,8 +39,6 @@ export interface CalendarViewProps {
   dayNotes?: Record<string, DayNote>;
   handleDayNoteChange?: (dateStr: string, text: string, icon: string) => Promise<boolean>;
   dayTypeConfig: DayType[];
-  getFilterLabel: (period?: string) => string;
-  isReadOnlyView?: boolean;
   handleDeleteTransaction?: (id: string) => void;
   onSaveTransaction?: (tx: TransactionPayload) => void | Promise<void>;
   isLoading: boolean;
@@ -46,15 +47,14 @@ export interface CalendarViewProps {
   /** the date window `transactions` holds: while rows are pending, days inside it keep showing their rows */
   loadedRange?: { start: string | null; end: string | null } | null;
   frequentItems?: FrequentItem[];
-  onSwitchToAnalysisMode?: () => void;
 }
 
 function CalendarView({
   transactions, filterPeriod, setFilterPeriod,
   handleOpenAddModal, categories, cashflowGroups, dayTypes,
-  handleDayTypeChange, dayNotes, handleDayNoteChange, dayTypeConfig, getFilterLabel, isReadOnlyView,
+  handleDayTypeChange, dayNotes, handleDayNoteChange, dayTypeConfig,
   handleDeleteTransaction, onSaveTransaction,
-  isLoading, rowsPending = false, loadedRange = null, frequentItems = [], onSwitchToAnalysisMode
+  isLoading, rowsPending = false, loadedRange = null, frequentItems = []
 }: CalendarViewProps) {
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [excludedCategoryIds, setExcludedCategoryIds] = useState<Set<string>>(new Set());
@@ -100,10 +100,18 @@ function CalendarView({
   // เลขวันไม่ซ้ำกันภายในรอบเดียว (25..สิ้นเดือน, 1..24) จึงใช้เลขวันเป็น key ของ dayData ได้เหมือนเดิม
   const isCycle = isCyclePeriod(filterPeriod);
   const today = useToday();
-  const periodDates = useMemo(() => {
-    const key = isSingleUnitPeriod(filterPeriod) ? stripCycle(filterPeriod) : (isCycle ? toCycleKey(today) : today.slice(0, 7));
-    return periodUnitDates(key, isCycle);
-  }, [filterPeriod, isCycle, today]);
+  // หลายเดือน/รอบ: แต่ละหน่วยมีตารางของตัวเอง (dayData แยกต่อหน่วย เลขวันจึงไม่ชนกัน)
+  const unitKeys = useMemo(() => {
+    if (isSingleUnitPeriod(filterPeriod)) return [stripCycle(filterPeriod)];
+    const keys = periodUnitKeys(filterPeriod, transactions);
+    return keys.length ? keys : [isCycle ? toCycleKey(today) : today.slice(0, 7)];
+  }, [filterPeriod, transactions, isCycle, today]);
+  // ALL / a year / a range is trimmed to the months that have rows. While its rows are still loading, the rows held
+  // belong to the last period: the view would draw those months, then jump to the real ones. Wait for them instead.
+  const unitsLoading = rowsPending && !isSingleUnitPeriod(filterPeriod) && !filterPeriod.includes(',');
+  const isMulti = unitsLoading || unitKeys.length > 1;
+  const units = useMemo(() => unitKeys.map(key => ({ key, dates: periodUnitDates(key, isCycle) })), [unitKeys, isCycle]);
+  const periodDates = useMemo(() => units.flatMap(u => u.dates), [units]);
   const periodDateSet = useMemo(() => new Set(periodDates), [periodDates]);
 
   const daysInMonth = periodDates.length;
@@ -140,30 +148,58 @@ function CalendarView({
   }, [categories]);
 
   // Derive calendar grid data and base aggregates
-  const { dayData: calendarData, monthInc, monthExp, monthNeed, monthWant, monthSav, maxDailyExpense } = useMemo(() => {
-    const dayData: Record<number, CalendarDayData> = {};
-    const totals: CalendarTotals = { tInc: 0, tExp: 0, tNeed: 0, tWant: 0, tSav: 0 };
-    const catAllocAmounts: Record<string, CategoryAllocationAmount> = {};
-
-    for (const iso of periodDates) {
-      dayData[Number(iso.slice(8, 10))] = { inc: 0, exp: 0, items: [], incItems: [] };
-    }
+  const { unitDays, unitTotals, unitCats, monthInc, monthExp, monthNeed, monthWant, monthSav, maxDailyExpense } = useMemo(() => {
+    const unitTotals: CalendarTotals[] = units.map(() => ({ tInc: 0, tExp: 0, tNeed: 0, tWant: 0, tSav: 0 }));
+    const unitCats: Record<string, CategoryAllocationAmount>[] = units.map(() => ({}));
+    const unitDays = units.map(u => {
+      const dayData: Record<number, CalendarDayData> = {};
+      for (const iso of u.dates) dayData[Number(iso.slice(8, 10))] = { inc: 0, exp: 0, items: [], incItems: [] };
+      return dayData;
+    });
+    const unitIndex = new Map(units.map((u, i) => [u.key, i]));
 
     currentMonthTransactions.forEach(t => {
-      processCalendarTransaction(t, findCategory, cashflowGroups, excludedCategoryIds, dayData, catAllocAmounts, totals);
+      const i = unitIndex.get(monthKeyOf(t.date ?? '', filterPeriod));
+      if (i === undefined) return;
+      processCalendarTransaction(t, findCategory, cashflowGroups, excludedCategoryIds, unitDays[i], unitCats[i], unitTotals[i]);
     });
 
     let maxDailyExpense = 0;
-    for (const i of Object.keys(dayData).map(Number)) {
-      dayData[i].items.sort((a, b) => b.amount - a.amount);
-      dayData[i].incItems.sort((a, b) => b.amount - a.amount);
-      if (dayData[i].exp > maxDailyExpense) {
-        maxDailyExpense = dayData[i].exp;
+    for (const dayData of unitDays) {
+      for (const day of Object.values(dayData)) {
+        day.items.sort((a, b) => b.amount - a.amount);
+        day.incItems.sort((a, b) => b.amount - a.amount);
+        if (day.exp > maxDailyExpense) maxDailyExpense = day.exp;
       }
     }
 
-    return { dayData, monthInc: totals.tInc, monthExp: totals.tExp, monthNeed: totals.tNeed, monthWant: totals.tWant, monthSav: totals.tSav, maxDailyExpense };
-  }, [currentMonthTransactions, periodDates, findCategory, cashflowGroups, excludedCategoryIds]);
+    const sum = (k: keyof CalendarTotals) => unitTotals.reduce((s, t) => s + t[k], 0);
+    return { unitDays, unitTotals, unitCats, monthInc: sum('tInc'), monthExp: sum('tExp'), monthNeed: sum('tNeed'), monthWant: sum('tWant'), monthSav: sum('tSav'), maxDailyExpense };
+  }, [currentMonthTransactions, units, filterPeriod, findCategory, cashflowGroups, excludedCategoryIds]);
+  const calendarData = unitDays[0];
+
+  // expense per ISO date across every unit (the multi grid's cells and the day-type averages)
+  const expOn = useMemo(() => {
+    const map: Record<string, number> = {};
+    units.forEach((u, i) => { for (const iso of u.dates) map[iso] = unitDays[i][Number(iso.slice(8, 10))].exp; });
+    return map;
+  }, [units, unitDays]);
+
+  // day type of every date: marked, or the weekday / weekend default
+  const typeOn = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const iso of periodDates) {
+      const dow = parseDateStrToObj(iso).getDay();
+      map[iso] = dayTypes[iso] || resolveDefaultDayTypeId(dayTypeConfig, dow === 0 || dow === 6) || '';
+    }
+    return map;
+  }, [periodDates, dayTypes, dayTypeConfig]);
+
+  const unitViews = useMemo(() => {
+    if (!isMulti) return [];
+    const catById = new Map(categories.map(c => [c.id, c]));
+    return units.map((u, i) => summarizeUnit(u, unitTotals[i], unitCats[i], expOn, typeOn, today, dayTypeConfig, catById));
+  }, [isMulti, units, unitTotals, unitCats, expOn, typeOn, today, dayTypeConfig, categories]);
 
   const dayTypeCounts = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -369,38 +405,41 @@ function CalendarView({
     };
   }, [groupedLegendData, fullCatAllocAmounts, monthInc, monthExp, monthNeed, monthWant, excludedCategoryIds, legendSortMode]);
 
-  const currentMonthStr = isCycle ? CYCLE_PREFIX + toCycleKey(today) : today.slice(0, 7);
-  const goToCurrentMonth = useCallback(() => setFilterPeriod(currentMonthStr), [setFilterPeriod, currentMonthStr]);
+  const openUnit = useCallback((key: string) => setFilterPeriod((isCycle ? CYCLE_PREFIX : '') + key), [setFilterPeriod, isCycle]);
 
   const monthNet = monthInc - monthExp;
+  const daySpend = useMemo(
+    () => averageSpendByDayType(periodDates, today, expOn, dayTypes, dayTypeConfig),
+    [periodDates, today, expOn, dayTypes, dayTypeConfig],
+  );
 
   let content: React.ReactNode = null;
 
   if (showSkeleton) {
     content = <CalendarSkeleton />;
-  } else if (isReadOnlyView) {
-    content = (
-      <MonthOnlyNotice
-        filterLabel={getFilterLabel ? getFilterLabel(filterPeriod) : filterPeriod}
-        currentMonthLabel={getFilterLabel ? getFilterLabel(currentMonthStr) : currentMonthStr}
-        goToCurrentMonth={goToCurrentMonth}
-        onSwitchToAnalysisMode={onSwitchToAnalysisMode}
-      />
-    );
   } else {
     content = (
       // Month on the left, categories + allocation as a column on the right: the eye stays inside a narrower week row
-      <div className="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-3.5 w-full">
-        {/* 1. Calendar Block (Header, Grid, Footer) */}
+      <div className="grid grid-cols-[minmax(0,1fr)_290px] gap-3.5 w-full">
+        {/* 1. Calendar Block (Header, Grid, Footer), or one card per month / cycle */}
+        {isMulti ? (
+          <MultiPeriodGrid
+            units={unitViews}
+            cycle={isCycle}
+            dayTypeConfig={dayTypeConfig}
+            onSelectDate={setSelectedDate}
+            onOpenUnit={openUnit}
+            hiddenCount={excludedCategoryIds.size}
+            showAllCategories={() => toggleCategory('CLEAR_ALL')}
+            rowsPending={rowsPending}
+            loading={unitsLoading}
+          />
+        ) : (
         <CalendarBlock
           dates={periodDates}
           title={calendarTitle}
           firstDayOfMonth={firstDayOfMonth}
           suffixDaysCount={suffixDaysCount}
-          monthInc={monthInc}
-          monthExp={monthExp}
-          monthNet={monthNet}
-          monthSav={monthSav}
           calendarData={calendarData}
           dayTypes={dayTypes}
           dayNotes={dayNotes}
@@ -415,18 +454,33 @@ function CalendarView({
           rowsPending={rowsPending}
           loadedRange={loadedRange}
         />
+        )}
 
-        {/* 2. Legend & Allocation Block (right column) */}
-        <LegendAllocationBlock
-          sortedGroups={groupedLegendData.sortedGroups}
-          catAmounts={groupedLegendData.catAmounts}
-          excludedCategoryIds={excludedCategoryIds}
-          toggleCategory={toggleCategory}
-          legendSortMode={legendSortMode}
-          setCategoriesHidden={setCategoriesHidden}
-          handleSetSortMode={handleSetSortMode}
-          allocationTotals={allocationTotals}
-        />
+        {/* 2. Right column: categories by allocation, then the period summary. It takes the calendar's height and
+            never sets it (absolute inside the stretched grid cell): the summary sits level with the calendar's footer and
+            a long category list scrolls inside its own box instead of running past the calendar. */}
+        <div className="relative min-w-0">
+        <div className="absolute inset-0 flex flex-col gap-3.5">
+          <LegendAllocationBlock
+            sortedGroups={groupedLegendData.sortedGroups}
+            catAmounts={groupedLegendData.catAmounts}
+            excludedCategoryIds={excludedCategoryIds}
+            toggleCategory={toggleCategory}
+            legendSortMode={legendSortMode}
+            setCategoriesHidden={setCategoriesHidden}
+            handleSetSortMode={handleSetSortMode}
+            allocationTotals={allocationTotals}
+          />
+          <PeriodSummaryBlock
+            monthExp={monthExp}
+            monthNet={monthNet}
+            monthSav={monthSav}
+            spendByDayType={daySpend.byType}
+            overallSpend={daySpend.overall}
+            rowsPending={rowsPending}
+          />
+        </div>
+        </div>
       </div>
     );
   }

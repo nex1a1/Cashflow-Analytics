@@ -67,16 +67,22 @@ const isoOf = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 /**
- * First and last day the strip draws: from MONTHS_BEFORE months before the period's last month (or from the period's
- * first day, when the period is longer, e.g. "all") to the end of the month after it with `withNextMonth`
- * (a single month or cycle), otherwise to the period's last day.
+ * First and last day the strip draws. A single month or cycle (`withNextMonth`) gets MONTHS_BEFORE months of context
+ * before it, never reaching back past the month of `firstRecorded` (the user's first marked day), plus the month after
+ * it. A longer period (quarter / half / year / "all") is drawn as exactly its own days.
  */
-export const stripRange = (firstDay: string, lastDay: string, withNextMonth: boolean): { start: string; end: string } => {
+export const stripRange = (
+  firstDay: string, lastDay: string, withNextMonth: boolean, firstRecorded?: string,
+): { start: string; end: string } => {
+  // a quarter / half / year / "all" is drawn as itself (already trimmed to the months that have rows)
+  if (!withNextMonth) return { start: firstDay, end: lastDay };
   const [y, m] = lastDay.split('-').map(Number);
-  const from = isoOf(new Date(y, m - 1 - MONTHS_BEFORE, 1));
+  let from = isoOf(new Date(y, m - 1 - MONTHS_BEFORE, 1));
+  const recordedFrom = firstRecorded ? `${firstRecorded.slice(0, 7)}-01` : '';
+  if (recordedFrom > from) from = recordedFrom;
   return {
     start: firstDay < from ? firstDay : from,
-    end: withNextMonth ? isoOf(new Date(y, m + MONTHS_AFTER, 0)) : lastDay,
+    end: isoOf(new Date(y, m + MONTHS_AFTER, 0)),
   };
 };
 
@@ -253,9 +259,10 @@ const TimelineDayCell = React.memo<TimelineDayCellProps>(({
       tabIndex={inPeriod ? 0 : -1}
       data-in-period={inPeriod || undefined}
       aria-label={`${displayDate(dateStr)}, ${detailsText}`}
-      className={`${CELL} rounded-none cursor-pointer border transition-[border-color,opacity] focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-accent-ink focus-visible:z-10 ${
+      // outside the period loses its hue too, so the period (even the part still to come) stands out by colour
+      className={`${CELL} rounded-none cursor-pointer border transition-[border-color,opacity,filter] focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-accent-ink focus-visible:z-10 ${
         isToday ? 'ring-1 ring-accent-ink z-10' : 'hover:border-accent-ink hover:z-10'
-      } ${!inPeriod ? 'opacity-30 hover:opacity-70' : isFuture ? 'opacity-55 hover:opacity-80' : ''}`}
+      } ${!inPeriod ? 'opacity-30 grayscale hover:opacity-70 hover:grayscale-0' : isFuture ? 'opacity-70 hover:opacity-90' : ''}`}
       style={{ backgroundColor, borderColor: (viewMode === 'heatmap' && hasSpend && level === 0) ? tc('line') : 'transparent' }}
       onMouseEnter={handleEnter}
       onMouseLeave={onLeave}
@@ -269,9 +276,8 @@ TimelineDayCell.displayName = 'TimelineDayCell';
 
 // ─── MAIN COMPONENT: ActivityTimeline ──────────────────────────
 /**
- * A GitHub-style strip of the user's own day types: 11 months before the selected period's last month, plus the month
- * after it for a single month or cycle
- * (a longer period stretches it back to its first day), so one month and twelve look alike. The selected period is drawn
+ * A GitHub-style strip of the user's own day types: for a single month or cycle, up to 11 months before it plus the month
+ * after it; a longer period shows only its own days. The selected period is drawn
  * bright up to today and muted after it; days outside it are faint. Day types are loaded for every date; the spending mode fetches the strip's rows itself the
  * first time it is opened.
  */
@@ -286,7 +292,15 @@ export default function ActivityTimeline() {
   const todayStr = useToday();
 
   const lastDay = datesInPeriod.length ? datesInPeriod[datesInPeriod.length - 1] : '';
-  const { start: stripStart, end: stripEnd } = lastDay ? stripRange(datesInPeriod[0], lastDay, isSingleUnitPeriod(filterPeriod)) : { start: '', end: '' };
+  // first day the user marked in the calendar: the strip's padding stops at its month
+  const firstRecorded = useMemo(() => {
+    let min = '';
+    for (const d in dayTypes) if (dayTypes[d] && (!min || d < min)) min = d;
+    return min;
+  }, [dayTypes]);
+  const { start: stripStart, end: stripEnd } = lastDay
+    ? stripRange(datesInPeriod[0], lastDay, isSingleUnitPeriod(filterPeriod), firstRecorded || undefined)
+    : { start: '', end: '' };
   const weeks = useMemo(() => (stripStart ? buildStripWeeks(stripStart, stripEnd) : []), [stripStart, stripEnd]);
 
   // The dashboard loads rows for the period (plus a little before it), so the spending mode fetches the strip's

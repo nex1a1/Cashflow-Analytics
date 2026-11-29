@@ -6,15 +6,12 @@ export default function CalendarSkeleton(): React.ReactElement {
   const block = 'bg-surface-elevated rounded-none animate-pulse';
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-3.5 w-full">
+    <div className="grid grid-cols-[minmax(0,1fr)_290px] items-start gap-3.5 w-full">
       <div className="flex flex-col space-y-3.5 min-w-0">
         {/* Header skeleton */}
         <div className="bg-surface rounded-none border border-line p-4">
           <div className="flex items-center gap-4">
-            <div className={`h-7 w-40 ${block}`} />
-            <div className={`h-5 w-24 ${block}`} />
-            <div className={`h-5 w-24 ${block}`} />
-            <div className={`h-5 w-28 ${block}`} />
+            <div className={`h-7 w-56 ${block}`} />
           </div>
         </div>
 
@@ -29,7 +26,7 @@ export default function CalendarSkeleton(): React.ReactElement {
           </div>
           <div className="grid grid-cols-7 gap-px bg-line">
             {Array.from({ length: 35 }).map((_, i) => (
-              <div key={i} className="min-h-[120px] 2xl:min-h-[145px] flex flex-col bg-canvas">
+              <div key={i} className="min-h-[166px] flex flex-col bg-canvas">
                 <div className="flex items-center justify-between px-2 py-1.5 border-b border-line/30">
                   <div className={`h-5 w-5 ${block}`} />
                   <div className={`h-[23px] w-16 ${block}`} />
@@ -53,7 +50,8 @@ export default function CalendarSkeleton(): React.ReactElement {
         </div>
       </div>
 
-      {/* Legend skeleton: the right column, รายรับ / NEED / WANT / SAVE with name ··· amount rows */}
+      {/* Right column: legend (รายรับ / NEED / WANT / SAVE, name ··· amount rows), then the period summary */}
+      <div className="flex flex-col gap-3.5 min-w-0">
       <div className="bg-surface rounded-none border border-line">
         <div className="flex items-center gap-2 px-4 py-2.5 border-b border-line">
           <div className={`h-4 w-16 ${block}`} />
@@ -78,6 +76,19 @@ export default function CalendarSkeleton(): React.ReactElement {
             </div>
           ))}
         </div>
+      </div>
+      <div className="bg-surface rounded-none border border-line divide-y divide-line">
+        {[2, 4].map((rows, sec) => (
+          <div key={sec} className="px-4 py-2.5 flex flex-col gap-1.5">
+            {Array.from({ length: rows }).map((_, r) => (
+              <div key={r} className="flex items-center justify-between py-[3px]">
+                <div className={`h-3 ${r % 2 ? 'w-16' : 'w-24'} ${block}`} />
+                <div className={`h-3 w-14 ${block}`} />
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
       </div>
     </div>
   );

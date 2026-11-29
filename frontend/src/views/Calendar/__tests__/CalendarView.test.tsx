@@ -48,7 +48,6 @@ const props = (over: Partial<CalendarViewProps> = {}): CalendarViewProps => ({
   dayTypes: {},
   handleDayTypeChange: vi.fn(),
   dayTypeConfig: DAY_TYPES,
-  getFilterLabel: (p?: string) => `L:${p}`,
   isLoading: false,
   ...over,
 });
@@ -61,7 +60,8 @@ const mount = (p: CalendarViewProps) => {
   return p;
 };
 const text = () => container!.textContent ?? '';
-const pill = (prefix: string) => [...container!.querySelectorAll<HTMLElement>('h2 + div > span')].find(s => s.textContent!.startsWith(prefix))?.textContent;
+/** An amount of the summary block under the legend: expense, net (leftover) or invested. */
+const summary = (key: string) => container!.querySelector(`[data-summary="${key}"] [data-amount]`)?.textContent;
 /** A category row of the right-hand legend (a button: it hides / shows the category in the calendar). */
 const chip = (name: string) => [...container!.querySelectorAll<HTMLButtonElement>('button[data-cat-row]')]
   .find(b => b.querySelector('[data-cat-name]')?.textContent === name)!;
@@ -95,25 +95,36 @@ describe('CalendarView period', () => {
     expect(btnLabel('ดูรายละเอียดวันที่ 1 พ.ย.')).not.toBeNull();
     expect(text()).toContain('31 วัน');
     // 30 Oct is inside this cycle; 25 Nov is not
-    expect(pill('▼')).toBe('▼ ฿8,199.00');
-    expect(pill('▲')).toBeUndefined();
+    expect(summary('expense')).toBe('฿8,199.00');
+    expect(allocRow('รายรับ')).toBe('฿0.00');
+  });
+
+  it('several months: one card each with its own expense, the summary adds them up, a card opens its month', () => {
+    const p = mount(props({ filterPeriod: '2026-10,2026-11' }));
+    const card = (key: string) => container!.querySelector(`[data-unit="${key}"]`)!;
+    expect(card('2026-10').textContent).toContain('฿999');
+    expect(card('2026-11').textContent).toContain('฿7,200');
+    expect(summary('expense')).toBe('฿8,199.00');
+    expect(summary('invested')).toBe('฿2,000.00');
+    click(card('2026-10').querySelector('button')!);
+    expect(p.setFilterPeriod).toHaveBeenCalledWith('2026-10');
   });
 
 });
 
 describe('CalendarView totals', () => {
-  it('header: income, expense without savings, balance and invested', () => {
+  it('income, expense without savings, balance and invested', () => {
     mount(props());
-    expect(pill('▲')).toBe('▲ ฿30,000.00');
-    expect(pill('▼')).toBe('▼ ฿7,200.00');
-    expect(pill('คงเหลือ')).toBe('คงเหลือ ฿22,800.00');
-    expect(pill('ในนี้')).toBe('ในนี้ลงทุน/ออม ฿2,000.00');
+    expect(allocRow('รายรับ')).toBe('฿30,000.00');
+    expect(summary('expense')).toBe('฿7,200.00');
+    expect(summary('net')).toBe('฿22,800.00');
+    expect(summary('invested')).toBe('฿2,000.00');
   });
 
   it('rows outside the month are ignored; rows without a date too', () => {
     mount(props({ transactions: [...TXS, tx('nodate', '', 50, { category_id: 'c_fun' })] }));
     expect(text()).not.toContain('เดือนก่อน');
-    expect(pill('▼')).toBe('▼ ฿7,200.00');
+    expect(summary('expense')).toBe('฿7,200.00');
   });
 
   it('string amounts are parsed; garbage counts as 0', () => {
@@ -121,7 +132,7 @@ describe('CalendarView totals', () => {
       tx('a', '2026-11-02', '150.5' as unknown as number, { category_id: 'c_fun' }),
       tx('b', '2026-11-02', 'x' as unknown as number, { category_id: 'c_fun' }),
     ] }));
-    expect(pill('▼')).toBe('▼ ฿150.50');
+    expect(summary('expense')).toBe('฿150.50');
     expect(chip('หนัง').textContent).toContain('฿150.50');
   });
 
@@ -146,15 +157,15 @@ describe('CalendarView totals', () => {
   it('an income category whose group is gone still counts as income', () => {
     const cats = [cat('i', { name: 'โบนัส', type: 'income', cashflowGroup: null })];
     mount(props({ categories: cats, transactions: [tx('b', '2026-11-02', 500, { category_id: 'i' })] }));
-    expect(pill('▲')).toBe('▲ ฿500.00');
-    expect(pill('▼')).toBeUndefined();
+    expect(allocRow('รายรับ')).toBe('฿500.00');
+    expect(summary('expense')).toBe('฿0.00');
   });
 
   it('hiding a row whose category was deleted removes it from the totals', () => {
     mount(props({ transactions: [TXS[1], tx('ghost', '2026-11-02', 70, { category: 'หมวดที่ลบแล้ว' })] }));
-    expect(pill('▼')).toBe('▼ ฿6,070.00');
+    expect(summary('expense')).toBe('฿6,070.00');
     click(chip('หมวดที่ลบแล้ว'));
-    expect(pill('▼')).toBe('▼ ฿6,000.00');
+    expect(summary('expense')).toBe('฿6,000.00');
   });
 
   it('a category found by name when the row has no id', () => {
@@ -191,8 +202,8 @@ describe('CalendarView hiding categories', () => {
   it('a hidden category leaves the totals and cells but keeps its legend amount', () => {
     mount(props());
     click(chip('ค่าเช่า'));
-    expect(pill('▼')).toBe('▼ ฿1,200.00');
-    expect(pill('คงเหลือ')).toBe('คงเหลือ ฿28,800.00');
+    expect(summary('expense')).toBe('฿1,200.00');
+    expect(summary('net')).toBe('฿28,800.00');
     expect(text()).toContain('ซ่อน 1 หมวดหมู่');
     expect(chip('ค่าเช่า').getAttribute('aria-pressed')).toBe('false');
     expect(chip('ค่าเช่า').textContent).toContain('฿6,000.00');
@@ -223,29 +234,29 @@ describe('CalendarView hiding categories', () => {
     expect(allocRow('WANT')!.split(' ')[0]).toBe('฿300.00');
     expect(breakdown('WANT')).toEqual(['ค่าเช่า฿300.00', 'หนัง฿300.00']);
     expect(chip('ค่าเช่า').getAttribute('aria-pressed')).toBe('true'); // the NEED row
-    expect(pill('▼')).toBe('▼ ฿7,200.00');
+    expect(summary('expense')).toBe('฿7,200.00');
   });
 
   it('clicking again shows it; "แสดงทั้งหมด" clears every hidden one', () => {
     mount(props());
     click(chip('ค่าเช่า'));
     click(chip('ค่าเช่า'));
-    expect(pill('▼')).toBe('▼ ฿7,200.00');
+    expect(summary('expense')).toBe('฿7,200.00');
     click(chip('ค่าเช่า'));
     click(chip('หนัง'));
     expect(text()).toContain('ซ่อน 2 หมวดหมู่');
     click([...container!.querySelectorAll('button')].find(b => b.textContent === 'แสดงทั้งหมด'));
     expect(text()).not.toContain('ซ่อน');
-    expect(pill('▼')).toBe('▼ ฿7,200.00');
+    expect(summary('expense')).toBe('฿7,200.00');
   });
 
   it('hiding income or savings changes those totals too', () => {
     mount(props());
     click(chip('ทอง'));
-    expect(pill('ในนี้')).toBeUndefined();
+    expect(summary('invested')).toBeUndefined();
     click(chip('เงินเดือน'));
-    expect(pill('▲')).toBeUndefined();
-    expect(pill('คงเหลือ')).toBe('คงเหลือ −฿7,200.00');
+    expect(allocRow('รายรับ')).toBe('฿0.00');
+    expect(summary('net')).toBe('−฿7,200.00');
   });
 });
 
