@@ -216,7 +216,7 @@ export default function MonthMatrix({ units, cycle, today, pending, paint, typeO
                         title={`${formatThaiDayMonth(iso)} · ${byType ? said : formatBaht(exp)}`}
                         aria-label={`${formatThaiDayMonth(iso)} ${said}`}
                         className={`${CELL_BASE} ${fill} ${iso > today ? 'opacity-40' : ''} ${
-                          iso === today ? 'shadow-[inset_0_0_0_2px_rgb(var(--accent-ink))]' : ''}`}
+                          iso === today ? 'shadow-[inset_0_0_0_2px_rgb(var(--ink-display)),inset_0_0_0_3px_rgb(var(--canvas))]' : ''}`}
                         style={byType && color ? { backgroundColor: color } : undefined}
                       >
                         {!byType && color && <i aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[3px]" style={{ backgroundColor: color }} />}

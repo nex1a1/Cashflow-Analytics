@@ -1,5 +1,6 @@
 // src/views/Dashboard/components/SummaryCards/types.ts
 import { LucideIcon } from 'lucide-react';
+import type { HabitPulse } from '@/utils/analyticsAggregation';
 
 export interface PrevTotals {
   income: number;
@@ -109,6 +110,8 @@ export interface SummaryAnalytics {
   /** NEED / WANT habit spend (not bills) dated up to today: averaged over elapsedDays. */
   habitNeedSoFar?: number;
   habitWantSoFar?: number;
+  /** No-spend days and small spends up to today. */
+  habitPulse?: HabitPulse;
   prevTotals?: PrevTotals;
   vitals?: VitalTotals;
   periodLabel?: string;

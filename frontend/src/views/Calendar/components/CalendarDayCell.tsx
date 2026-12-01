@@ -197,10 +197,9 @@ const CalendarDayCell = memo(function CalendarDayCell({
         <div className="absolute -left-px -top-px -bottom-px w-[2px] pointer-events-none z-40 bg-ink-muted/40" />
       )}
 
-      {/* Header ของแต่ละวัน (วันที่ + ตัวเลือกประเภทวัน) */}
+      {/* Header ของแต่ละวัน: เลขวัน · ป้ายเงินเดือน + โน้ต (กินที่ที่เหลือ) · ตัวเลือกประเภทวัน — บรรทัดเดียวเสมอ */}
       <div className="flex items-center justify-between gap-1.5 px-2 py-1.5 shrink-0 border-b z-30 relative border-line/30 bg-surface/50">
-        {/* เลขวัน + ช่องป้าย/ปุ่ม + ไม่ยอมหด: ที่ไม่พอให้โน้ตหายก่อน แล้วค่อยตัดชื่อประเภทวัน (DayTypeSelect มี truncate + title) */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1.5 flex-1 min-w-0">
           {/* ตัวเลขวันเป็นปุ่ม: ทางเข้ารายละเอียดวันสำหรับคีย์บอร์ด (ทั้งช่องยังคลิกได้ด้วยเมาส์) */}
           <button
             type="button"
@@ -211,18 +210,27 @@ const CalendarDayCell = memo(function CalendarDayCell({
           >
             {day}
           </button>
-          {/* ป้ายวันเงินเดือนกับปุ่ม + ใช้ช่องเดียวกัน (hover แล้ว + ขึ้นแทนป้าย): ช่องแคบ ถ้าเรียงกันสามชิ้น + จะล้นไปทับ DayTypeSelect */}
-          {(isPayDay || handleOpenAddModal) && (
-            <span className="relative flex items-center justify-center w-5 h-5 shrink-0">
-              {isPayDay && (
-                <span
-                  className={`flex items-center justify-center w-5 h-5 text-income bg-income/10 rounded-sm ${handleOpenAddModal ? 'group-hover:opacity-0 group-focus-within:opacity-0' : ''}`}
-                  title={`วันที่ ${PAY_DAY} วันเงินเดือนเข้า (เริ่มรอบใหม่)`}
-                  aria-label={`วันที่ ${PAY_DAY} วันเงินเดือนเข้า`}
-                >
-                  <Banknote className="w-3.5 h-3.5" />
-                </span>
-              )}
+          {/* ป้ายเงินเดือน + โน้ต ต่อจากเลขวัน; hover แล้วหายไป ปุ่ม + ขึ้นแทนที่ตรงนั้น
+              โน้ตยาวเกินตัดด้วย … (ข้อความเต็มดูที่ title) · ตัดเฉพาะแนวนอน (overflow-x-clip): overflow-hidden ตัดสระ/วรรณยุกต์ไทย */}
+          {(isPayDay || note || handleOpenAddModal) && (
+            <span className="relative flex items-center flex-1 min-w-0 h-5">
+              <span className={`flex items-center gap-1.5 min-w-0 ${handleOpenAddModal ? 'group-hover:opacity-0 group-focus-within:opacity-0' : ''}`}>
+                {isPayDay && (
+                  <span
+                    className="flex items-center justify-center w-5 h-5 shrink-0 text-income bg-income/10 rounded-sm"
+                    title={`วันที่ ${PAY_DAY} วันเงินเดือนเข้า (เริ่มรอบใหม่)`}
+                    aria-label={`วันที่ ${PAY_DAY} วันเงินเดือนเข้า`}
+                  >
+                    <Banknote className="w-3.5 h-3.5" />
+                  </span>
+                )}
+                {note && (
+                  <span className="flex items-center gap-1 min-w-0 overflow-x-clip text-[11px] leading-none text-ink-body" title={note}>
+                    <CategoryGlyph icon={noteIcon || DEFAULT_NOTE_ICON} size={12} className="shrink-0 text-ink-soft" />
+                    <span className="truncate">{note}</span>
+                  </span>
+                )}
+              </span>
               {handleOpenAddModal && (
                 <button
                   type="button"
@@ -230,7 +238,7 @@ const CalendarDayCell = memo(function CalendarDayCell({
                     e.stopPropagation();
                     handleOpenAddModal(dateStr);
                   }}
-                  className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 focus-visible:opacity-100 group-focus-within:opacity-100 text-accent-ink hover:text-ink-display transition-none cursor-pointer"
+                  className="absolute left-0 top-0 w-5 h-5 flex items-center justify-center opacity-0 group-hover:opacity-100 focus-visible:opacity-100 group-focus-within:opacity-100 text-accent-ink hover:text-ink-display transition-none cursor-pointer"
                   title="เพิ่มรายการวันนี้"
                   aria-label={`เพิ่มรายการวันที่ ${day}`}
                 >
@@ -240,17 +248,6 @@ const CalendarDayCell = memo(function CalendarDayCell({
             </span>
           )}
         </div>
-        <div className="flex items-center flex-1 min-w-0">
-          {/* โน้ตประจำวัน: ไอคอน + ข้อความกินที่ว่างที่เหลือข้างเลขวัน ยาวเกินตัดด้วย … (ข้อความเต็มดูได้ที่ title)
-              ตัดเฉพาะแนวนอน (overflow-x-clip) เหมือน .truncate ใน index.css — overflow-hidden จะตัดสระ/วรรณยุกต์ไทยที่ล้นบรรทัด leading-none */}
-          {note && (
-            <span className="flex items-center gap-1 min-w-0 overflow-x-clip text-[11px] leading-none text-ink-body" title={note}>
-              <CategoryGlyph icon={noteIcon || DEFAULT_NOTE_ICON} size={12} className="shrink-0 text-ink-soft" />
-              <span className="truncate">{note}</span>
-            </span>
-          )}
-        </div>
-
         <DayTypeSelect
           value={dayType}
           onChange={(val) => handleDayTypeChange(dateStr, val)}

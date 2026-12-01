@@ -82,11 +82,11 @@ function DayGrid({ unit, mode, paint, today, pending, typeOf, onSelectDate }: {
             className={`${cellH} relative min-w-0 flex flex-col justify-between overflow-x-clip p-1 pb-[5px] text-left cursor-pointer transition-none ${
               filled ? 'hover:shadow-[inset_0_0_0_1px_rgb(var(--ink-display))]'
                 : mode === 'number' && level >= 2 ? CALENDAR_HEAT_CHIP[level] : 'bg-canvas hover:bg-surface-hover'
-            } ${isToday ? 'shadow-[inset_0_0_0_2px_rgb(var(--accent-ink))]' : ''}`}
+            } ${isToday ? 'shadow-[inset_0_0_0_2px_rgb(var(--ink-display)),inset_0_0_0_3px_rgb(var(--canvas))]' : ''}`}
             style={filled ? { backgroundColor: color, color: textOn(color!) } : undefined}
           >
             <span className={`text-[11px] font-bold tabular-nums leading-none ${
-              filled ? '' : isToday ? 'text-accent-ink' : mode === 'number' && level >= 2 ? '' : 'text-ink-soft'}`}>
+              filled || (mode === 'number' && level >= 2) ? '' : isToday ? 'text-ink-display' : 'text-ink-soft'}`}>
               {Number(iso.slice(8, 10))}
             </span>
             {mode === 'amount' && !byType && exp > 0 && (

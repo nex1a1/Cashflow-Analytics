@@ -6,7 +6,7 @@
 [![Tests](https://img.shields.io/badge/Tests-Vitest-6E9F18?style=for-the-badge&logo=vitest)](https://github.com/)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
 
-Cashflow Shark เป็นแอปจดรายรับรายจ่ายส่วนตัว (ใช้กับธุรกิจเล็กๆ ได้ด้วย) ที่บันทึกวันทำงานควบคู่ไปด้วย ออกแบบมาให้ใช้บนคอมพิวเตอร์เท่านั้น หน้าจอจึงอัดข้อมูลได้แน่นกว่าแอปมือถือ ส่วนหน้าตาใช้ธีมมืดโทน Ferrari (พื้นเกือบดำกับแดง Rosso Corsa)
+Cashflow Shark เป็นแอปจดรายรับรายจ่ายส่วนตัวที่บันทึกวันทำงานควบคู่ไปด้วย และติดตามพอร์ตลงทุนได้ในตัว ออกแบบมาให้ใช้บนคอมพิวเตอร์เท่านั้น หน้าจอจึงอัดข้อมูลได้แน่นกว่าแอปมือถือ ส่วนหน้าตาใช้ธีมมืดโทน Ferrari (พื้นเกือบดำกับแดง Rosso Corsa) มุมเหลี่ยม
 
 > *"Keep swimming or drown."* ฉลามต้องว่ายน้ำตลอดเวลาถึงจะมีชีวิตรอด เรื่องเงินก็เหมือนกัน ถ้าอยากเป็นอิสระทางการเงินก็ต้องไม่หยุด
 
@@ -16,76 +16,67 @@ Cashflow Shark เป็นแอปจดรายรับรายจ่า�
 
 - Antigravity (Google DeepMind) วางโครงสร้างโปรเจกต์ จัดไฟล์ รันคำสั่ง และคุมภาพรวม
 - Gemini (Flash / Pro) ทำฝั่งตรรกะ: สูตรการเงิน ฐานข้อมูล และคำสั่ง SQL / analytical views
-- Claude ขัดเกลา UI/UX: ปรับ component ให้ละเอียด ทำธีม Ferrari มุมเหลี่ยม 0px และระบบ UI แบบไม่มี animation
+- Claude (Claude Code) ขัดเกลา UI/UX ทำธีม Ferrari ระบบ motion แบบ CSS ล้วน ฟีเจอร์ใหม่ และชุดเทสต์
 
 ทั้ง SQLite schema, Express API และหน้า React สร้างผ่าน prompt และ agentic workflow
 
 ## ฟีเจอร์
 
-### 1. การ์ดสรุปสามคอลัมน์
-- การ์ดแบ่งเป็นสามกลุ่มตามหน้าที่: `VitalsDomainCard`, `StrategicDomainCard`, `ForecastingDomainCard`
-- การ์ดใบเดียวแสดงทั้งกระแสเงินสดสุทธิและอัตราการออม (สูตรแบบ CPA) พร้อมเกรด A-F
-- พยากรณ์ยอดถึงสิ้นเดือนจากพฤติกรรมการจ่ายจริง และบอกว่าวันละใช้ได้อีกเท่าไร (Safe-to-Spend Per Day)
-- การ์ดสัดส่วนรายจ่ายมีสองโหมด (ตามหมวดหมู่ / ตามการจัดสรร) วางซ้อนกันในช่อง grid เดียว (`[grid-area:1/1]`) การ์ดจึงสูงเท่าเดิมไม่ว่าจะสลับโหมดไหน โดยไม่ต้องมี scrollbar หรือกำหนดความสูงตายตัว ถ้าเดือนนั้นไม่มีรายรับจะขึ้นป้ายเตือน
+แอปมีห้าแท็บ: ภาพรวม, ปฏิทิน, ฐานข้อมูลบัญชี, พอร์ตลงทุน, ตั้งค่าระบบ (แท็บพอร์ตปิดได้ในหน้าตั้งค่า)
 
-### 2. แผนภาพ Sankey และกราฟหลัก
-- Sankey 5 คอลัมน์ แสดงเงินไหลจาก `Income Groups` → `Total Cash` → `Expenses & Savings Groups` → `Categories` → `Detailed Segments`
-- ตำแหน่ง node ถูกล็อกด้วย priority และ column ตอนกรองข้อมูลแผนภาพจึงไม่สลับตำแหน่ง
-- กราฟหลักแยกเป็น component ย่อย (`MainChartHeader`, `MainChartToolbar`, `MainChartLegend`, `MainChartCategoryFilter`) ส่วน logic อยู่ใน hook (`useSankeyEngine`, `useChartDataEngine`, `useChartOptions`) ไฟล์หลักเล็กลงกว่า 85%
+### ช่วงเวลาและรอบเงินเดือน
+- ดูได้ทั้งเดือนปฏิทินและรอบเงินเดือน (25 ถึง 24 ของเดือนถัดไป) เลือกเดือนเดียว หลายเดือน ทั้งปี หรือทั้งหมด
+- ทุกยอดในโหมดรอบเงินเดือนรวมฝั่ง client จากข้อมูลรายวัน ส่วนการส่งออกใช้เดือนปฏิทินเสมอ
 
-### 3. ตารางกระแสเงินสดรายเดือน
-- ตารางแยกเป็น component ย่อย (`CashflowTableHeader`, `CashflowTableRow`, `CashflowTableGroupCells`, `CashflowTableSummaryCells`, `CashflowTableFooter`, `FilterToolbar`, `GroupTooltip`) และคำนวณผ่าน hook `useFilteredMaps`
-- หมวดหมู่ที่มีข้อมูลจริง (`activeCatsByGroup`) คำนวณครั้งเดียวต่อการเปลี่ยนข้อมูล แต่ละเซลล์ไม่ต้องสแกนซ้ำ
-- หัวกลุ่มแตกเป็นคอลัมน์ย่อยของแต่ละหมวดให้อัตโนมัติ และซ่อนคอลัมน์ที่ยอดเป็น 0 ตอนกรอง
+### ภาพรวม: สองโหมด
+- **Full (Dashboard):** การ์ดสรุป, คอลัมน์งบประมาณ (Budget envelopes) ข้างการ์ด, พยากรณ์ยอดสิ้นเดือน, กราฟหลัก, Sankey, สัดส่วนรายจ่าย, ตารางกระแสเงินสด, รายการใหญ่สุด, ไทม์ไลน์กิจกรรม 12 เดือน และภาพรวมพอร์ต
+- **Lite (Kakeibo):** หน้าเดียวแบบสรุป ทั้งปฏิทินการใช้เงิน ค่าใช้จ่ายคงที่ และบันทึกทบทวนประจำเดือน โหมดนี้ไม่โหลด Chart.js เลย
+- พยากรณ์สิ้นเดือนคูณเฉพาะกลุ่มที่ใช้เป็นนิสัยรายวัน (เจออย่างน้อย 25% ของวันที่ใช้เงิน) ส่วนรายการก้อนใหญ่นับครั้งเดียว รายการที่จดล่วงหน้านับเป็นยอดผูกพัน
+- กราฟหลักตัดแกน y ให้เองเมื่อมีวันเดียวที่สูงกว่าวันอื่นมาก และการเทียบรายไตรมาส/ครึ่งปี/ปีเทียบเฉพาะเดือนที่มีคู่
+- Sankey 5 คอลัมน์ ตั้งแต่กลุ่มรายรับ เงินรวม กลุ่มรายจ่ายและการลงทุน หมวด ไปจนถึงรายการย่อย ตำแหน่ง node ล็อกไว้ ตอนกรองจึงไม่สลับตำแหน่ง
 
-### 4. ตารางบัญชีแนวนอน (heatmap)
-- ชี้เมาส์แล้วแถวกับคอลัมน์จะไฮไลต์เป็นกากบาทด้วย CSS ล้วน (`.heatmap-cell:hover::after`) ได้ 60fps เพราะ React ไม่ต้อง re-render
-- คอลัมน์แรก (วันที่) และคอลัมน์สุดท้าย (ยอดรวมรายวัน) ตรึงไว้ด้วย `position: sticky` เลื่อนแนวนอนได้เหมือน spreadsheet
-- ในมุมมองรายการ คลิกแก้ยอดเงินและคำอธิบายได้ทันที
+### ปฏิทินและบันทึกวันทำงาน
+- บันทึกประเภทวัน (ทำงาน, วันหยุด, ลา, OT ฯลฯ) และโน้ตพร้อมไอคอนคู่กับรายการเงิน
+- เดือนเดียว: ปฏิทินด้านซ้าย คอลัมน์ขวาแยก รายรับ / NEED / WANT / SAVE พร้อมชื่อและยอด ซ่อนได้รายหมวด
+- หลายเดือน: 2–3 เดือนแสดงเป็นการ์ดพร้อมสรุป 4–12 เดือนเป็น heat grid เกินหนึ่งปีเป็นตารางเดือน × วัน พร้อมยอดรายปี
+- สลับสีวันได้ระหว่างยอดใช้จ่าย (ขั้นเงินตายตัวต่อวัน) กับสีของประเภทวัน
 
-### 5. ปฏิทินและบันทึกวันทำงาน
-- บันทึกสถานะวัน (ทำงาน, วันหยุด, ลาป่วย, ลากิจ, ลาพักร้อน, OT ฯลฯ) คู่กับรายการเงิน เพื่อดูว่าวันหยุดใช้เงินมากกว่าปกติแค่ไหน
-- ไทม์ไลน์ 12 เดือนสลับได้สองแบบ คือแถบแนวนอนกับ grid จัดกึ่งกลาง เซลล์ล็อกไว้ที่ 118px เพื่อกันปัญหา subpixel ของเบราว์เซอร์
-- ในมุมมอง GitHub ใช้ clone ที่อยู่นอกจอ (`hiddenLegendCloneRef`) วัดความสูงของ legend rail ไว้ก่อน สลับระหว่างโหมดประเภทวันกับ heatmap แล้วความสูงจึงไม่กระโดด และตารางอยู่กึ่งกลาง (`justify-[safe_center]`)
+### ฐานข้อมูลบัญชี (Ledger)
+- ตาราง pivot วัน × หมวด ชี้แล้วไฮไลต์แถวกับคอลัมน์ด้วย CSS ล้วน คลิกเพื่อปักหมุด tooltip ได้หลายอันพร้อมกัน
+- โหมดรอบเงินเดือนมีแถบต่อรอบ บอกวันที่เหลือ ไฮไลต์วันนี้ และยอดสะสมตั้งแต่วันเงินเดือนเข้า
+- ตัวกรองแบบ chip, ค้นหาย้อนหลังด้วย SQLite FTS5 (ภาษาไทยที่ FTS ตัดคำไม่ได้จะค้นด้วย `LIKE` แทน) และแก้ยอดเงินหรือคำอธิบายได้ในตาราง
 
-### 6. ไอคอน Lucide 327 ตัว
-- ห้ามใช้อิโมจิที่พิมพ์เอง ไอคอนทุกตัวในระบบเป็น Lucide สีเดียว
-- ตัวเลือกไอคอนแบ่งหมวด (ไลฟ์สไตล์ เทคโนโลยี การเงิน ฯลฯ) ค้นหาได้ทันที และมีไอคอนสำรองมาตรฐาน (`coins`, `piggy-bank`, `tag`)
+### พอร์ตลงทุน
+- สินทรัพย์ทองคำแท่ง ทองรูปพรรณ หุ้นไทย หุ้น US คริปโต กองทุน และอื่นๆ ซื้อ/ขายบันทึกเป็นรายการในกลุ่มการลงทุน
+- ดึงราคาอัตโนมัติ (ราคาทองไทย, Yahoo Finance, CoinGecko) แบบ best-effort ถ้าดึงไม่ได้จะใช้ราคาล่าสุดที่เก็บไว้หรือราคาที่กรอกเองพร้อมวันที่
+- จดมูลค่าพอร์ตวันละหนึ่งจุดเพื่อวาดกราฟต้นทุนเทียบมูลค่า
 
-### 7. ค้นหาและเพิ่มรายการ
-- ค้นหารายการย้อนหลังหลายปีได้ในระดับมิลลิวินาทีด้วย SQLite FTS5
-- หน้าต่างเดียวเพิ่มได้หลายรายการ และแนะนำรายการจากประวัติที่เคยจด
-- ส่งออก CSV/JSON โดยดึงจากฐานข้อมูลตรง ตัวกรองบนหน้าจอจึงไม่ทำให้ข้อมูลหาย
+### เพิ่มรายการ
+- หน้าต่างของวันและหน้าต่างเพิ่มหลายรายการ แนะนำรายการจากประวัติ (QuickSuggest) จัดกลุ่มตามราคาและกรองด้วย chip
+- นำเข้า CSV พร้อมคู่มือและหน้าพรีวิว ส่งออก CSV/JSON โดยดึงจากฐานข้อมูลตรง ตัวกรองบนหน้าจอจึงไม่ทำให้ข้อมูลหาย
 
-### 8. ตัวกรองและการวิเคราะห์
-- ปุ่มซ่อน WANT ตัดรายจ่ายตามใจออกจากการคำนวณ เหลือแค่ส่วนจำเป็น (Needs) กับเงินออม (Savings)
-- บริการรายเดือนถูกจัดเข้ากลุ่ม 'ซอฟต์แวร์ & AI', 'สมาชิกช้อปปิ้ง' และ 'ความบันเทิง & สตรีมมิ่ง' ให้อัตโนมัติ
+### ตั้งค่าระบบ
+- จัดการกลุ่ม หมวดหมู่ ประเภทวัน และงบประมาณ สีหมวดตามสีกลุ่มพร้อมปรับความเข้ม ไอคอนเลือกจากชุด Lucide (ไม่ใช้อิโมจิ)
+- ลบสิ่งที่ยังมีข้อมูลผูกอยู่จะถูกปฏิเสธจากเซิร์ฟเวอร์พร้อมเหตุผลภาษาไทย ลบรายการแบบ soft delete และมีปุ่ม "เลิกทำ"
 
-### 9. สำรองข้อมูลและ log
-- สำรองฐานข้อมูลลง `/backups/` ทุกครั้งที่เปิดเซิร์ฟเวอร์
-- กด `[B]` ใน terminal หรือเรียก `/api/backup` เพื่อสำรองเมื่อไรก็ได้
-- ทุกการเพิ่ม/แก้ไข/ลบ พิมพ์ log ภาษาไทยลง terminal ทันที
-
-### 10. ความปลอดภัย
-- `helmet v8.3.0` ใส่ HTTP security headers ให้ (กัน XSS, clickjacking, MIME sniffing)
-- CORS อนุญาตเฉพาะ `localhost:5173`, `127.0.0.1:5173`, `localhost:3000` และเปลี่ยนได้ผ่าน env `ALLOWED_ORIGINS`
-- ตอนปิดเซิร์ฟเวอร์จะปิด HTTP server รอ request ค้างให้เสร็จ แล้วปิด SQLite ก่อนออก ถ้าเกิน 5 วินาทีจะบังคับปิด
-- ทุกตารางใช้ SQLite `STRICT` ตารางเก่าที่ยังไม่เป็น STRICT จะถูก migrate ให้อัตโนมัติ
-- ทั้ง payload ที่แก้ข้อมูลและ query parameter ผ่าน Zod ก่อนถึง service
+### สำรองข้อมูลและ log
+- สำรองฐานข้อมูลลง `backend/backups/` ทุกครั้งที่เปิดเซิร์ฟเวอร์ กด `[B]` ใน terminal หรือเรียก `POST /api/backup` เพื่อสำรองเมื่อไรก็ได้ (`[Q]` ปิดเซิร์ฟเวอร์)
+- ทุกการเพิ่ม/แก้ไข/ลบ พิมพ์ log ภาษาไทยหนึ่งบรรทัดลง terminal
 
 ## Tech stack
 
-| ชั้น | เทคโนโลยีและเวอร์ชัน | หมายเหตุ |
+เวอร์ชันที่แน่นอนดูใน `package.json` ของแต่ละฝั่ง
+
+| ชั้น | เทคโนโลยี | หมายเหตุ |
 | :--- | :--- | :--- |
-| Frontend | `React v19.3.1`, `TypeScript v5.9.3`, `Vite v8.3.5` | SPA, strict types, HMR |
-| Styling | `Tailwind CSS v4.3.3`, `@fontsource/inter`, `@fontsource/bai-jamjuree` | ธีม Ferrari (`#181818`, `#da291c`), `.tabular-nums` |
-| กราฟ | `Chart.js v4.4.1`, `react-chartjs-2 v5.2.0`, `chartjs-chart-sankey v0.14.0` | Sankey 5 คอลัมน์, กราฟหลายแกน |
-| ฟอร์ม | `react-hook-form v7.75.0`, `zod v4.4.3`, `@hookform/resolvers v5.2.2` | ตรวจค่าฝั่ง client และแปลงเป็นสตางค์ |
-| Backend runtime | `Node.js v20 (LTS)` | |
-| API | `Express.js v4.18.2`, `TypeScript v5.3.3`, `tsx v4.7.1` | REST API, controller และ service มี type |
-| ฐานข้อมูล | `better-sqlite3 ^9.4.3` | SQLite แบบ synchronous, FTS5, STRICT mode |
-| ความปลอดภัย | `helmet v8.3.0`, `cors v2.8.5` | security headers, CORS whitelist |
-| เทสต์ | `Vitest v4.1.11` (backend), `Vitest v2.1.9` (frontend) | 100+ unit tests ครอบคลุมสูตรการเงิน, formatter, CRUD, FTS และ UI component |
+| Frontend | React 19, TypeScript 7, Vite 8, React Compiler 1.0 | SPA, compiler ทำ memo ให้ตอน build |
+| Styling | Tailwind CSS 4 (`@theme` ใน CSS), Inter + Bai Jamjuree | ตัวเลขใช้ฟอนต์ mono "Shark Digits", `.tabular-nums` |
+| กราฟ | Chart.js 4, react-chartjs-2 5, chartjs-chart-sankey 0.19 | Sankey 5 คอลัมน์, กราฟหลายแกน |
+| ฟอร์ม | react-hook-form 7, Zod 4, @hookform/resolvers 5 | ตรวจค่าฝั่ง client และแปลงเป็นสตางค์ |
+| Backend | Node.js 24, Express 5, tsx | REST API, controller และ service มี type |
+| ฐานข้อมูล | better-sqlite3 13 | SQLite แบบ synchronous, FTS5, STRICT mode |
+| ความปลอดภัย | helmet 8, cors 2 | security headers, CORS whitelist |
+| เทสต์ | Vitest 5 (ทั้งสองฝั่ง), jsdom | ราว 150 ไฟล์ เน้นตัวเลขเงิน ข้อมูลที่บันทึก และการคำนวณวันที่ |
 
 ## ฐานข้อมูล
 
@@ -105,141 +96,111 @@ Cashflow Shark เป็นแอปจดรายรับรายจ่า�
 ┌──────────────┐       ┌──────────────┐         ┌─────────────────┐
 │ cashflow_    │ 1   * │ categories   │ 1     * │ transactions    │
 │ groups       ├───────┤              ├─────────┤ (Amount Satang) │
-│   STRICT     │       │   STRICT     │         │    STRICT       │
-└──────────────┘       └──────────────┘         └────────┬────────┘
-                                                         │ Triggers
-       ┌─────────────────────────────────────────────────┤
-       ▼                        ▼                        ▼
-┌──────────────┐       ┌──────────────┐         ┌─────────────────┐
-│ day_types    │ 1   * │calendar_days │         │transactions_fts │
-│   STRICT     ├───────┤   STRICT     │         │ (FTS5 Search)   │
-└──────────────┘       └──────────────┘         └─────────────────┘
+└──────────────┘       └──────────────┘         └───┬─────────┬───┘
+                                                    │ Triggers│ asset_id
+       ┌────────────────────────────────────────────┤         ▼
+       ▼                        ▼                   ▼   ┌──────────────┐
+┌──────────────┐       ┌──────────────┐  ┌──────────────┐│ assets       │
+│ day_types    │ 1   * │calendar_days │  │transactions_ ││ price_cache  │
+│              ├───────┤              │  │fts (FTS5)    ││ portfolio_   │
+└──────────────┘       └──────────────┘  └──────────────┘│ snapshots    │
+                                                         └──────────────┘
 ```
 
 ### ตาราง
-- `cashflow_groups`: กลุ่มใหญ่ (`income`, `expense`, `savings`) พร้อมประเภทการจัดสรร (`need`, `want`, `savings`) สี และไอคอน
+- `cashflow_groups`: กลุ่มใหญ่ (`income`, `expense`, `savings`) พร้อมประเภทการจัดสรร (`need`, `want`, `savings`) สี และไอคอน กลุ่ม `savings` หมายถึงการลงทุน ไม่นับเป็นรายจ่าย
 - `categories`: หมวดหมู่ย่อยที่ผูกกับกลุ่ม (`order_index`, `icon`, `color`)
-- `transactions`: รายการจริง ยอดเงินเป็นสตางค์ มีคอลัมน์ `allocation_type` และลบแบบ soft delete (`is_deleted`) ประวัติจึงยังตรวจย้อนหลังได้
-- `day_types`: ประเภทวัน (ทำงาน, วันหยุด, ลาป่วย, OT ฯลฯ) พร้อมสีและไอคอน
-- `calendar_days`: ประเภทวันและโน้ตของแต่ละวัน (`date` เป็น PK รูปแบบ `YYYY-MM-DD`)
+- `transactions`: รายการจริง ยอดเงินเป็นสตางค์ (เก็บค่าบวกเสมอ) มี `allocation_type` และลบแบบ soft delete (`is_deleted`) รายการซื้อขายสินทรัพย์มี `asset_id`, `trade_side` (`buy` / `sell`) และ `units`
+- `day_types`: ประเภทวัน (ทำงาน, วันหยุด, ลา, OT ฯลฯ) พร้อมสีและไอคอน
+- `calendar_days`: ประเภทวัน โน้ต และไอคอนโน้ตของแต่ละวัน (`date` เป็น PK รูปแบบ `YYYY-MM-DD`)
+- `assets`, `price_cache`, `portfolio_snapshots`: สินทรัพย์ ราคาล่าสุดที่ดึงมา และมูลค่าพอร์ตรายวัน
 - `settings`: ค่าตั้งค่าแบบ key-value
 - `transactions_fts`: FTS5 virtual table สำหรับค้นหาคำอธิบายรายการ
 
 ### Views และ triggers
-- `v_monthly_summary`: ยอดรายรับ (`income_satang`) รายจ่าย (`expense_satang`) และเงินออม (`savings_satang`) รายเดือน
-- `v_daily_burn`: รายจ่ายรายวัน (`daily_expense_satang`) คู่กับประเภทวัน ใช้ดูพฤติกรรมการจ่าย
-- `v_category_monthly`: ยอดของแต่ละหมวดในแต่ละเดือน
-- triggers: `trg_transactions_updated_at` อัปเดต timestamp ให้เอง และ `trg_transactions_ai/au/ad` ซิงค์ดัชนี FTS5 ทุกครั้งที่เพิ่ม/แก้/ลบรายการ
+- `v_monthly_summary`, `v_daily_burn`, `v_category_monthly`: ยอดรายเดือน รายจ่ายรายวันคู่กับประเภทวัน และยอดของแต่ละหมวดในแต่ละเดือน ยอดกลุ่มการลงทุนใช้ `SIGNED_AMOUNT` ที่พลิกรายการขายเป็นค่าลบ
+- triggers: อัปเดต `updated_at` ให้เอง, ซิงค์ดัชนี FTS5 ทุกครั้งที่เพิ่ม/แก้/ลบรายการ และบังคับให้รายการซื้อขายอยู่ในกลุ่มการลงทุนเท่านั้น
 - ใช้ `PRAGMA journal_mode = DELETE` เพราะเสถียรกว่าบน Docker bind mount และ filesystem ของ Windows
 
 ## เริ่มใช้งาน
 
-รันได้สามแบบ
+### แบบที่ 1: Docker Compose (ใช้งานจริง)
 
-### แบบที่ 1: Local development
-
-ต้องมี [Node.js v20 (LTS)](https://nodejs.org/) ขึ้นไป และ `npm` หรือ `yarn`
+ไม่ต้องลง Node.js บนเครื่อง container เดียวเสิร์ฟทั้ง API และหน้าเว็บที่ build แล้ว เปิดได้เฉพาะเครื่องนี้ (`127.0.0.1`) เพราะ API ไม่มีระบบล็อกอิน
 
 ```bash
-# 1. ติดตั้ง Dependencies และสตาร์ท Backend API (Port 3000)
-cd backend
-npm install
-npm run dev
-
-# 2. เปิดอีกหนึ่ง Terminal แล้วติดตั้ง Dependencies และสตาร์ท Frontend Web UI (Port 5173)
-cd frontend
-npm install
-npm run dev
+docker compose up -d              # เริ่ม
+docker compose up -d --build prod # อัปเดตหลังแก้โค้ด
+docker compose logs -f            # ดู log
 ```
 
-- Frontend: [http://localhost:5173](http://localhost:5173) (มี Vite HMR)
-- Backend API: [http://localhost:3000](http://localhost:3000)
+- หน้าเว็บและ API: [http://localhost:5173](http://localhost:5173)
+- ฐานข้อมูลอยู่ที่ `backend/data/cashflow.db` สำรองอยู่ที่ `backend/backups/`
 
-### แบบที่ 2: รันแบบ production พอร์ตเดียว
+### แบบที่ 2: Docker สำหรับพัฒนา (hot reload)
 
-ใช้จริงบนเครื่องตัวเองได้โดยไม่ต้องเปิด terminal สองหน้าต่าง
-
-```bash
-# 1. บิลด์ Frontend เป็น Static Assets
-cd frontend
-npm install
-npm run build
-
-# 2. บิลด์และสตาร์ท Backend Server เพื่อเสิร์ฟทั้ง Web UI และ REST API พร้อมกัน
-cd ../backend
-npm install
-npm run build
-npm start
-```
-
-- ทั้งหน้าเว็บและ API: [http://localhost:3000](http://localhost:3000)
-
-### แบบที่ 3: Docker Compose
-
-ไม่ต้องลง Node.js บนเครื่อง
-
-```bash
-# สตาร์ท Container ในโหมด Background
-docker-compose up -d
-
-# ดูบันทึกการทำงาน (Logs) ของระบบ
-docker-compose logs -f
-
-# ปิดการทำงานของระบบ
-docker-compose down
-```
-
-- ทั้งหน้าเว็บและ API: [http://localhost:5173](http://localhost:5173)
-
-สำหรับพัฒนาต่อ (hot reload) ใช้ container `expense_dev` ซึ่งรัน Backend และ Frontend ด้วยกัน และใช้ฐานข้อมูลเดียวกับด้านบน
+container `expense_dev` รัน Backend (`tsx watch`) และ Frontend (Vite HMR) ด้วยกัน log ขึ้นต้นด้วย `[api]` / `[web]` และ**ใช้ฐานข้อมูลเดียวกับแบบที่ 1**
 
 ```bash
 docker compose up -d dev
 docker logs -f expense_dev
-docker compose stop dev
+docker compose stop dev   # อย่าใช้ docker compose --profile dev down เพราะจะลบ prod ไปด้วย
 ```
 
 - Frontend: [http://localhost:5172](http://localhost:5172)
 - Backend API: [http://localhost:3000](http://localhost:3000)
 
-## เทสต์
+### แบบที่ 3: Local development
 
-ใช้ Vitest ทั้ง frontend และ backend
+ต้องมี [Node.js 24](https://nodejs.org/) และ `npm`
 
 ```bash
-# รันเทสต์ Backend (CRUD, FTS Search, Satang Math, STRICT Mode)
+# Terminal 1: Backend API (port 3000)
 cd backend
-npm test
+npm install
+npm run dev
 
-# รันเทสต์ Frontend (Formatters, Analytics Helpers, Thai Date Utils)
+# Terminal 2: Frontend (port 5173, ส่ง /api ต่อไปที่ backend)
+cd frontend
+npm install
+npm run dev
+```
+
+### ข้อมูลตัวอย่าง
+
+```bash
+cd backend
+npm run seed:demo   # สร้าง cashflow_demo.db ข้างฐานข้อมูลจริง ไม่แตะข้อมูลจริง
+```
+
+ตั้ง `USE_DEMO_DB=true` ให้ API เปิดฐานข้อมูลตัวอย่าง และ `VITE_DEMO_MODE=true` เพื่อขึ้นป้ายโหมดสาธิต
+
+## เทสต์
+
+ใช้ Vitest ทั้ง frontend และ backend เทสต์คุมตัวเลขเงิน ข้อมูลที่บันทึก และการคำนวณวันที่ ไม่ได้คุมรายละเอียด UI ชุด frontend รันบน pool `vmThreads` จบในไม่ถึง 10 วินาที
+
+```bash
+# Backend: ใช้ DB_PATH ของแอป จึงต้องชี้ไปที่ไฟล์ชั่วคราวเสมอ
+cd backend
+DB_PATH=/tmp/test.db npm test
+
+# Frontend
 cd frontend
 npm test
 ```
 
-### ไฟล์เทสต์ (100+ tests)
-| ไฟล์ | ทดสอบอะไร |
-| :--- | :--- |
-| `transactionService.test.ts` (Backend) | Upsert, Delete, DeleteByMonth (index-friendly range), FTS5 Search, STRICT schema verification |
-| `formatters.test.ts` (Frontend) | Satang↔Baht conversion, `formatMoney`, Thai months/days, `hexToRgb`, Period-over-Period delta |
-| `analyticsHelpers.test.ts` (Frontend) | `createCategoryMap`, `extractYearMonth`, `generateCashflowMap` (income/expense/savings aggregation), `calculateDayTypeCounts` |
-| `ExpenseProportion.test.ts` (Frontend) | การคำนวณสัดส่วนรายจ่าย, การจำลองปิดหมวดหมู่, ลำดับการเรียง และการจัดสรรงบ |
-| `ActivityTimeline.test.ts` (Frontend) | การนับประเภทวัน, เกณฑ์ความเข้มของ heatmap, โหมด GitHub และโหมดปฏิทิน |
-| `exportUtils.test.ts` (Frontend) | การแปลงรายการเป็น CSV/JSON โดยไม่ติดตัวกรองบนหน้าจอ |
-| `datePickerHelpers.test.ts` (Frontend) | ขอบเขตวันที่, การแปลงปี พ.ศ./ค.ศ. และการอ่านวันที่ภาษาไทย |
-| `ledgerHelpers.test.ts` (Frontend) | การสร้าง pivot matrix ของตารางบัญชีแนวนอน และผลรวมรายวัน/รายหมวด |
-| `categoryIcons.test.ts` (Frontend) | ความถูกต้องของการแมปไอคอน Lucide 327 ตัว |
-| `categorySelectHelpers.test.ts` (Frontend) | การจัดกลุ่มหมวดหมู่ย่อยและการค้นหาหมวดหมู่ |
-| `guideUtils.test.ts` (Frontend) | ตัวช่วยของคู่มือนำเข้า และการตรวจโครงสร้างไฟล์ที่นำเข้า |
+`frontend/src/__tests__/App.smoke.test.tsx` และ `App.lite.smoke.test.tsx` เปิดทุกแท็บในแต่ละโหมดภาพรวมกับ API จำลอง
 
 ## ความปลอดภัย
 
 | ชั้น | ใช้อะไร | รายละเอียด |
 | :--- | :--- | :--- |
-| HTTP headers | `helmet v8.3.0` | กัน XSS, clickjacking, MIME sniffing (ปิด CSP ไว้เพราะกราฟใช้ inline) |
-| CORS | Origin whitelist | เฉพาะ `localhost:5173`, `127.0.0.1:5173`, `localhost:3000` และ override ได้ด้วย env `ALLOWED_ORIGINS` |
+| เครือข่าย | bind `127.0.0.1` | API ไม่มีล็อกอิน จึงเปิดได้เฉพาะเครื่องนี้ |
+| HTTP headers | helmet | กัน XSS, clickjacking, MIME sniffing (ปิด CSP ไว้เพราะกราฟใช้ inline) |
+| CORS | Origin whitelist | เฉพาะ `localhost` / `127.0.0.1` พอร์ต 5173, 5172 และ `localhost:3000` override ได้ด้วย env `ALLOWED_ORIGINS` |
 | ตรวจ input | Zod | ทั้ง mutation payload และ query parameter ผ่าน schema |
 | SQL injection | Parameterized queries | ทุก query ใช้ `db.prepare()` ไม่ต่อ string |
-| ความถูกต้องของข้อมูล | SQLite STRICT | บังคับชนิดข้อมูลที่ระดับ storage กัน type ถูกแปลงเงียบๆ |
+| ความถูกต้องของข้อมูล | SQLite STRICT, foreign keys, triggers | บังคับชนิดข้อมูลที่ระดับ storage และปฏิเสธการลบที่ทำให้ข้อมูลกำพร้า (409) |
 | การปิดเซิร์ฟเวอร์ | Graceful shutdown | ปิด HTTP → รอ request ค้าง → ปิด SQLite → ออก (timeout 5 วินาที) |
 
 ## License

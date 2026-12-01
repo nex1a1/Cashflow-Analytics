@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { computeCoreAnalytics, elapsedDatesOf } from '../analyticsAggregation';
+import { calculateHabitPulse, computeCoreAnalytics, elapsedDatesOf } from '../analyticsAggregation';
 import type { CashflowGroup, Category, TransactionDisplay } from '../../types';
 
 const groups: CashflowGroup[] = [
@@ -204,5 +204,39 @@ describe('computeCoreAnalytics — a year with months still ahead', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('calculateHabitPulse', () => {
+  const dates = ['2026-11-01', '2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06'];
+  const habit = { need: { '2026-11-01': 50 }, want: { '2026-11-04': 300, '2026-11-06': 9 } };
+  const small = { '2026-11-01': { count: 1, amount: 50 }, '2026-11-06': { count: 1, amount: 9 } };
+
+  it('counts no-spend days and the longest run up to today only', () => {
+    const p = calculateHabitPulse(habit, small, dates, '2026-11-05');
+    expect(p.pastDays).toBe(5);
+    expect(p.noSpendDays).toBe(3); // 2, 3, 5
+    expect(p.longestNoSpendRun).toBe(2);
+    expect(p.smallCount).toBe(1);
+    expect(p.smallAmount).toBe(50);
+    expect(p.habitTotal).toBe(350);
+  });
+
+  it('is empty before the period starts', () => {
+    const p = calculateHabitPulse(habit, small, dates, '2026-10-31');
+    expect(p).toMatchObject({ pastDays: 0, noSpendDays: 0, smallCount: 0 });
+  });
+});
+
+describe('calculateHabitPulse — lowest day', () => {
+  const dates = ['2026-11-01', '2026-11-02', '2026-11-03'];
+  const habit = { need: { '2026-11-01': 80, '2026-11-02': 40, '2026-11-03': 5 }, want: { '2026-11-02': 20 } };
+
+  it('picks the cheapest finished day, leaving today out', () => {
+    expect(calculateHabitPulse(habit, {}, dates, '2026-11-03').lowestDay).toEqual({ date: '2026-11-02', amount: 60 });
+  });
+
+  it('uses today when it is the only day so far', () => {
+    expect(calculateHabitPulse(habit, {}, dates, '2026-11-01').lowestDay).toEqual({ date: '2026-11-01', amount: 80 });
   });
 });

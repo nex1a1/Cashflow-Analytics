@@ -127,7 +127,7 @@ export const SummaryStrategic = memo(({ analytics, showSkeleton }: SummaryStrate
     totalIncome, totalSavings, netCashflow, savingsRate, showForecasting,
     dailyAvg, livingDailyAvg, foodPercentage, foodTotal, foodDailyAvg, foodPctOfIncome,
     foodWorkdayAvg, foodHolidayAvg, dailyWorkdayAvg, dailyHolidayAvg, maxFoodDayAmount,
-    wantTotal, needTotal, topWantCategories, billNeed, billWant, habitNeedSoFar, habitWantSoFar,
+    wantTotal, needTotal, topWantCategories, billNeed, billWant, habitNeedSoFar, habitWantSoFar, habitPulse,
     rentPercentage, rentTotal, rentSub, datesInPeriod, elapsedDays,
     subscriptionTotal, subscriptionPctOfIncome, subscriptionPercentage,
     subscriptionCount, topSubscriptionServices
@@ -252,11 +252,8 @@ export const SummaryStrategic = memo(({ analytics, showSkeleton }: SummaryStrate
               elapsedDays={days}
               periodDays={periodDays}
               dailyIncome={dailyIncome}
-              dailyNeed={dailyNeed}
-              dailyWant={dailyWant}
-              needParts={needParts}
-              wantParts={wantParts}
               dailySavings={totalSavings / periodDays}
+              habitPulse={habitPulse}
               showSkeleton={showSkeleton}
             />
           </div>

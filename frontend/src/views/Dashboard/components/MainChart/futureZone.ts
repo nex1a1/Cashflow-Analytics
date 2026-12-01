@@ -142,6 +142,10 @@ export const futureZonePlugin = {
       ctx.lineTo(px, chartArea.bottom);
       ctx.stroke();
       ctx.setLineDash([]);
+      // today's bar cut by the spike cap: its break and value tag sit where the badge would go, and the bold
+      // accent tick already marks today
+      const spike = chart.options?.plugins?.spikeCap;
+      if (spike?.cap && spike.totals?.[zone.currentIdx] > spike.cap) { ctx.restore(); return; }
       const text = zone.unit === 'month' ? 'เดือนนี้' : 'วันนี้';
       ctx.font = '600 11px Inter, "Bai Jamjuree", sans-serif';
       const w = ctx.measureText(text).width + 12;

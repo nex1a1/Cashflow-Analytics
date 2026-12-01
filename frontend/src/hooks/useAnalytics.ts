@@ -87,7 +87,7 @@ export default function useAnalytics({
       rentPercentage: core.pcts.rentPercentage,
       rentSub: core.totals.rentSub,
       needTotal: core.totals.fixed, wantTotal: core.totals.variable, elapsedDays: core.elapsedDays,
-      billNeed: core.billNeed, billWant: core.billWant, habitNeedSoFar: core.habitNeedSoFar, habitWantSoFar: core.habitWantSoFar,
+      billNeed: core.billNeed, billWant: core.billWant, habitNeedSoFar: core.habitNeedSoFar, habitWantSoFar: core.habitWantSoFar, habitPulse: core.habitPulse,
       globalMaxThreshold: core.globalMaxThreshold, datesInPeriod: core.datesInPeriod, filterPeriod, dayTypeCounts: core.dayTypeCounts,
       dailyAllMap: core.state.dailyAllMap,
       sortedMonthsKeys: core.sortedMonthsKeys, monthlyCatMap: core.state.monthlyCatMap, dailyCatMap: core.state.dailyCatMap,

@@ -4,6 +4,8 @@ export const STORAGE_KEYS = {
   CALENDAR_LEGEND_SORT: 'shark_calendar_legend_sort',
   /** JSON list of the Calendar legend sections folded shut (income / need / want / savings) */
   CALENDAR_LEGEND_COLLAPSED: 'shark_calendar_legend_collapsed',
+  /** Calendar legend: '1' = NEED and WANT in one รายจ่าย list (SAVE stays apart), otherwise split */
+  CALENDAR_LEGEND_COMBINED: 'shark_calendar_legend_combined',
   /** multi-month Calendar: colour the days by spend ('spend') or by day type ('type') */
   CALENDAR_PAINT: 'shark_calendar_paint',
   PERIOD_MODE: 'shark_period_mode',

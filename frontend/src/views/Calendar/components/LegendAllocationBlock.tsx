@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Folders, Coins, Eye, EyeOff, ChevronDown } from 'lucide-react';
+import { Folders, Coins, Eye, EyeOff, ChevronDown, ListCollapse } from 'lucide-react';
 import { formatBaht } from '../../../utils/formatters';
 import { hiddenKey } from '../utils/calendarAggregates';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
@@ -38,8 +38,7 @@ export interface AllocCatItem {
   groupOrder?: number;
   catOrder?: number;
   /** hidden from the calendar: the row stays, dimmed, so it can be shown again */
-  excluded?: boolean;
-}
+  excluded?: boolean;}
 
 export interface AllocationTotals {
   need: number;
@@ -69,7 +68,7 @@ export interface LegendAllocationBlockProps {
 }
 
 interface Section {
-  key: 'income' | 'need' | 'want' | 'savings';
+  key: 'income' | 'need' | 'want' | 'savings' | 'all';
   label: string;
   color: string;
   total: number;
@@ -98,6 +97,13 @@ const LegendAllocationBlock = React.memo(function LegendAllocationBlock({
     try { localStorage.setItem(STORAGE_KEYS.CALENDAR_LEGEND_COLLAPSED, JSON.stringify([...next])); } catch { /* not saved: fine */ }
     return next;
   });
+  const [combined, setCombined] = useState<boolean>(() => {
+    try { return localStorage.getItem(STORAGE_KEYS.CALENDAR_LEGEND_COMBINED) === '1'; } catch { return false; }
+  });
+  const toggleCombined = () => setCombined(prev => {
+    try { localStorage.setItem(STORAGE_KEYS.CALENDAR_LEGEND_COMBINED, prev ? '0' : '1'); } catch { /* not saved: fine */ }
+    return !prev;
+  });
 
   if (!sortedGroups || sortedGroups.length === 0) {
     return (
@@ -120,13 +126,28 @@ const LegendAllocationBlock = React.memo(function LegendAllocationBlock({
   if (legendSortMode === 'amount') incomeRows.sort((a, b) => b.amount - a.amount);
 
   const t = allocationTotals;
-  const sections: Section[] = [
-    { key: 'income', label: 'รายรับ', color: tc('income'), total: incomeRows.reduce((s, r) => s + (r.excluded ? 0 : r.amount), 0), rows: incomeRows },
-    { key: 'need', label: 'NEED', color: ALLOCATION_COLORS.need, total: t.need, pct: t.needPct, rows: t.needCats },
-    { key: 'want', label: 'WANT', color: ALLOCATION_COLORS.want, total: t.want, pct: t.wantPct, rows: t.wantCats },
-    { key: 'savings', label: 'SAVE', color: ALLOCATION_COLORS.savings, total: t.savings, pct: t.savingsPct, rows: t.savingsCats,
-      note: t.savingsOverLeftover ? 'ลงทุนมากกว่าเงินเหลือเดือนนี้ (ใช้เงินเก่า) ยอดด้านล่างจึงรวมเกินยอด SAVE' : undefined },
-  ];
+  const shownTotal = (rows: AllocCatItem[]) => rows.reduce((s, r) => s + (r.excluded ? 0 : r.amount), 0);
+  const incomeSection: Section = { key: 'income', label: 'รายรับ', color: tc('income'), total: shownTotal(incomeRows), rows: incomeRows };
+  const saveSection: Section = { key: 'savings', label: 'SAVE', color: ALLOCATION_COLORS.savings, total: t.savings, pct: t.savingsPct, rows: t.savingsCats,
+    note: t.savingsOverLeftover ? 'ลงทุนมากกว่าเงินเหลือเดือนนี้ (ใช้เงินเก่า) ยอดด้านล่างจึงรวมเกินยอด SAVE' : undefined };
+  let sections: Section[];
+  if (combined) {
+    // NEED + WANT in one list (รายจ่าย); SAVE is not spending, so it keeps its own section
+    const expenseRows: AllocCatItem[] = [...t.needCats, ...t.wantCats];
+    if (legendSortMode === 'amount') expenseRows.sort((a, b) => b.amount - a.amount);
+    sections = [
+      incomeSection,
+      { key: 'all', label: 'รายจ่าย', color: tc('expense'), total: t.need + t.want, pct: t.needPct + t.wantPct, rows: expenseRows },
+      saveSection,
+    ];
+  } else {
+    sections = [
+      incomeSection,
+      { key: 'need', label: 'NEED', color: ALLOCATION_COLORS.need, total: t.need, pct: t.needPct, rows: t.needCats },
+      { key: 'want', label: 'WANT', color: ALLOCATION_COLORS.want, total: t.want, pct: t.wantPct, rows: t.wantCats },
+      saveSection,
+    ];
+  }
   // ฐานของเปอร์เซ็นต์: รายรับ เมื่อมีเงินเหลือ (จำเป็น+ตามใจ+เงินเหลือ = รายรับ) · ไม่งั้นเป็นรายจ่ายรวม
   const basisLabel = t.savings > 0 ? 'สัดส่วนของรายรับ' : 'สัดส่วนของรายจ่าย';
   const hasExclusions = excludedCategoryIds.size > 0;
@@ -147,6 +168,17 @@ const LegendAllocationBlock = React.memo(function LegendAllocationBlock({
             แสดงทั้งหมด
           </button>
         )}
+        <button
+          type="button"
+          data-legend-combine
+          onClick={toggleCombined}
+          aria-pressed={combined}
+          aria-label="รวม NEED กับ WANT เป็นรายจ่ายเดียว"
+          title={combined ? 'กำลังรวมรายจ่าย · กดเพื่อแยก NEED / WANT' : 'รวม NEED กับ WANT เป็นรายจ่ายเดียว'}
+          className={`shrink-0 p-1 rounded-sm border border-line transition-colors cursor-pointer ${combined ? 'bg-accent text-on-accent' : 'bg-surface-elevated text-ink-muted hover:text-ink-display'}`}
+        >
+          <ListCollapse className="w-3.5 h-3.5" />
+        </button>
         <SortToggle value={legendSortMode} onChange={handleSetSortMode} />
       </div>
 

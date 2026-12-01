@@ -533,7 +533,14 @@ function accumulateExpenseItem(
   if (isNeed || isWant) {
     const side = isNeed ? 'need' : 'want';
     if (flags.isRent || flags.isSubscription) totals.bills[side] += amt;
-    else totals.habitDaily[side][isoDate] = (totals.habitDaily[side][isoDate] || 0) + amt;
+    else {
+      totals.habitDaily[side][isoDate] = (totals.habitDaily[side][isoDate] || 0) + amt;
+      if (amt > 0 && amt <= SMALL_SPEND_MAX) {
+        const day = totals.smallDaily[isoDate] ?? (totals.smallDaily[isoDate] = { count: 0, amount: 0 });
+        day.count += 1;
+        day.amount += amt;
+      }
+    }
   }
 
   if (checkExpenseFilterPass(isNeed, isWant, catId, catObj.name, opts)) {
@@ -723,6 +730,53 @@ export function elapsedDatesOf(datesInPeriod: string[], todayIso: string): strin
 }
 
 const sumOver = (map: Record<string, number>, dates: string[]) => dates.reduce((s, d) => s + (map[d] || 0), 0);
+
+/** A habit row at or under this (Baht, like every analytics amount) counts as a small spend. */
+export const SMALL_SPEND_MAX = 100;
+
+export interface HabitPulse {
+  /** Days up to today with no habit spend (bills and rows entered ahead don't count). */
+  noSpendDays: number;
+  /** Longest run of consecutive no-spend days. */
+  longestNoSpendRun: number;
+  /** Days the counts above were taken over. */
+  pastDays: number;
+  smallCount: number;
+  smallAmount: number;
+  /** All habit spend over the same days: the base of the small-spend share. */
+  habitTotal: number;
+  /** The cheapest finished day (today only when it is the first day): a fallback when no day was spend-free. */
+  lowestDay: { date: string; amount: number } | null;
+}
+
+/** No-spend days and small spends, over the period's days up to today only (none when it has not started). */
+export function calculateHabitPulse(
+  habitDaily: { need: Record<string, number>; want: Record<string, number> },
+  smallDaily: Record<string, { count: number; amount: number }>,
+  datesInPeriod: string[],
+  todayIso: string,
+): HabitPulse {
+  const past = datesInPeriod.filter(d => d <= todayIso);
+  let noSpendDays = 0, run = 0, longestNoSpendRun = 0, smallCount = 0, smallAmount = 0, habitTotal = 0;
+  let lowestDay: HabitPulse['lowestDay'] = null;
+  // Today is still running, so it competes for the lowest day only when no earlier day exists.
+  const finished = past.length > 1 ? past.filter(d => d < todayIso) : past;
+  past.forEach(d => {
+    const spent = (habitDaily.need[d] || 0) + (habitDaily.want[d] || 0);
+    habitTotal += spent;
+    if (finished.includes(d) && (!lowestDay || spent < lowestDay.amount)) lowestDay = { date: d, amount: spent };
+    if (spent <= 0) {
+      noSpendDays++;
+      run++;
+      longestNoSpendRun = Math.max(longestNoSpendRun, run);
+    } else {
+      run = 0;
+    }
+    smallCount += smallDaily[d]?.count ?? 0;
+    smallAmount += smallDaily[d]?.amount ?? 0;
+  });
+  return { noSpendDays, longestNoSpendRun, pastDays: past.length, smallCount, smallAmount, habitTotal, lowestDay };
+}
 
 /**
  * Per-day averages over the given dates only, summed from the per-date maps: rows entered ahead
@@ -982,6 +1036,8 @@ function createInitialAnalyticsState() {
     expenseDailyMap: {} as Record<string, number>, livingDailyMap: {} as Record<string, number>,
     bills: { need: 0, want: 0 },
     habitDaily: { need: {} as Record<string, number>, want: {} as Record<string, number> },
+    // Habit rows of SMALL_SPEND_MAX or less, by date.
+    smallDaily: {} as Record<string, { count: number; amount: number }>,
     dayOfWeekMap: { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 } as Record<number, number>
   };
 
@@ -1321,6 +1377,7 @@ export function computeCoreAnalytics({
     billNeed: totals.bills.need, billWant: totals.bills.want,
     habitNeedSoFar: sumOver(totals.habitDaily.need, elapsedDates),
     habitWantSoFar: sumOver(totals.habitDaily.want, elapsedDates),
+    habitPulse: calculateHabitPulse(totals.habitDaily, totals.smallDaily, datesInPeriod, stateRef.todayIso),
     useBackendTotals,
   };
 }
