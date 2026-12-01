@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useCallback, useRef, useEffect, memo } from 'react';
-import { Settings2, Info, Coins, Wallet, PiggyBank, Feather } from 'lucide-react';
+import { Settings2, Info, Coins, Wallet, PiggyBank, Feather, Hourglass } from 'lucide-react';
 import { Category, CashflowGroup, DayType, TransactionDisplay } from '../../types';
 
 import OrphanWarningBanner from './components/OrphanWarningBanner';
@@ -41,6 +41,8 @@ export interface SettingsViewProps {
   triggerToast?: (msg: string, type?: string) => void;
   portfolioEnabled?: boolean;
   onPortfolioEnabledChange?: (on: boolean) => void;
+  countdownEnabled?: boolean;
+  onCountdownEnabledChange?: (on: boolean) => void;
   /** หน้าภาพรวมแบบ Lite (Kakeibo เป็นหน้าแรก, ไม่มี Dashboard) */
   liteOverview?: boolean;
   onLiteOverviewChange?: (on: boolean) => void;
@@ -59,6 +61,7 @@ const SettingsView = memo(function SettingsView({
   handleAddDayType, handleDeleteDayType, handleMoveDayType,
   triggerToast,
   portfolioEnabled = true, onPortfolioEnabledChange,
+  countdownEnabled = true, onCountdownEnabledChange,
   liteOverview = false, onLiteOverviewChange,
   shadeStrength = DEFAULT_SHADE_STRENGTH, onShadePreview, onShadeSave,
 }: SettingsViewProps) {
@@ -270,6 +273,11 @@ const SettingsView = memo(function SettingsView({
           {onPortfolioEnabledChange && (
             <TabToggleRow icon={SAVINGS_ICON} title="พอร์ตลงทุน" enabled={portfolioEnabled} onChange={onPortfolioEnabledChange}
               onText='แสดงแท็บ "พอร์ตลงทุน" และสรุปพอร์ตในหน้าภาพรวม' offText="ซ่อนไว้ ข้อมูลสินทรัพย์และรายการซื้อขายยังอยู่ครบ" />
+          )}
+
+          {onCountdownEnabledChange && (
+            <TabToggleRow icon={<Hourglass className="w-4 h-4" />} title="นับวัน" enabled={countdownEnabled} onChange={onCountdownEnabledChange}
+              onText='แสดงแท็บ "นับวัน" (วันหมดอายุ วันต่ออายุ วันสำคัญ)' offText="ซ่อนไว้ รายการที่นับไว้ยังอยู่ครบ" />
           )}
 
           {onLiteOverviewChange && (

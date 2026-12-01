@@ -10,6 +10,7 @@ import * as groupController from '../controllers/groupController';
 import * as dayTypeController from '../controllers/dayTypeController';
 import * as analyticsController from '../controllers/analyticsController';
 import * as assetController from '../controllers/assetController';
+import * as countdownController from '../controllers/countdownController';
 
 // Investment portfolio (assets, valuation, price cache)
 router.get('/portfolio', assetController.getPortfolio);
@@ -33,6 +34,11 @@ router.delete('/transactions/month/:isoMonth', transactionController.deleteMonth
 // Calendar
 router.get('/calendar', calendarController.getAllCalendarDays);
 router.post('/calendar', calendarController.upsertCalendarDay);
+
+// Countdowns (นับวัน)
+router.get('/countdowns', countdownController.getAllCountdowns);
+router.post('/countdowns', countdownController.upsertCountdown);
+router.delete('/countdowns/:id', countdownController.deleteCountdown);
 
 // Day Types
 router.get('/day-types', dayTypeController.getAllDayTypes);

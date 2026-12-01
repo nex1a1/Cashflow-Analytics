@@ -14,12 +14,14 @@ import {
     PricePreview,
     AssetKind
 } from '../types';
+import type { CountdownEvent } from '../utils/countdown';
 
 const CATEGORIES_API_URL = API_URL.replace('/transactions', '/categories');
 const GROUPS_API_URL = API_URL.replace('/transactions', '/groups');
 const DAY_TYPES_API_URL = API_URL.replace('/transactions', '/day-types');
 const ANALYTICS_API_URL = API_URL.replace('/transactions', '/analytics');
 const PORTFOLIO_API_URL = API_URL.replace('/transactions', '/portfolio');
+const COUNTDOWNS_API_URL = API_URL.replace('/transactions', '/countdowns');
 const ASSETS_API_URL = API_URL.replace('/transactions', '/assets');
 const PRICES_REFRESH_API_URL = API_URL.replace('/transactions', '/prices/refresh');
 const PRICES_PREVIEW_API_URL = API_URL.replace('/transactions', '/prices/preview');
@@ -107,6 +109,12 @@ export const groupService = {
     getAll: () => request<CashflowGroup[]>(GROUPS_API_URL),
     save: (group: Partial<CashflowGroup>) => postJson<{ success: boolean }>(GROUPS_API_URL, group),
     deleteById: (id: string) => del(`${GROUPS_API_URL}/${id}`)
+};
+
+export const countdownService = {
+    getAll: () => request<CountdownEvent[]>(COUNTDOWNS_API_URL),
+    save: (event: CountdownEvent) => postJson<{ success: boolean }>(COUNTDOWNS_API_URL, event),
+    deleteById: (id: string) => del(`${COUNTDOWNS_API_URL}/${id}`)
 };
 
 export const portfolioService = {

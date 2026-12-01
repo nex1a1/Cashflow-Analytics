@@ -2,7 +2,7 @@ import React from 'react';
 import {
   BarChart3, ClipboardList, Download,
   FileSpreadsheet, Settings, CalendarPlus, Zap,
-  Calendar as CalendarIcon, HelpCircle, PiggyBank,
+  Calendar as CalendarIcon, HelpCircle, PiggyBank, Hourglass,
 } from 'lucide-react';
 import sharkWhite from '../../assets/images/shark-white.svg';
 import PeriodPicker from './PeriodPicker';
@@ -15,6 +15,7 @@ export interface AppHeaderProps {
   activeTab: string;
   setActiveTab: (tab: string) => void;
   portfolioEnabled?: boolean;
+  countdownEnabled?: boolean;
   filterPeriod: string;
   setFilterPeriod: (period: string) => void;
   groupedOptions: GroupedOptions;
@@ -31,6 +32,7 @@ const TABS = [
   { id: 'insights', label: 'ภาพรวม',          icon: BarChart3 },
   { id: 'calendar', label: 'ปฏิทิน',           icon: CalendarIcon },
   { id: 'ledger',   label: 'ฐานข้อมูลบัญชี',    icon: ClipboardList },
+  { id: 'countdown', label: 'นับวัน',           icon: Hourglass },
   { id: 'portfolio', label: 'พอร์ตลงทุน',       icon: PiggyBank },
   { id: 'settings', label: 'ตั้งค่าระบบ',       icon: Settings },
 ];
@@ -67,6 +69,7 @@ export default function AppHeader({
   dbStatus, transactionCount,
   activeTab, setActiveTab,
   portfolioEnabled = true,
+  countdownEnabled = true,
   filterPeriod, setFilterPeriod,
   groupedOptions,
   isProcessing,
@@ -168,7 +171,7 @@ export default function AppHeader({
       {/* ── Sub Header (Tab Navigation & Context Actions - Folder/Terminal Tabs) ── */}
       <div className="sticky top-0 z-30 flex flex-col md:flex-row justify-between items-stretch px-4 md:px-6 border-b border-line bg-surface-hover shadow-lg">
         <div className="flex w-full md:w-auto overflow-x-auto items-stretch" style={{ scrollbarWidth: 'none' }}>
-          {TABS.filter(t => portfolioEnabled || t.id !== 'portfolio').map(({ id, label, icon: Icon }) => {
+          {TABS.filter(t => (portfolioEnabled || t.id !== 'portfolio') && (countdownEnabled || t.id !== 'countdown')).map(({ id, label, icon: Icon }) => {
             const isActive = activeTab === id;
             return (
               <React.Fragment key={id}>

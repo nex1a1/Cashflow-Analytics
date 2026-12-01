@@ -9,5 +9,7 @@ export const STORAGE_KEYS = {
   /** multi-month Calendar: colour the days by spend ('spend') or by day type ('type') */
   CALENDAR_PAINT: 'shark_calendar_paint',
   PERIOD_MODE: 'shark_period_mode',
+  /** นับวัน: 'widget' (สี่เหลี่ยมจัตุรัส, ค่าเริ่มต้น) | 'table' */
+  COUNTDOWN_LAYOUT: 'shark_countdown_layout',
   RANGE_ORDER: 'shark_range_order', // ตารางหลายเดือน: 'newest' (ล่าสุดบน) | 'oldest' (ล่าสุดล่าง)
 } as const;

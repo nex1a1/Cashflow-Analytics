@@ -41,6 +41,7 @@ vi.mock('@/services/api', () => ({
   settingsService: { getAll: ok({ portfolio_enabled: true }), save: ok({ success: true }) },
   categoryService: { getAll: ok(DATA.categories), save: ok({ success: true }), deleteById: ok({ success: true }) },
   groupService: { getAll: ok(DATA.groups), save: ok({ success: true }), deleteById: ok({ success: true }) },
+  countdownService: { getAll: ok([]), save: ok({ success: true }), deleteById: ok({ success: true }) },
   portfolioService: {
     get: ok({ assets: [], totals: { cost: 0, marketValue: 0, unrealized: 0, realized: 0, bought: 0, unpricedCount: 0, unpricedCost: 0, oldestPriceAt: null }, generalSavings: 0, history: [] }),
     refreshPrices: ok({ results: [] }), saveAsset: ok({ success: true, id: 'a' }), deleteAsset: ok({ success: true }),
@@ -83,7 +84,7 @@ describe('App (smoke)', () => {
     expect(document.body.textContent).toContain('ทั้งหมด');
     // what each tab must show from the mocked database (full mode has no Kakeibo tab: Kakeibo is the Lite overview)
     const expected: Record<string, string> = {
-      'ภาพรวม': '30,000.00', 'ปฏิทิน': 'ตุลาคม', 'ฐานข้อมูลบัญชี': '+฿30,000.00', 'พอร์ตลงทุน': 'พอร์ต', 'ตั้งค่าระบบ': 'ค่ากิน',
+      'ภาพรวม': '30,000.00', 'ปฏิทิน': 'ตุลาคม', 'นับวัน': 'ยังไม่มีวันที่นับ', 'ฐานข้อมูลบัญชี': '+฿30,000.00', 'พอร์ตลงทุน': 'พอร์ต', 'ตั้งค่าระบบ': 'ค่ากิน',
     };
     for (const [label, text] of Object.entries(expected)) {
       const t = tab(label);

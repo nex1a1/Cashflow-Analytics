@@ -41,6 +41,7 @@ vi.mock('@/services/api', () => ({
   settingsService: { getAll: ok({ portfolio_enabled: true, overview_mode: 'lite' }), save: ok({ success: true }) },
   categoryService: { getAll: ok(DATA.categories), save: ok({ success: true }), deleteById: ok({ success: true }) },
   groupService: { getAll: ok(DATA.groups), save: ok({ success: true }), deleteById: ok({ success: true }) },
+  countdownService: { getAll: ok([]), save: ok({ success: true }), deleteById: ok({ success: true }) },
   portfolioService: {
     get: ok({ assets: [], totals: { cost: 0, marketValue: 0, unrealized: 0, realized: 0, bought: 0, unpricedCount: 0, unpricedCost: 0, oldestPriceAt: null }, generalSavings: 0, history: [] }),
     refreshPrices: ok({ results: [] }), saveAsset: ok({ success: true, id: 'a' }), deleteAsset: ok({ success: true }),

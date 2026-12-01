@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import { VIEWS_SQL } from './views';
 import {
   migrateTablesToStrict, clearIncomeAllocation, promoteSavingsGroups, ensureInvestmentSchema,
-  ensureCalendarNoteIcon, verifyTableColumns, runSubscriptionMigration,
+  ensureCalendarNoteIcon, ensureCountdownSchema, verifyTableColumns, runSubscriptionMigration,
 } from './migrations';
 
 interface DayTypeInput {
@@ -31,6 +31,7 @@ export const initSchema = (): void => {
   promoteSavingsGroups();
   ensureInvestmentSchema();
   ensureCalendarNoteIcon();
+  ensureCountdownSchema();
 
   // ล้างตารางที่เลิกใช้งานแล้วจากฟีเจอร์เก่าที่ถูกถอดออก (Purge deprecated tables)
   db.exec(`

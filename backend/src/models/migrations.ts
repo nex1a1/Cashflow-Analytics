@@ -226,6 +226,32 @@ export const ensureCalendarNoteIcon = (database: Database.Database = db): void =
 };
 
 /**
+ * แท็บนับวัน: วันสำคัญ / วันหมดอายุ / วันต่ออายุ (idempotent, รันทุกครั้งที่เปิดระบบ — DB เดิมที่ verified แล้วก็ได้ตารางนี้)
+ * date = วันตั้งต้น (ISO); repeat 'monthly' / 'yearly' หมุนไปรอบถัดไปฝั่ง frontend — เก็บแค่วันตั้งต้น ไม่เขียนทับ
+ */
+export const ensureCountdownSchema = (database: Database.Database = db): void => {
+  database.exec(`
+    CREATE TABLE IF NOT EXISTS countdown_events (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      date TEXT NOT NULL,
+      repeat TEXT NOT NULL DEFAULT 'none' CHECK(repeat IN ('none', 'monthly', 'yearly')),
+      icon TEXT,
+      color TEXT,
+      note TEXT,
+      pinned INTEGER NOT NULL DEFAULT 0 CHECK(pinned IN (0, 1)),
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    ) STRICT;
+  `);
+  // ตารางที่สร้างก่อนมีสีต่อรายการ
+  const cols = (database.prepare('PRAGMA table_info(countdown_events)').all() as { name: string }[]).map(c => c.name);
+  if (!cols.includes('color')) {
+    database.exec('ALTER TABLE countdown_events ADD COLUMN color TEXT');
+    log.info('schema', 'เพิ่มคอลัมน์ color ในตารางนับวัน (countdown_events) เรียบร้อย');
+  }
+};
+
+/**
  * ระบบลงทุน: ตาราง assets / price_cache + คอลัมน์ซื้อขายใน transactions (idempotent, รันทุกครั้งที่เปิดระบบ)
  * แถวขาย = amount เก็บค่าสัมบูรณ์ + trade_side='sell' (ฝั่ง API แปลงเป็นค่าลบ)
  */

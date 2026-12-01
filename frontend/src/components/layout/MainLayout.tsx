@@ -21,6 +21,7 @@ const loaders = {
   settings: () => import('../../views/Settings'),
   portfolio: () => import('../../views/Portfolio'),
   kakeibo: () => import('../../views/Kakeibo'),
+  countdown: () => import('../../views/Countdown'),
   batchAdd: () => import('../modals/BatchAddModal/index'),
   export: () => import('../modals/ExportModal'),
   importGuide: () => import('../modals/ImportGuideModal'),
@@ -32,6 +33,7 @@ const LedgerView = lazy(loaders.ledger);
 const SettingsView = lazy(loaders.settings);
 const PortfolioView = lazy(loaders.portfolio);
 const KakeiboView = lazy(loaders.kakeibo);
+const CountdownView = lazy(loaders.countdown);
 const BatchAddModal = lazy(loaders.batchAdd);
 const ExportModal = lazy(loaders.export);
 const ImportGuideModal = lazy(loaders.importGuide);
@@ -52,6 +54,7 @@ function useOpenedOnce(open: boolean) {
 export default function MainLayout() {
   const { toast, showToast: triggerToast } = useToast();
   const [portfolioEnabled, updatePortfolioEnabled] = useJsonSetting('portfolio_enabled', parseEnabled);
+  const [countdownEnabled, updateCountdownEnabled] = useJsonSetting('countdown_enabled', parseEnabled);
   const [overviewMode, updateOverviewMode, overviewModeReady] = useJsonSetting('overview_mode', parseOverviewMode);
   const lite = overviewMode === 'lite';
 
@@ -101,13 +104,13 @@ export default function MainLayout() {
 
   // แท็บที่ไม่มีแล้วค้างใน storage (ภาษี, Kakeibo แยก — ตอนนี้ Kakeibo คือหน้าภาพรวมโหมด Lite) หรือปิดพอร์ตขณะเปิดอยู่ → กลับไปหน้าภาพรวม
   useEffect(() => {
-    if (activeTab === 'tax' || activeTab === 'kakeibo' || (!portfolioEnabled && activeTab === 'portfolio')) setActiveTab('insights');
-  }, [portfolioEnabled, activeTab, setActiveTab]);
+    if (activeTab === 'tax' || activeTab === 'kakeibo' || (!portfolioEnabled && activeTab === 'portfolio') || (!countdownEnabled && activeTab === 'countdown')) setActiveTab('insights');
+  }, [portfolioEnabled, countdownEnabled, activeTab, setActiveTab]);
 
   useEffect(() => {
     if (!overviewModeReady) return; // wait for the saved mode: Lite must not pull the Dashboard chunk
     const prefetch = () => Object.entries(loaders).forEach(([name, load]) => {
-      if (name === (lite ? 'dashboard' : 'kakeibo') || (!portfolioEnabled && name === 'portfolio')) return; // views that are off
+      if (name === (lite ? 'dashboard' : 'kakeibo') || (!portfolioEnabled && name === 'portfolio') || (!countdownEnabled && name === 'countdown')) return; // views that are off
       void load().catch(() => {});
     });
     if (typeof requestIdleCallback === 'function') {
@@ -116,7 +119,7 @@ export default function MainLayout() {
     }
     const id = setTimeout(prefetch, 1000);
     return () => clearTimeout(id);
-  }, [overviewModeReady, lite, portfolioEnabled]);
+  }, [overviewModeReady, lite, portfolioEnabled, countdownEnabled]);
 
   const addOpened = useOpenedOnce(showAddModal);
   const exportOpened = useOpenedOnce(showExportModal);
@@ -142,6 +145,7 @@ export default function MainLayout() {
           activeTab={activeTab}
           setActiveTab={setActiveTab}
           portfolioEnabled={portfolioEnabled}
+          countdownEnabled={countdownEnabled}
           filterPeriod={filterPeriod}
           setFilterPeriod={setFilterPeriod}
           groupedOptions={groupedOptions}
@@ -247,6 +251,12 @@ export default function MainLayout() {
               </div>
             )}
 
+            {activeTab === 'countdown' && countdownEnabled && (
+              <div key="countdown">
+                <CountdownView />
+              </div>
+            )}
+
             {activeTab === 'portfolio' && portfolioEnabled && (
               <div key="portfolio">
                 <PortfolioView />
@@ -277,6 +287,8 @@ export default function MainLayout() {
                   triggerToast={triggerToast}
                   portfolioEnabled={portfolioEnabled}
                   onPortfolioEnabledChange={(on) => { void updatePortfolioEnabled(() => on); }}
+                  countdownEnabled={countdownEnabled}
+                  onCountdownEnabledChange={(on) => { void updateCountdownEnabled(() => on); }}
                   liteOverview={lite}
                   onLiteOverviewChange={(on) => { void updateOverviewMode(() => (on ? 'lite' : 'full')); }}
                   shadeStrength={categoryShadeStrength}
