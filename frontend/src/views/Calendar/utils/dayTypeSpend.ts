@@ -1,6 +1,5 @@
 import { DayType } from '../../../types';
-import { parseDateStrToObj } from '../../../utils/dateHelpers';
-import { resolveDefaultDayTypeId } from './calendarPeriodHelpers';
+import { dayTypeOfDate } from './calendarPeriodHelpers';
 
 const toSatang = (baht: number) => Math.round(baht * 100) / 100;
 
@@ -32,8 +31,7 @@ export function averageSpendByDayType(
   let days = 0;
   for (const iso of dates) {
     if (iso > today) break;
-    const dow = parseDateStrToObj(iso).getDay();
-    const type = dayTypes[iso] || resolveDefaultDayTypeId(dayTypeConfig, dow === 0 || dow === 6) || '';
+    const type = dayTypeOfDate(iso, dayTypes, dayTypeConfig) || '';
     const exp = expByDate[iso] ?? 0;
     sum[type] = (sum[type] ?? 0) + exp;
     count[type] = (count[type] ?? 0) + 1;

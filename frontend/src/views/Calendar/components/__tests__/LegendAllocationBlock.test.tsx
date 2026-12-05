@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
-import LegendAllocationBlock, { LegendAllocationBlockProps, LegendGroupItem, AllocationTotals } from '../LegendAllocationBlock';
+import LegendAllocationBlock, { LegendAllocationBlockProps, LegendGroupItem, AllocationTotals, mergeByCategory } from '../LegendAllocationBlock';
 import { click } from '@/test-utils/dom';
 
 let root: Root | null = null;
@@ -20,7 +20,7 @@ const ALLOC: AllocationTotals = {
   needCats: [{ id: 'rent', name: 'ค่าเช่า', groupName: 'บ้าน', amount: 3000, color: '#111111' }],
   wantCats: [{ id: 'fun', name: 'หนัง', groupName: 'บันเทิง', amount: 1000, color: '#222222' }],
   savingsCats: [
-    { name: 'ยังไม่ได้ใช้', groupName: 'กระแสเงินสด', amount: 5500, color: '#00AA00' },
+    { name: 'เงินเก็บ', groupName: 'กระแสเงินสด', amount: 5500, color: '#00AA00' },
     { id: 'gold', name: 'ทอง', groupName: 'ลงทุน', amount: 500, color: '#AAAA00' },
   ],
 };
@@ -83,4 +83,17 @@ describe('LegendAllocationBlock — hiding from the calendar', () => {
     expect(p.setCategoriesHidden).toHaveBeenLastCalledWith(['gold'], false);
   });
 
+});
+
+describe('mergeByCategory (รวมรายจ่าย)', () => {
+  it('adds a category split over NEED and WANT into one row that hides both parts', () => {
+    const rows = mergeByCategory([
+      { id: 'food:need', catId: 'food', name: 'อาหาร', groupName: 'g', amount: 43600, color: '#111111' },
+      { id: 'rent:need', catId: 'rent', name: 'ค่าเช่า', groupName: 'g', amount: 450000, color: '#111111', excluded: true },
+      { id: 'food:want', catId: 'food', name: 'อาหาร', groupName: 'g', amount: 66800, color: '#111111', excluded: true },
+    ]);
+    expect(rows.map(r => r.name)).toEqual(['อาหาร', 'ค่าเช่า']);
+    expect(rows[0]).toMatchObject({ amount: 110400, ids: ['food:need', 'food:want'], excluded: false });
+    expect(rows[1]).toMatchObject({ amount: 450000, excluded: true });
+  });
 });

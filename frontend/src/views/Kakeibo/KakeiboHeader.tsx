@@ -3,6 +3,7 @@ import { Target } from 'lucide-react';
 import { BUDGET_RULES } from '@/constants/budgetRules';
 import { formatBaht, formatThaiDayMonth as day } from '@/utils/formatters';
 import { goalResult, type GoalVerdict, type KakeiboSummary } from '@/utils/kakeibo';
+import { pctText } from './split';
 
 const baht = (satang: number) => formatBaht(satang / 100);
 
@@ -46,7 +47,7 @@ const KakeiboHeader = memo(function KakeiboHeader({ periodLabel, summary: s, act
         </p>
         <span className="text-[11px] text-ink-body">
           {s.income > 0
-            ? <>{hasPlan ? 'ตามแผน' : 'ตอนนี้'}เหลือ <span className="font-mono tabular-nums text-ink-display">{baht(s.left)} ({pct}%)</span> จากเป้า <span className="font-mono tabular-nums">{baht(s.goal)}</span></>
+            ? <>{hasPlan ? 'ตามแผน' : 'ตอนนี้'}เหลือ <span className="font-mono tabular-nums text-ink-display">{baht(s.left)} ({pctText(pct)})</span> จากเป้า <span className="font-mono tabular-nums">{baht(s.goal)}</span></>
             : <>รายจ่าย <span className="font-mono tabular-nums text-ink-display">{baht(s.expense)}</span></>}
         </span>
       </div>

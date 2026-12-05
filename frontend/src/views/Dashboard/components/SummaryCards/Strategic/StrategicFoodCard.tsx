@@ -10,6 +10,12 @@ import { StrategicCardShell } from './StrategicCardShell';
 interface FoodCardProps {
   foodDailyAvg: number;
   foodTotal: number;
+  /** Food dated after today: in foodTotal, not in foodDailyAvg. */
+  foodAhead?: number;
+  /** Days foodDailyAvg was divided by (the days passed). */
+  foodDays?: number;
+  /** The period is still running: show how the daily average was worked out. */
+  showAvgMath?: boolean;
   foodPercentage: number | string;
   foodPctOfIncome: number | string;
   foodWorkdayAvg: number;
@@ -23,6 +29,9 @@ const tone = CARD_TONES.food;
 export const StrategicFoodCard = memo(({
   foodDailyAvg,
   foodTotal,
+  foodAhead = 0,
+  foodDays = 1,
+  showAvgMath = false,
   foodPercentage,
   foodPctOfIncome,
   foodWorkdayAvg,
@@ -69,6 +78,12 @@ export const StrategicFoodCard = memo(({
             <span>เฉลี่ย <span className="text-ink-soft font-semibold">{formatBaht(foodDailyAvg)}</span>/วัน</span>
             <span>ทำงาน {formatBaht(foodWorkdayAvg)} · หยุด {formatBaht(foodHolidayAvg)}</span>
           </div>
+          {showAvgMath && foodTotal > 0 && (
+            <div className="text-[11px] text-ink-muted tabular-nums leading-none">
+              = {formatBaht(foodDailyAvg * foodDays)} ÷ {foodDays} วันที่ผ่านไป
+              {foodAhead > 0 && <> · ไม่นับที่ลงล่วงหน้า {formatBaht(foodAhead)}</>}
+            </div>
+          )}
         </RuleHero>
       )}
     </StrategicCardShell>

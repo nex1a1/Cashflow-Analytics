@@ -41,10 +41,12 @@ interface Props {
 const RangeOverview = memo(function RangeOverview({ rows, period, categories, groups, getFilterLabel, onOpenUnit, current, children }: Props) {
   const [mode, setMode] = useState<Mode>('split');
   // ล่าสุดบน (ค่าเริ่มต้น) หรือล่าสุดล่าง — จำไว้ข้ามการเปิดแอป
-  const [order, setOrder] = useState<Order>(() => (localStorage.getItem(STORAGE_KEYS.RANGE_ORDER) === 'oldest' ? 'oldest' : 'newest'));
+  const [order, setOrder] = useState<Order>(() => {
+    try { return localStorage.getItem(STORAGE_KEYS.RANGE_ORDER) === 'oldest' ? 'oldest' : 'newest'; } catch { return 'newest'; }
+  });
   const flipOrder = () => setOrder((prev) => {
     const next = prev === 'newest' ? 'oldest' : 'newest';
-    localStorage.setItem(STORAGE_KEYS.RANGE_ORDER, next);
+    try { localStorage.setItem(STORAGE_KEYS.RANGE_ORDER, next); } catch { /* not saved: fine */ }
     return next;
   });
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());

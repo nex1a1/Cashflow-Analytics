@@ -56,7 +56,7 @@ describe('CalendarDayCell "+N" popover', () => {
     open(props({ data: data(items) }));
     const li = [...popover()!.querySelectorAll('li')].find(l => l.textContent!.includes('ขายทอง'))!;
     expect(li.lastElementChild!.textContent).toBe('−500.00');
-    expect(li.lastElementChild!.classList.contains('text-income')).toBe(true);
+    expect(li.lastElementChild!.classList.contains('text-savings')).toBe(true);
   });
 
 });

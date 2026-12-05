@@ -70,7 +70,7 @@ export default function useAnalytics({
       netCashflow: core.netCashflow, savingsRate: core.savingsRate, chartTotal: core.chartTotal, numMonths: core.numMonths,
       sortedCats: core.sortedCats,
       dailyAvg: core.adjustedDailyAvg, livingDailyAvg: core.livingDailyAvg,
-      foodTotal: core.totals.food, foodDailyAvg: core.adjustedFoodDailyAvg,
+      foodTotal: core.totals.food, foodDailyAvg: core.adjustedFoodDailyAvg, foodAhead: core.foodAhead,
       foodPercentage: core.pcts.foodPercentage,
       foodPctOfIncome: core.pcts.foodPctOfIncome,
       foodWorkdayAvg: core.foodWorkdayAvg, foodHolidayAvg: core.foodHolidayAvg,

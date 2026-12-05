@@ -1375,6 +1375,10 @@ export function computeCoreAnalytics({
     allocationEvolution,
     adjustedDailyAvg, livingDailyAvg, adjustedFoodDailyAvg, elapsedDays,
     billNeed: totals.bills.need, billWant: totals.bills.want,
+    // Food dated after today (entered ahead): in the period total, not in the per-day average.
+    foodAhead: elapsedDates.length === datesInPeriod.length
+      ? 0
+      : sumOver(totals.foodDailyMap, datesInPeriod.filter(d => d > stateRef.todayIso)),
     habitNeedSoFar: sumOver(totals.habitDaily.need, elapsedDates),
     habitWantSoFar: sumOver(totals.habitDaily.want, elapsedDates),
     habitPulse: calculateHabitPulse(totals.habitDaily, totals.smallDaily, datesInPeriod, stateRef.todayIso),

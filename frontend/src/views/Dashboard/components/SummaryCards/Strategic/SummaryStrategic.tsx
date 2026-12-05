@@ -125,7 +125,7 @@ export const SummaryStrategic = memo(({ analytics, showSkeleton }: SummaryStrate
 
   const {
     totalIncome, totalSavings, netCashflow, savingsRate, showForecasting,
-    dailyAvg, livingDailyAvg, foodPercentage, foodTotal, foodDailyAvg, foodPctOfIncome,
+    dailyAvg, livingDailyAvg, foodPercentage, foodTotal, foodDailyAvg, foodAhead, foodPctOfIncome,
     foodWorkdayAvg, foodHolidayAvg, dailyWorkdayAvg, dailyHolidayAvg, maxFoodDayAmount,
     wantTotal, needTotal, topWantCategories, billNeed, billWant, habitNeedSoFar, habitWantSoFar, habitPulse,
     rentPercentage, rentTotal, rentSub, datesInPeriod, elapsedDays,
@@ -227,6 +227,9 @@ export const SummaryStrategic = memo(({ analytics, showSkeleton }: SummaryStrate
             <div className="grid grid-cols-1 md:grid-cols-2 auto-rows-fr gap-px bg-line flex-1">
               <StrategicFoodCard
                 foodDailyAvg={foodDailyAvg}
+                foodAhead={foodAhead}
+                foodDays={days}
+                showAvgMath={days < periodDays}
                 foodTotal={foodTotal}
                 foodPercentage={foodPercentage}
                 foodPctOfIncome={foodPctOfIncome}

@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, type CSSProperties } from 'react';
 import { Pin, Repeat } from 'lucide-react';
 import CategoryGlyph from '@/components/shared/CategoryGlyph';
 import { readable } from '@/constants/theme';
@@ -11,13 +11,26 @@ export const SOON_DAYS = 7;
 export const countTone = (days: number) =>
   days === 0 ? 'text-accent-ink' : days < 0 ? 'text-ink-body' : days <= SOON_DAYS ? 'text-warn' : 'text-ink-display';
 
-/** the event's colour as a soft wash from the top-left corner; neutral events get a faint light wash */
-export const tileWash = (c: string | null) =>
-  c ? `linear-gradient(155deg, ${c}4d 0%, ${c}1f 40%, ${c}00 78%)` : 'linear-gradient(155deg, rgb(var(--overlay) / 0.07) 0%, rgb(var(--overlay) / 0) 60%)';
+/**
+ * Colour on a tile means urgency, not the event: today gets the accent, upcoming within SOON_DAYS a warn border,
+ * everything else stays a plain surface. The event's own colour lives only in its icon plate.
+ */
+export const urgencyBorder = (days: number): { className: string; style?: CSSProperties } =>
+  days === 0 ? { className: 'tint-border', style: { ['--tint-border-color' as string]: 'rgb(var(--accent))' } }
+    : days > 0 && days <= SOON_DAYS ? { className: 'tint-border', style: { ['--tint-border-color' as string]: 'rgb(var(--warn))' } }
+      : { className: 'border-line' };
 
 /** big icon plate: the colour at low strength behind a glyph inked in the colour itself (made readable) */
-export function IconPlate({ event, box, size }: { event: CountdownEvent; box: string; size: number }) {
+export function IconPlate({ event, box, size, onAccent = false }: { event: CountdownEvent; box: string; size: number; onAccent?: boolean }) {
   const c = event.color;
+  if (onAccent) {
+    return (
+      <span className={`shrink-0 ${box} flex items-center justify-center border tint-border bg-on-accent/15`}
+        style={{ ['--tint-border-color' as string]: 'rgb(var(--on-accent) / 0.35)' }}>
+        <CategoryGlyph icon={event.icon ?? 'calendar'} color="rgb(var(--on-accent))" size={size} />
+      </span>
+    );
+  }
   return (
     <span className={`shrink-0 ${box} flex items-center justify-center border ${c ? 'tint-border' : 'border-line bg-canvas'}`}
       style={c ? { ['--tint-border-color' as string]: `${c}59`, backgroundColor: `${c}2e` } : undefined}>
@@ -27,35 +40,39 @@ export function IconPlate({ event, box, size }: { event: CountdownEvent; box: st
 }
 
 /**
- * One square, dark phone-widget style: the event's colour washes down from the corner and inks a large icon plate,
- * the title sits under it, and the day count anchors the bottom-left.
+ * One square, flat tile: the event's colour inks only the icon plate, the title sits under it, and the day count
+ * anchors the bottom-left. Today's tile is a solid accent fill; the next SOON_DAYS get a warn border.
  */
 function Widget({ row, selected, onEdit }: { row: CountdownRow; selected: boolean; onEdit: () => void }) {
   const { event, status } = row;
-  const c = event.color;
+  const isToday = status.days === 0;
   const round = roundLabel(row);
-  const label = `${event.title} · ${formatLongDate(status.target)} · ${status.days === 0 ? 'วันนี้' : status.days > 0 ? `อีก ${status.days} วัน` : `ผ่านมา ${-status.days} วัน`}`;
+  const label = `${event.title} · ${formatLongDate(status.target)} · ${isToday ? 'วันนี้' : status.days > 0 ? `อีก ${status.days} วัน` : `ผ่านมา ${-status.days} วัน`}`;
+  const edge = urgencyBorder(status.days);
+  const body = isToday ? 'text-on-accent/85' : 'text-ink-body';
+  const muted = isToday ? 'text-on-accent/70' : 'text-ink-muted';
 
   return (
     <li className="aspect-square">
       <button type="button" onClick={onEdit} aria-label={`แก้ไข ${label}`} aria-current={selected || undefined}
-        style={{ backgroundImage: tileWash(c), ...(c ? { ['--tint-border-color' as string]: `${c}40` } : {}) }}
-        className={`h-full w-full flex flex-col p-3.5 text-left bg-surface hover:bg-surface-hover border ${c ? 'tint-border' : 'border-line'} transition-colors overflow-x-clip ${
-          selected ? 'outline-2 -outline-offset-2 outline-accent-ink' : ''}`}>
+        style={edge.style}
+        className={`h-full w-full flex flex-col p-3.5 text-left border ${edge.className} transition-colors overflow-x-clip ${
+          isToday ? 'bg-accent hover:bg-accent-active' : 'bg-surface hover:bg-surface-hover'} ${
+          selected ? `outline-2 -outline-offset-2 ${isToday ? 'outline-on-accent' : 'outline-accent-ink'}` : ''}`}>
         <span className="flex items-start justify-between gap-2">
-          <IconPlate event={event} box="w-12 h-12" size={26} />
-          <span className="flex items-center gap-1.5 pt-0.5 text-ink-muted">
+          <IconPlate event={event} box="w-12 h-12" size={26} onAccent={isToday} />
+          <span className={`flex items-center gap-1.5 pt-0.5 ${muted}`}>
             {event.repeat !== 'none' && <Repeat className="w-3.5 h-3.5" aria-label={event.repeat === 'yearly' ? 'ทุกปี' : 'ทุกเดือน'} />}
             {event.pinned && <Pin className="w-3.5 h-3.5" aria-label="ปักหมุด" />}
           </span>
         </span>
 
         {/* two lines max; leading-normal leaves room for Thai vowels and tone marks above and below */}
-        <span className="mt-2.5 text-[13px] font-bold leading-normal text-ink-display line-clamp-2">{event.title}</span>
+        <span className={`mt-2.5 text-[13px] font-bold leading-normal line-clamp-2 ${isToday ? 'text-on-accent' : 'text-ink-display'}`}>{event.title}</span>
 
         <span className="mt-auto flex flex-col">
-          {status.days === 0 ? (
-            <span className="text-4xl font-black leading-none text-accent-ink">วันนี้</span>
+          {isToday ? (
+            <span className="text-4xl font-black leading-none text-on-accent">วันนี้</span>
           ) : (
             <span className="inline-flex items-baseline gap-1.5">
               <span className="text-[11px] font-bold text-ink-body">{status.days > 0 ? 'อีก' : 'ผ่านมา'}</span>
@@ -65,9 +82,9 @@ function Widget({ row, selected, onEdit }: { row: CountdownRow; selected: boolea
               <span className="text-xs font-bold text-ink-body">วัน</span>
             </span>
           )}
-          <span className="mt-1.5 text-[11px] text-ink-body leading-tight whitespace-nowrap overflow-x-clip text-ellipsis">
+          <span className={`mt-1.5 text-[11px] leading-tight whitespace-nowrap overflow-x-clip text-ellipsis ${body}`}>
             <span className="tabular-nums">{formatLongDate(status.target)}</span>
-            {round && <span className="text-ink-muted"> · {round}</span>}
+            {round && <span className={muted}> · {round}</span>}
           </span>
         </span>
       </button>

@@ -18,50 +18,11 @@ export function shortTxLabel(text: string): string {
 }
 
 /**
- * A row name in a day cell: the full name while it fits, the name without its brackets only when it doesn't
- * ("KATSUYA [ฟอร์จูนทาวน์]" stays whole in a wide cell), then … if even that is too long. An invisible copy of
- * the full name is measured against the room the row gives it, again whenever either changes width.
+ * Whether `full` fits the box: an invisible probe of the full text is measured against the box's width, again
+ * whenever either resizes (the probe changes when the web font finishes loading). Always true when there's no
+ * shorter form to fall back to.
  */
-function FitLabel({ text: raw, className }: { text: string; className: string }) {
-  const text = raw.trim();
-  const boxRef = useRef<HTMLSpanElement>(null);
-  const probeRef = useRef<HTMLSpanElement>(null);
-  const short = shortTxLabel(text);
-  const [fits, setFits] = useState(true);
-  useLayoutEffect(() => {
-    const box = boxRef.current;
-    const probe = probeRef.current;
-    if (short === text || !box || !probe || typeof ResizeObserver === 'undefined') return;
-    const check = () => setFits(probe.offsetWidth <= box.clientWidth);
-    check();
-    // the probe too: its width changes when the web font finishes loading, the box's doesn't
-    const ro = new ResizeObserver(check);
-    ro.observe(box);
-    ro.observe(probe);
-    let live = true;
-    document.fonts?.ready.then(() => { if (live) check(); });
-    return () => { live = false; ro.disconnect(); };
-  }, [text, short]);
-  return (
-    <span ref={boxRef} className={`relative ${className}`}>
-      {fits ? text : short}
-      {short !== text && (
-        <span ref={probeRef} aria-hidden="true" className="absolute left-0 top-0 invisible whitespace-nowrap">{text}</span>
-      )}
-    </span>
-  );
-}
-
-/** "+฿25.1k" — the day's income total when the full amount doesn't fit beside the expense total */
-const compactBaht = (baht: number): string => (baht >= 1000 ? `฿${(baht / 1000).toFixed(1)}k` : formatBahtShort(baht));
-
-/**
- * The income total on the cell's summary line: the full amount while it fits in the room the expense total
- * leaves, "฿25.1k" when it doesn't (exact amount in title), so the line never wraps. Same probe as FitLabel.
- */
-function FitIncome({ baht }: { baht: number }) {
-  const full = `+${formatBahtShort(baht)}`;
-  const short = `+${compactBaht(baht)}`;
+function useFits(full: string, short: string) {
   const boxRef = useRef<HTMLSpanElement>(null);
   const probeRef = useRef<HTMLSpanElement>(null);
   const [fits, setFits] = useState(true);
@@ -78,6 +39,39 @@ function FitIncome({ baht }: { baht: number }) {
     document.fonts?.ready.then(() => { if (live) check(); });
     return () => { live = false; ro.disconnect(); };
   }, [full, short]);
+  return { boxRef, probeRef, fits };
+}
+
+/**
+ * A row name in a day cell: the full name while it fits, the name without its brackets only when it doesn't
+ * ("KATSUYA [ฟอร์จูนทาวน์]" stays whole in a wide cell), then … if even that is too long. An invisible copy of
+ * the full name is measured against the room the row gives it (useFits).
+ */
+function FitLabel({ text: raw, className }: { text: string; className: string }) {
+  const text = raw.trim();
+  const short = shortTxLabel(text);
+  const { boxRef, probeRef, fits } = useFits(text, short);
+  return (
+    <span ref={boxRef} className={`relative ${className}`}>
+      {fits ? text : short}
+      {short !== text && (
+        <span ref={probeRef} aria-hidden="true" className="absolute left-0 top-0 invisible whitespace-nowrap">{text}</span>
+      )}
+    </span>
+  );
+}
+
+/** "+฿25.1k" — the day's income total when the full amount doesn't fit beside the expense total */
+const compactBaht = (baht: number): string => (baht >= 1000 ? `฿${(baht / 1000).toFixed(1)}k` : formatBahtShort(baht));
+
+/**
+ * The income total on the cell's summary line: the full amount while it fits in the room the expense total
+ * leaves, "฿25.1k" when it doesn't (exact amount in title), so the line never wraps.
+ */
+function FitIncome({ baht }: { baht: number }) {
+  const full = `+${formatBahtShort(baht)}`;
+  const short = `+${compactBaht(baht)}`;
+  const { boxRef, probeRef, fits } = useFits(full, short);
   return (
     <span ref={boxRef} title={fits ? undefined : full} className="relative min-w-0 flex-1 text-right overflow-x-clip">
       {fits ? full : short}
@@ -354,7 +348,7 @@ const CalendarDayCell = memo(function CalendarDayCell({
               <li key={`${inc ? 'i' : 'e'}_${tx.id}`} className="flex items-center gap-2 px-3 py-1.5 text-xs">
                 <span className="w-[3px] h-3.5 shrink-0" style={{ backgroundColor: tx._catObj?.color || tc(inc ? 'income' : 'gray-300') }} />
                 <span className="flex-1 min-w-0 truncate text-ink-soft" title={tx.description || tx.category}>{tx.description || tx.category}</span>
-                <span className={`shrink-0 font-bold tabular-nums ${inc || tx.group_type === 'savings' ? 'text-income' : 'text-expense'}`}>
+                <span className={`shrink-0 font-bold tabular-nums ${inc ? 'text-income' : tx.group_type === 'savings' ? 'text-savings' : 'text-expense'}`}>
                   {inc ? '+' : ''}{formatMoney(tx.amount)}
                 </span>
               </li>

@@ -35,7 +35,8 @@ describe('SpendingCalendar — hover card', () => {
   const row = (date: string, category_id: string, amount: number) => ({ date, amount, group_type: 'expense', category_id, category: category_id });
 
   it('compares the day with the period average, marks plan days, and closes when the pointer leaves', () => {
-    mount({ rows: [row('2026-10-20', 'c-food', 3100)] }); // 3,100 over 31 days = ฿100/day
+    // average = days so far (1–14 Oct): 1,400 / 14 = ฿100/day; the planned 20 Oct row is left out of it
+    mount({ rows: [row('2026-10-02', 'c-food', 1400), row('2026-10-20', 'c-food', 3100)] });
     over(day('2026-10-20'));
     expect(card()!.textContent).toContain('ล่วงหน้า');
     expect(card()!.textContent).toContain('รายจ่ายที่ลงไว้');

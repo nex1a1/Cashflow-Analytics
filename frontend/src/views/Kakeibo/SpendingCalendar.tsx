@@ -113,9 +113,11 @@ const SpendingCalendar = memo(function SpendingCalendar({ rows, period, dayTypes
   const weeks = useMemo(() => weeksOf(datesInPeriod), [datesInPeriod]);
   const typeById = useMemo(() => new Map(dayTypeConfig.map((t) => [t.id, t])), [dayTypeConfig]);
   const catById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
-  const avgPerDay = useMemo(
-    () => (datesInPeriod.length ? Object.values(dailyExpenses).reduce((n, v) => n + v, 0) / datesInPeriod.length : 0),
-    [dailyExpenses, datesInPeriod]);
+  // days so far only, like the Calendar tab's daily average: days still to come (and their planned rows) would skew it
+  const avgPerDay = useMemo(() => {
+    const past = datesInPeriod.filter((d) => d <= today);
+    return past.length ? past.reduce((n, d) => n + (dailyExpenses[d] ?? 0), 0) / past.length : 0;
+  }, [dailyExpenses, datesInPeriod, today]);
 
   // การ์ดวางด้วยพิกัดจอ: เลื่อนหน้าแล้วตำแหน่งเก่าผิด จึงปิดทันที
   const cardOpen = hover !== null;

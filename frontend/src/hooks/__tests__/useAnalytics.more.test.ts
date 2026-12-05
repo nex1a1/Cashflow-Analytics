@@ -142,6 +142,24 @@ describe('rent and food', () => {
     expect(a.foodTotal).toBe(70);
   });
 
+  it('food dated after today stays in the total but not in the per-day average', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 8, 9, 12)); // 9 days of September have passed
+    const a = month([
+      tx('1', '2026-09-03', 'c_food', 900),
+      tx('2', '2026-09-20', 'c_food', 270), // entered ahead
+    ]);
+    expect(a.foodTotal).toBe(1170);
+    expect(a.foodDailyAvg).toBeCloseTo(900 / 9);
+    expect(a.foodAhead).toBe(270);
+  });
+
+  it('a finished month has nothing ahead', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 10, 9, 12));
+    expect(month([tx('1', '2026-09-20', 'c_food', 270)]).foodAhead).toBe(0);
+  });
+
   it('no spending: percentages are 0, no busiest day', () => {
     const a = month([tx('i', '2026-09-25', 'c_inc', 1000)]);
     expect(a.foodPercentage).toBe(0);

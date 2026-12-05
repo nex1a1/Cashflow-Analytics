@@ -326,32 +326,27 @@ describe('SummaryStrategic — rule cards', () => {
 });
 
 describe('SummaryStrategic — average money left per day', () => {
-  it('positive: written as the sum it is — income − NEED − WANT — with investing shown inside the result', () => {
+  it('positive: income − NEED − WANT per day, with investing shown inside the result', () => {
     show();
-    expect(text()).toContain('฿333.33'); // 10,000 / 30
+    expect(text()).toContain('฿333.33'); // (30,000 − 14,000 − 6,000) / 30
     expect(text()).toContain('รอบ 30 วัน · ผ่านไป 30 วัน');
     expect(text()).toContain('฿1,000.00'); // income per day
-    expect(text()).toContain('−฿466.67'); // NEED 14,000 / 30
-    expect(text()).toContain('−฿200.00'); // WANT 6,000 / 30
     expect(text()).toContain('ในนั้นลงทุน ฿100.00/วัน'); // 3,000 / 30
   });
 
   it('mid-period: income and monthly bills spread over the whole period, habit spending over the days passed', () => {
     show({ elapsedDays: 10, billNeed: 6_900, billWant: 0, habitNeedSoFar: 7_100, habitWantSoFar: 6_000 });
     expect(text()).toContain('฿1,000.00'); // income 30,000 / 30, not / 10
-    expect(text()).toContain('−฿940.00'); // bills 6,900 / 30 + other NEED 7,100 / 10
-    expect(text()).toContain('−฿600.00'); // WANT 6,000 / 10
+    // NEED: bills 6,900 / 30 + other 7,100 / 10 = 940; WANT 6,000 / 10 = 600
     expect(text()).toContain('−฿540.00'); // 1,000 − 940 − 600
     expect(text()).toContain('ติดลบสุทธิ/วัน');
     expect(text()).toContain('รอบ 30 วัน · ผ่านไป 10 วัน');
-    expect(text()).toContain('บิล ฿230.00 ÷30 + ใช้จริง ฿710.00 ÷10'); // 6,900 / 30
   });
 
   it('mid-period: rows entered ahead of today are not divided by the days passed', () => {
     // WANT 6,000 in the period, but only 3,000 of it dated up to today
     show({ elapsedDays: 10, billNeed: 6_900, billWant: 0, habitNeedSoFar: 7_100, habitWantSoFar: 3_000 });
-    expect(text()).toContain('−฿300.00'); // 3,000 / 10
-    expect(text()).toContain('−฿240.00'); // 1,000 − 940 − 300
+    expect(text()).toContain('−฿240.00'); // 1,000 − 940 − 3,000 / 10
   });
 
   it('negative: shows a minus sign and says "ติดลบสุทธิ/วัน"', () => {

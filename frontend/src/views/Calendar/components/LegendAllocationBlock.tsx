@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Folders, Coins, Eye, EyeOff, ChevronDown, ListCollapse } from 'lucide-react';
+import { Folders, Coins, Eye, EyeOff, ChevronDown, ListCollapse, RotateCcw } from 'lucide-react';
 import { formatBaht } from '../../../utils/formatters';
 import { hiddenKey } from '../utils/calendarAggregates';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
@@ -29,8 +29,12 @@ export interface LegendGroupItem {
 }
 
 export interface AllocCatItem {
-  /** the row's hide key, hiddenKey(category, section); missing on a summary row (the leftover "ยังไม่ได้ใช้") */
+  /** the row's hide key, hiddenKey(category, section); missing on a summary row (the leftover "เงินเก็บ") */
   id?: string;
+  /** the category behind the row: in the combined list its NEED and WANT rows become one */
+  catId?: string;
+  /** a merged row's hide keys (NEED + WANT parts): it hides or shows them together */
+  ids?: string[];
   name: string;
   groupName: string;
   amount: number;
@@ -133,11 +137,17 @@ const LegendAllocationBlock = React.memo(function LegendAllocationBlock({
   let sections: Section[];
   if (combined) {
     // NEED + WANT in one list (รายจ่าย); SAVE is not spending, so it keeps its own section
-    const expenseRows: AllocCatItem[] = [...t.needCats, ...t.wantCats];
+    const expenseRows = mergeByCategory([...t.needCats, ...t.wantCats]);
+    // NEED and WANT each arrive sorted, but one after the other: sort the joined list again
     if (legendSortMode === 'amount') expenseRows.sort((a, b) => b.amount - a.amount);
+    else expenseRows.sort((a, b) => (a.groupOrder ?? 9999) - (b.groupOrder ?? 9999)
+      || (a.catOrder ?? 9999) - (b.catOrder ?? 9999)
+      || a.name.localeCompare(b.name, 'th'));
     sections = [
       incomeSection,
-      { key: 'all', label: 'รายจ่าย', color: tc('expense'), total: t.need + t.want, pct: t.needPct + t.wantPct, rows: expenseRows },
+      { key: 'all', label: 'รายจ่าย', color: tc('expense'), total: t.need + t.want,
+        // rounded once: needPct + wantPct can be off by one
+        pct: t.totalExpense > 0 ? Math.round(((t.need + t.want) / t.totalExpense) * 100) : 0, rows: expenseRows },
       saveSection,
     ];
   } else {
@@ -150,22 +160,24 @@ const LegendAllocationBlock = React.memo(function LegendAllocationBlock({
   }
   // ฐานของเปอร์เซ็นต์: รายรับ เมื่อมีเงินเหลือ (จำเป็น+ตามใจ+เงินเหลือ = รายรับ) · ไม่งั้นเป็นรายจ่ายรวม
   const basisLabel = t.savings > 0 ? 'สัดส่วนของรายรับ' : 'สัดส่วนของรายจ่าย';
-  const hasExclusions = excludedCategoryIds.size > 0;
+  // only rows this period has: a category hidden in another month doesn't count here
+  const hasExclusions = sections.some((sec) => sec.rows.some((r) => r.excluded));
 
   return (
     // fills the column above the summary; the list scrolls when it is longer than the calendar, the header stays
     <div className="flex-1 min-h-0 flex flex-col bg-surface rounded-none border border-line select-none">
       <div className="shrink-0 flex items-center gap-2 px-4 py-2.5 border-b border-line">
-        <span className="text-[13px] font-black text-ink-display whitespace-nowrap shrink-0">หมวดหมู่</span>
-        {/* one line always: the basis note gives way (… with the full text on hover) when "แสดงทั้งหมด" needs the room */}
-        <span className="flex-1 min-w-0 truncate text-[11px] text-ink-muted" title={`% = ${basisLabel}`}>· % = {basisLabel}</span>
+        {/* the % basis lives in each section header's tooltip, so the header row stays icons only */}
+        <span className="flex-1 min-w-0 text-[13px] font-black text-ink-display whitespace-nowrap">หมวดหมู่</span>
         {hasExclusions && (
           <button
             type="button"
             onClick={() => toggleCategory('CLEAR_ALL')}
-            className="m-pop-in px-2.5 py-0.5 text-[11px] font-black whitespace-nowrap rounded-pill border border-accent-ink bg-accent/10 text-accent-ink hover:bg-accent/20 transition-colors cursor-pointer shrink-0"
+            aria-label="แสดงทั้งหมด"
+            title="แสดงหมวดหมู่ที่ซ่อนไว้ทั้งหมด"
+            className="m-pop-in shrink-0 p-1 rounded-sm border border-line bg-surface-elevated text-accent-ink hover:bg-surface-hover transition-colors cursor-pointer"
           >
-            แสดงทั้งหมด
+            <RotateCcw className="w-3.5 h-3.5" />
           </button>
         )}
         <button
@@ -173,11 +185,12 @@ const LegendAllocationBlock = React.memo(function LegendAllocationBlock({
           data-legend-combine
           onClick={toggleCombined}
           aria-pressed={combined}
-          aria-label="รวม NEED กับ WANT เป็นรายจ่ายเดียว"
-          title={combined ? 'กำลังรวมรายจ่าย · กดเพื่อแยก NEED / WANT' : 'รวม NEED กับ WANT เป็นรายจ่ายเดียว'}
-          className={`shrink-0 p-1 rounded-sm border border-line transition-colors cursor-pointer ${combined ? 'bg-accent text-on-accent' : 'bg-surface-elevated text-ink-muted hover:text-ink-display'}`}
+          aria-label="รวมรายจ่าย (NEED + WANT)"
+          title={combined ? 'รวมรายจ่ายอยู่ · กดเพื่อแยก NEED / WANT' : 'รวมรายจ่าย: NEED + WANT เป็นรายการเดียว'}
+          className={`shrink-0 flex items-center gap-1 px-2 py-1 rounded-sm border border-line transition-colors cursor-pointer ${combined ? 'bg-accent text-on-accent' : 'bg-surface-elevated text-ink-muted hover:text-ink-display'}`}
         >
           <ListCollapse className="w-3.5 h-3.5" />
+          <span className="text-[11px] font-bold leading-none whitespace-nowrap">รวมรายจ่าย</span>
         </button>
         <SortToggle value={legendSortMode} onChange={handleSetSortMode} />
       </div>
@@ -189,6 +202,7 @@ const LegendAllocationBlock = React.memo(function LegendAllocationBlock({
             section={sec}
             collapsed={collapsed.has(sec.key)}
             onToggleCollapsed={() => toggleCollapsed(sec.key)}
+            basisLabel={basisLabel}
             toggleCategory={toggleCategory}
             setCategoriesHidden={setCategoriesHidden}
           />
@@ -225,18 +239,24 @@ function SortToggle({ value, onChange }: { value: 'structure' | 'amount'; onChan
   );
 }
 
-function LegendSection({ section, collapsed, onToggleCollapsed, toggleCategory, setCategoriesHidden }: {
+function LegendSection({ section, collapsed, onToggleCollapsed, basisLabel, toggleCategory, setCategoriesHidden }: {
   section: Section;
+  /** what the section's % is a share of, shown in the header tooltip */
+  basisLabel: string;
   /** rows folded away: the header, total and share bar stay */
   collapsed: boolean;
   onToggleCollapsed: () => void;
   toggleCategory: (catId: string) => void;
   setCategoriesHidden: (catIds: string[], hidden: boolean) => void;
 }) {
-  const ids = [...new Set(section.rows.flatMap(r => (r.id ? [r.id] : [])))];
+  const ids = [...new Set(section.rows.flatMap(rowIds))];
   // a section counts as shown while any of its categories is: one click hides them all, the next shows them all
   const anyShown = section.rows.some(r => r.id && !r.excluded);
   const sectionOff = ids.length > 0 && !anyShown;
+  const headTitle = [
+    section.pct !== undefined ? `${section.pct}% = ${basisLabel}` : null,
+    ids.length === 0 ? null : anyShown ? `กดเพื่อซ่อน ${section.label} ทั้งหมดในปฏิทิน` : `กดเพื่อแสดง ${section.label} ทั้งหมดในปฏิทิน`,
+  ].filter(Boolean).join(' · ') || undefined;
 
   return (
     <div data-section={section.key} className="px-4 py-2.5 flex flex-col gap-1.5">
@@ -259,7 +279,7 @@ function LegendSection({ section, collapsed, onToggleCollapsed, toggleCategory, 
         data-section-head
         disabled={ids.length === 0}
         onClick={() => setCategoriesHidden(ids, anyShown)}
-        title={ids.length === 0 ? undefined : anyShown ? `ซ่อน ${section.label} ทั้งหมดในปฏิทิน` : `แสดง ${section.label} ทั้งหมดในปฏิทิน`}
+        title={headTitle}
         className={`group/head flex-1 min-w-0 flex items-center justify-between gap-2 text-left cursor-pointer disabled:cursor-default ${sectionOff ? 'opacity-40' : ''}`}
       >
         <span className="flex items-center gap-1.5 text-[12px] font-black text-ink-display">
@@ -295,7 +315,7 @@ function LegendSection({ section, collapsed, onToggleCollapsed, toggleCategory, 
                   type="button"
                   data-cat-row
                   aria-pressed={!row.excluded}
-                  onClick={() => toggleCategory(row.id!)}
+                  onClick={() => (row.ids ? setCategoriesHidden(row.ids, !row.excluded) : toggleCategory(row.id!))}
                   title={`${row.name} (${row.groupName}) · ${row.excluded ? 'กดเพื่อแสดงในปฏิทิน' : 'กดเพื่อซ่อนจากปฏิทิน'}`}
                   className={`flex items-center gap-2 w-full py-[3px] text-left cursor-pointer hover:bg-surface-hover ${row.excluded ? 'opacity-35' : ''}`}
                 >
@@ -312,6 +332,33 @@ function LegendSection({ section, collapsed, onToggleCollapsed, toggleCategory, 
       )}
     </div>
   );
+}
+
+/** A row's hide keys: a merged row carries both parts, a plain row its own, a summary row none. */
+function rowIds(r: AllocCatItem): string[] {
+  return r.ids ?? (r.id ? [r.id] : []);
+}
+
+/**
+ * One row per category: a category split over NEED and WANT (row-level allocation) adds up into one row, kept where
+ * its first part stood. It counts as hidden only when every part is; a click hides (or shows) all its parts.
+ */
+export function mergeByCategory(rows: AllocCatItem[]): AllocCatItem[] {
+  const out: AllocCatItem[] = [];
+  const byCat = new Map<string, AllocCatItem>();
+  for (const r of rows) {
+    const prev = r.catId ? byCat.get(r.catId) : undefined;
+    if (!prev) {
+      const copy = { ...r };
+      if (r.catId) byCat.set(r.catId, copy);
+      out.push(copy);
+      continue;
+    }
+    prev.ids = [...rowIds(prev), ...rowIds(r)];
+    prev.amount += r.amount;
+    prev.excluded = !!prev.excluded && !!r.excluded;
+  }
+  return out;
 }
 
 function RowBody({ row }: { row: AllocCatItem }) {

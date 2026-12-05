@@ -123,6 +123,8 @@ export interface SummaryAnalytics {
   foodPercentage: number | string;
   foodTotal: number;
   foodDailyAvg: number;
+  /** Food dated after today: counted in foodTotal, left out of foodDailyAvg. */
+  foodAhead?: number;
   foodPctOfIncome: number | string;
   foodWorkdayAvg: number;
   foodHolidayAvg: number;

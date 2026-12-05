@@ -8,7 +8,7 @@ import MultiPeriodGrid from './components/MultiPeriodGrid';
 import PeriodSummaryBlock from './components/PeriodSummaryBlock';
 import { averageSpendByDayType } from './utils/dayTypeSpend';
 import { periodUnitKeys, summarizeUnit } from './utils/periodUnits';
-import { resolveDefaultDayTypeId, THAI_MONTHS } from './utils/calendarPeriodHelpers';
+import { dayTypeOfDate, THAI_MONTHS } from './utils/calendarPeriodHelpers';
 import { processCalendarTransaction, hiddenKey, CalendarDayData, CalendarTotals, CategoryAllocationAmount } from './utils/calendarAggregates';
 import { periodUnitDates, parseDateStrToObj } from '../../utils/dateHelpers';
 import { isCyclePeriod, isSingleUnitPeriod, stripCycle, toCycleKey, monthKeyOf, CYCLE_PREFIX, cycleLabel, cycleRangeLabel } from '../../utils/payCycle';
@@ -58,11 +58,13 @@ function CalendarView({
 }: CalendarViewProps) {
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [excludedCategoryIds, setExcludedCategoryIds] = useState<Set<string>>(new Set());
-  const [legendSortMode, setLegendSortMode] = useState<'structure' | 'amount'>(() => (localStorage.getItem(STORAGE_KEYS.CALENDAR_LEGEND_SORT) as 'structure' | 'amount') || 'structure');
+  const [legendSortMode, setLegendSortMode] = useState<'structure' | 'amount'>(() => {
+    try { return localStorage.getItem(STORAGE_KEYS.CALENDAR_LEGEND_SORT) === 'amount' ? 'amount' : 'structure'; } catch { return 'structure'; }
+  });
 
   const handleSetSortMode = useCallback((mode: 'structure' | 'amount') => {
     setLegendSortMode(mode);
-    localStorage.setItem(STORAGE_KEYS.CALENDAR_LEGEND_SORT, mode);
+    try { localStorage.setItem(STORAGE_KEYS.CALENDAR_LEGEND_SORT, mode); } catch { /* not saved: fine */ }
   }, []);
 
   /** Hides (or shows) a whole set at once: a NEED / WANT / SAVE / income section of the legend. */
@@ -188,10 +190,7 @@ function CalendarView({
   // day type of every date: marked, or the weekday / weekend default
   const typeOn = useMemo(() => {
     const map: Record<string, string> = {};
-    for (const iso of periodDates) {
-      const dow = parseDateStrToObj(iso).getDay();
-      map[iso] = dayTypes[iso] || resolveDefaultDayTypeId(dayTypeConfig, dow === 0 || dow === 6) || '';
-    }
+    for (const iso of periodDates) map[iso] = dayTypeOfDate(iso, dayTypes, dayTypeConfig) || '';
     return map;
   }, [periodDates, dayTypes, dayTypeConfig]);
 
@@ -203,15 +202,9 @@ function CalendarView({
 
   const dayTypeCounts = useMemo(() => {
     const counts: Record<string, number> = {};
-    for (const dateStr of periodDates) {
-      const dow = parseDateStrToObj(dateStr).getDay();
-      const isWeekend = dow === 0 || dow === 6;
-      const def = resolveDefaultDayTypeId(dayTypeConfig, isWeekend);
-      const cur = dayTypes[dateStr] || def;
-      if (cur) counts[cur] = (counts[cur] || 0) + 1;
-    }
+    for (const type of Object.values(typeOn)) if (type) counts[type] = (counts[type] || 0) + 1;
     return counts;
-  }, [dayTypes, periodDates, dayTypeConfig]);
+  }, [typeOn]);
 
   // Grouped active categories with totals for the current month
   const groupedLegendData = useMemo(() => {
@@ -345,7 +338,7 @@ function CalendarView({
         // one row per category and section: hiding food under WANT leaves food under NEED shown
         const rowOf = (section: 'need' | 'want' | 'savings', amount: number): AllocCatItem => {
           const id = hiddenKey(cat.id, section);
-          return { ...base, id, amount, excluded: excludedCategoryIds.has(id) };
+          return { ...base, id, catId: cat.id, amount, excluded: excludedCategoryIds.has(id) };
         };
         if (allocs.need > 0) needCats.push(rowOf('need', allocs.need));
         if (allocs.want > 0) wantCats.push(rowOf('want', allocs.want));
@@ -364,7 +357,7 @@ function CalendarView({
     const savingsOverLeftover = investedListed > netSavingsActual;
     if (!savingsOverLeftover && netSavingsActual > investedListed) {
       savingsCats.push({
-        name: 'ยังไม่ได้ใช้',
+        name: 'เงินเก็บ',
         groupName: 'กระแสเงินสด',
         amount: netSavingsActual - investedListed,
         color: tc('income'),
@@ -405,12 +398,24 @@ function CalendarView({
     };
   }, [groupedLegendData, fullCatAllocAmounts, monthInc, monthExp, monthNeed, monthWant, excludedCategoryIds, legendSortMode]);
 
+  // hidden rows stay hidden across periods; the badge counts only the ones this period has
+  const hiddenCount = useMemo(() => {
+    const present = new Set<string>();
+    for (const r of [...allocationTotals.needCats, ...allocationTotals.wantCats, ...allocationTotals.savingsCats]) if (r.id) present.add(r.id);
+    for (const { groupObj, categories: cats } of groupedLegendData.sortedGroups) {
+      if (groupObj.type === 'income') for (const c of cats) present.add(hiddenKey(c.id, 'income'));
+    }
+    let n = 0;
+    for (const key of excludedCategoryIds) if (present.has(key)) n++;
+    return n;
+  }, [allocationTotals, groupedLegendData, excludedCategoryIds]);
+
   const openUnit = useCallback((key: string) => setFilterPeriod((isCycle ? CYCLE_PREFIX : '') + key), [setFilterPeriod, isCycle]);
 
   const monthNet = monthInc - monthExp;
   const daySpend = useMemo(
-    () => averageSpendByDayType(periodDates, today, expOn, dayTypes, dayTypeConfig),
-    [periodDates, today, expOn, dayTypes, dayTypeConfig],
+    () => averageSpendByDayType(periodDates, today, expOn, typeOn, dayTypeConfig),
+    [periodDates, today, expOn, typeOn, dayTypeConfig],
   );
 
   let content: React.ReactNode = null;
@@ -429,7 +434,7 @@ function CalendarView({
             dayTypeConfig={dayTypeConfig}
             onSelectDate={setSelectedDate}
             onOpenUnit={openUnit}
-            hiddenCount={excludedCategoryIds.size}
+            hiddenCount={hiddenCount}
             showAllCategories={() => toggleCategory('CLEAR_ALL')}
             rowsPending={rowsPending}
             loading={unitsLoading}
@@ -448,7 +453,7 @@ function CalendarView({
           handleDayTypeChange={handleDayTypeChange}
           onSelectDate={setSelectedDate}
           handleOpenAddModal={handleOpenAddModal}
-          excludedCategoryIds={excludedCategoryIds}
+          hiddenCount={hiddenCount}
           toggleCategory={toggleCategory}
           maxDailyExpense={maxDailyExpense}
           rowsPending={rowsPending}

@@ -10,7 +10,7 @@ import CategoryGlyph from '@/components/shared/CategoryGlyph';
 import { readable } from '@/constants/theme';
 import CountdownEditor, { emptyDraft, type CountdownDraft } from './CountdownEditor';
 import YearStrip from './YearStrip';
-import WidgetGrid, { IconPlate, SOON_DAYS, countTone, tileWash } from './WidgetGrid';
+import WidgetGrid, { IconPlate, SOON_DAYS, countTone, urgencyBorder } from './WidgetGrid';
 import { formatLongDate, roundLabel } from './countdownFormat';
 
 const REPEAT_LABEL = { none: 'ครั้งเดียว', monthly: 'ทุกเดือน', yearly: 'ทุกปี' } as const;
@@ -83,11 +83,12 @@ function Featured({ row, today, onEdit }: { row: CountdownRow; today: string; on
   const step = event.repeat === 'yearly' ? 12 : 1;
   const prev = progress !== null && status.round ? addMonthsClamped(event.date, (status.round - 1) * step) : null;
   const why = event.pinned ? 'ปักหมุดไว้' : status.days >= 0 ? 'ใกล้ที่สุด' : 'ล่าสุดที่ผ่านมา';
+  const edge = urgencyBorder(status.days);
 
   return (
     <button type="button" onClick={onEdit} aria-label={`แก้ไข ${event.title}`}
-      style={{ backgroundImage: tileWash(event.color) }}
-      className="m-reveal relative w-full text-left bg-surface border border-line hover:bg-surface-hover transition-colors">
+      style={edge.style}
+      className={`m-reveal relative w-full text-left bg-surface border ${edge.className} hover:bg-surface-hover transition-colors`}>
       {/* the event's colour as a 2px inset bar on top: DESIGN.md puts colour accents on top bars, never side stripes */}
       <span aria-hidden className="absolute inset-x-0 top-0 h-0.5" style={{ backgroundColor: event.color ?? 'transparent' }} />
 

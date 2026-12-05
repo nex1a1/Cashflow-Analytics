@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Calendar as CalendarIcon, AlertTriangle } from 'lucide-react';
 import CalendarDayCell, { CELL_MIN_H } from './CalendarDayCell';
 import { CALENDAR_HEAT_CHIP, CALENDAR_HEAT_STEPS } from '../utils/calendarHeat';
-import { resolveDefaultDayTypeId, DAY_OF_WEEK_LABELS } from '../utils/calendarPeriodHelpers';
+import { dayTypeOfDate, DAY_OF_WEEK_LABELS } from '../utils/calendarPeriodHelpers';
 import { hexToRgb, THAI_MONTHS_SHORT, formatBaht } from '../../../utils/formatters';
 import { parseDateStrToObj } from '../../../utils/dateHelpers';
 import useToday from '@/hooks/useToday';
@@ -28,7 +28,8 @@ export interface CalendarBlockProps {
   handleDayTypeChange: (dateStr: string, value: string) => void;
   onSelectDate: (dateStr: string) => void;
   handleOpenAddModal?: (dateStr?: string, type?: string) => void;
-  excludedCategoryIds: Set<string>;
+  /** hidden legend rows that this period has */
+  hiddenCount: number;
   toggleCategory: (catId: string) => void;
   maxDailyExpense: number;
   /** rows for these dates are still loading: skeleton chips + cells instead of ฿0 / empty days */
@@ -53,7 +54,7 @@ const CalendarBlock = React.memo(function CalendarBlock({
   handleDayTypeChange,
   onSelectDate,
   handleOpenAddModal,
-  excludedCategoryIds,
+  hiddenCount,
   toggleCategory,
   maxDailyExpense,
   rowsPending = false,
@@ -81,6 +82,8 @@ const CalendarBlock = React.memo(function CalendarBlock({
     's-mon', 's-tue', 's-wed', 's-thu', 's-fri', 's-sat', 's-sun',
     's-mon2', 's-tue2', 's-wed2', 's-thu2', 's-fri2', 's-sat2', 's-sun2'
   ].slice(0, suffixDaysCount);
+  // รอบข้ามเดือน: ติดชื่อเดือนที่ช่องแรกและวันที่ 1 ของเดือนถัดไป
+  const crossesMonth = dates[0].slice(0, 7) !== dates[dates.length - 1].slice(0, 7);
 
   return (
     <div className="flex flex-col space-y-3.5 w-full">
@@ -93,14 +96,14 @@ const CalendarBlock = React.memo(function CalendarBlock({
           </h2>
           <div key={periodKey} className={`flex items-center gap-2 flex-wrap ${swap.cls && 'm-fade-in'}`}>
             {/* income / expense / leftover live in the right column (รายรับ section, summary block) */}
-            {excludedCategoryIds?.size > 0 && (
+            {hiddenCount > 0 && (
               <button
-                onClick={() => toggleCategory?.('CLEAR_ALL')}
+                onClick={() => toggleCategory('CLEAR_ALL')}
                 className="m-pop-in flex items-center gap-1.5 px-3 py-0.5 text-[11px] font-black rounded-pill border border-warn/40 bg-warn/10 text-warn hover:bg-warn/20 transition-colors cursor-pointer"
                 title="คลิกเพื่อแสดงทุกหมวดหมู่"
               >
                 <AlertTriangle className="w-3 h-3" />
-                <span>ซ่อน {excludedCategoryIds.size} หมวดหมู่</span>
+                <span>ซ่อน {hiddenCount} หมวดหมู่</span>
                 <span className="underline ml-0.5">[แสดงทั้งหมด]</span>
               </button>
             )}
@@ -132,14 +135,11 @@ const CalendarBlock = React.memo(function CalendarBlock({
             const d = Number(dateStr.slice(8, 10));
             const isToday = dateStr === today;
             const dow = parseDateStrToObj(dateStr).getDay();
-            // รอบข้ามเดือน: ติดชื่อเดือนที่ช่องแรกและวันที่ 1 ของเดือนถัดไป
-            const crossesMonth = dates[0].slice(0, 7) !== dates[dates.length - 1].slice(0, 7);
             const dayLabel = crossesMonth && (idx === 0 || d === 1)
               ? `${d} ${THAI_MONTHS_SHORT[Number(dateStr.slice(5, 7)) - 1]}`
               : d;
             const isWeekend = dow === 0 || dow === 6;
-            const defType = resolveDefaultDayTypeId(dayTypeConfig, isWeekend);
-            const dayType = dayTypes[dateStr] || defType || '';
+            const dayType = dayTypeOfDate(dateStr, dayTypes, dayTypeConfig) || '';
             // เส้นแบ่งเดือนแบบขั้นบันได: ขอบบนเมื่อช่องด้านบนเป็นคนละเดือน, ขอบซ้ายที่ต้นเดือน (ถ้าไม่ใช่คอลัมน์แรก)
             const month = dateStr.slice(0, 7);
             const monthEdgeTop = crossesMonth && idx >= 7 && dates[idx - 7].slice(0, 7) !== month;
@@ -194,7 +194,6 @@ const CalendarBlock = React.memo(function CalendarBlock({
               className="flex items-center gap-1.5 px-3 py-0.5 rounded-pill border text-[11px] font-black"
               style={{
                 backgroundColor: `rgba(${hexToRgb(dt.color)}, 0.08)`,
-                borderColor: `rgba(${hexToRgb(dt.color)}, 0.25)`,
                 color: readable(dt.color || undefined),
               }}
             >

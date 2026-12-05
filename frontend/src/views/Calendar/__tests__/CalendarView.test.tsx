@@ -69,7 +69,7 @@ const btnLabel = (l: string) => container!.querySelector<HTMLButtonElement>(`but
 const sectionHead = (label: string) => [...container!.querySelectorAll<HTMLButtonElement>('[data-section-head]')]
   .find(b => b.firstElementChild!.textContent?.trim() === label)!;
 const allocRow = (label: string) => sectionHead(label).lastElementChild!.textContent;
-/** Rows under a section, "name฿amount" (the leftover "ยังไม่ได้ใช้" row included). */
+/** Rows under a section, "name฿amount" (the leftover "เงินเก็บ" row included). */
 const breakdown = (label: string) => [...sectionHead(label).closest('[data-section]')!.querySelectorAll('[data-cat-row]')].map(r => r.textContent);
 
 beforeEach(() => {
@@ -245,7 +245,7 @@ describe('CalendarView hiding categories', () => {
     click(chip('ค่าเช่า'));
     click(chip('หนัง'));
     expect(text()).toContain('ซ่อน 2 หมวดหมู่');
-    click([...container!.querySelectorAll('button')].find(b => b.textContent === 'แสดงทั้งหมด'));
+    click([...container!.querySelectorAll('button')].find(b => b.getAttribute('aria-label') === 'แสดงทั้งหมด'));
     expect(text()).not.toContain('ซ่อน');
     expect(summary('expense')).toBe('฿7,200.00');
   });
@@ -266,7 +266,7 @@ describe('CalendarView allocation (จำเป็น + ตามใจ + เง
     expect(allocRow('NEED')).toBe('฿6,900.00 (23%)');
     expect(allocRow('WANT')).toBe('฿300.00 (1%)');
     expect(allocRow('SAVE')).toBe('฿22,800.00 (76%)');
-    expect(text()).toContain('สัดส่วนของรายรับ');
+    expect(sectionHead('NEED').getAttribute('title')).toContain('สัดส่วนของรายรับ');
   });
 
   it('a row-level allocation overrides the group', () => {
@@ -290,7 +290,7 @@ describe('CalendarView allocation (จำเป็น + ตามใจ + เง
 
   it('breakdown: invested rows plus what is still unused, under SAVE', () => {
     mount(props());
-    expect(breakdown('SAVE')).toEqual(['ยังไม่ได้ใช้฿20,800.00', 'ทอง฿2,000.00']);
+    expect(breakdown('SAVE')).toEqual(['เงินเก็บ฿20,800.00', 'ทอง฿2,000.00']);
     expect(breakdown('NEED')).toEqual(['ค่าเช่า฿6,000.00', 'ค่าไฟ฿900.00']);
     expect(breakdown('WANT')).toEqual(['หนัง฿300.00']);
   });
@@ -312,7 +312,7 @@ describe('CalendarView allocation (จำเป็น + ตามใจ + เง
     expect(allocRow('SAVE')).toBe('฿0.00 (0%)');
     expect(allocRow('NEED')).toBe('฿300.00 (75%)');
     expect(allocRow('WANT')).toBe('฿100.00 (25%)');
-    expect(text()).toContain('สัดส่วนของรายจ่าย');
+    expect(sectionHead('NEED').getAttribute('title')).toContain('สัดส่วนของรายจ่าย');
   });
 
   it('income only: everything is leftover', () => {
