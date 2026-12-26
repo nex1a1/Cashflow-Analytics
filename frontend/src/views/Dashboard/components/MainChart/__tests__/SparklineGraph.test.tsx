@@ -52,7 +52,7 @@ describe('SparklineGraph', () => {
     const up = badgeOf(card('ค่ากิน'));
     expect(up.textContent).toBe('↑ 50%');
     expect(up.className).toContain('text-danger');
-    expect(up.title).toBe('เทียบกับช่วงก่อนหน้า (ส.ค. 26: 1,000 ฿)');
+    expect(up.title).toBe('เทียบกับช่วงก่อนหน้า (ส.ค. 26: ฿1,000)');
     const down = badgeOf(card('เดินทาง'));
     expect(down.textContent).toBe('↓ 25%');
     expect(down.className).toContain('text-emerald-400');
@@ -66,20 +66,20 @@ describe('SparklineGraph', () => {
     mount();
     const b = badgeOf(card('ค่ากิน'));
     expect(b.textContent).toBe('↑ 62%'); // 1,500 vs an average of 925
-    expect(b.title).toBe('เทียบกับค่าเฉลี่ยรวมทั้งช่วง (925 ฿/เดือน)');
+    expect(b.title).toBe('เทียบกับค่าเฉลี่ยรวมทั้งช่วง (฿925/เดือน)');
   });
 
   it('shows the average per month and the latest complete month; per cycle in pay-cycle mode', () => {
     mount();
     const c = card('ค่ากิน');
-    expect(c.textContent).toContain('925 ฿/เดือน');
-    expect(c.textContent).toContain('ล่าสุด 1,500');
-    expect(c.querySelector('[title^="ยอดเดือนล่าสุด"]')!.getAttribute('title')).toBe('ยอดเดือนล่าสุด (ก.ย. 26): 1,500 ฿');
+    expect(c.textContent).toContain('฿925/เดือน');
+    expect(c.textContent).toContain('ล่าสุด ฿1,500');
+    expect(c.querySelector('[title^="ยอดเดือนล่าสุด"]')!.getAttribute('title')).toBe('ยอดเดือนล่าสุด (ก.ย. 26): ฿1,500');
     act(() => root!.unmount());
     set({ filterPeriod: 'cycle:2026-07_2026-10' });
     mount();
-    expect(card('ค่ากิน').textContent).toContain('฿/รอบ');
-    expect(badgeOf(card('ค่ากิน')).title).toBe('เทียบกับช่วงก่อนหน้า (รอบ ก.ค. 26: 1,000 ฿)');
+    expect(card('ค่ากิน').textContent).toContain('/รอบ');
+    expect(badgeOf(card('ค่ากิน')).title).toBe('เทียบกับช่วงก่อนหน้า (รอบ ก.ค. 26: ฿1,000)');
   });
 
 });

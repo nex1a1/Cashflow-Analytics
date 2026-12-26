@@ -169,7 +169,7 @@ export default function AppHeader({
       </div>
 
       {/* ── Sub Header (Tab Navigation & Context Actions - Folder/Terminal Tabs) ── */}
-      <div className="sticky top-0 z-30 flex flex-col md:flex-row justify-between items-stretch px-4 md:px-6 border-b border-line bg-surface-hover shadow-lg">
+      <div className="relative z-30 flex flex-col md:flex-row justify-between items-stretch px-4 md:px-6 border-b border-line bg-surface-hover shadow-lg">
         <div className="flex w-full md:w-auto overflow-x-auto items-stretch" style={{ scrollbarWidth: 'none' }}>
           {TABS.filter(t => (portfolioEnabled || t.id !== 'portfolio') && (countdownEnabled || t.id !== 'countdown')).map(({ id, label, icon: Icon }) => {
             const isActive = activeTab === id;

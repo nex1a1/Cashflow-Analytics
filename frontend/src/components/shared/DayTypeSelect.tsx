@@ -5,6 +5,7 @@ import { Check } from 'lucide-react';
 import { DayType } from '@/types';
 import { hexToRgb, getThaiDayInfo, THAI_MONTHS_SHORT } from '@/utils/formatters';
 import { readable } from '@/constants/theme';
+import { DAY_TYPE_BADGE, DAY_TYPE_BADGE_XS, dayTypeBadgeStyle } from '@/utils/dayTypeBadge';
 
 export interface DayTypeSelectProps {
   value?: string;
@@ -16,6 +17,7 @@ export interface DayTypeSelectProps {
   size?: 'xs' | 'sm';
   /** Extra vertical gap below the trigger when opening downward, for callers with content directly beneath the trigger (default 4). */
   topOffset?: number;
+  tabIndex?: number;
 }
 
 export default function DayTypeSelect({
@@ -26,7 +28,8 @@ export default function DayTypeSelect({
   disabled = false,
   className = '',
   size = 'xs',
-  topOffset = 4
+  topOffset = 4,
+  tabIndex
 }: DayTypeSelectProps) {
   // 205px list under the trigger (right-aligned to it), or above when there is more room there
   const { open, setOpen, close, activeIndex, setActiveIndex, coords, updatePosition, moveActive, triggerRef, popoverRef, itemRefs } =
@@ -49,8 +52,6 @@ export default function DayTypeSelect({
     return dayTypeConfig.find(dt => dt.id === value) || dayTypeConfig[0];
   }, [dayTypeConfig, value]);
 
-  const currentColor = currentType?.color || '#64748b';
-  const currentRgb = useMemo(() => hexToRgb(currentColor), [currentColor]);
 
   // Date metadata for the header if dateStr is provided
   const dateMeta = useMemo(() => {
@@ -107,22 +108,7 @@ export default function DayTypeSelect({
     }
   };
 
-  const pillDimensions = size === 'sm' 
-    ? 'h-7 px-4 min-w-[72px] text-xs' 
-    : 'h-[23px] px-3.5 min-w-[64px] text-[11px]';
-
-  const isWorkDay = currentType?.id === 'work' || currentType?.name === 'work' || currentType?.label === 'ทำงาน';
-  const isXs = size === 'xs';
-
-  const badgeBg = isXs && isWorkDay
-    ? `rgba(${currentRgb}, 0.06)`
-    : `rgba(${currentRgb}, 0.12)`;
-
-  const badgeBorder = isXs && isWorkDay
-    ? `rgba(${currentRgb}, 0.20)`
-    : `rgba(${currentRgb}, 0.35)`;
-
-  const badgeColor = readable(currentColor);
+  const pillDimensions = size === 'sm' ? 'h-7 px-4 min-w-[72px] text-xs' : DAY_TYPE_BADGE_XS;
 
   return (
     <>
@@ -130,15 +116,12 @@ export default function DayTypeSelect({
       <button
         ref={triggerRef}
         type="button"
+        tabIndex={tabIndex}
         disabled={disabled}
         onClick={handleToggle}
         onKeyDown={handleKeyDown}
-        className={`day-type-badge ${pillDimensions} font-black rounded-pill cursor-pointer outline-hidden border inline-flex items-center justify-center text-center leading-none select-none transition-all hover:brightness-125 hover:border-opacity-60 active:scale-95 ${className}`}
-        style={{
-          backgroundColor: badgeBg,
-          borderColor: badgeBorder,
-          color: badgeColor,
-        }}
+        className={`${DAY_TYPE_BADGE} ${pillDimensions} cursor-pointer outline-hidden transition-all hover:brightness-125 hover:border-opacity-60 active:scale-95 ${className}`}
+        style={dayTypeBadgeStyle(currentType, size)}
         title={`คลิกเพื่อเปลี่ยนประเภทวัน (ปัจจุบัน: ${currentType?.label || ''})`}
       >
         <span className="truncate">{currentType?.label || 'เลือกประเภท'}</span>

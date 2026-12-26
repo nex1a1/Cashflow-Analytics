@@ -8,8 +8,14 @@ export const STORAGE_KEYS = {
   CALENDAR_LEGEND_COMBINED: 'shark_calendar_legend_combined',
   /** multi-month Calendar: colour the days by spend ('spend') or by day type ('type') */
   CALENDAR_PAINT: 'shark_calendar_paint',
+  /** day modal: order of the day's rows, 'category' or 'amount' */
+  DAY_SORT: 'shark_day_sort',
+  /** Ledger: 'list' or 'horizontal' */
+  LEDGER_VIEW: 'shark_ledger_view',
+  /** Ledger list order, "<date|category|amount>:<asc|desc>" */
+  LEDGER_SORT: 'shark_ledger_sort',
   PERIOD_MODE: 'shark_period_mode',
-  /** นับวัน: 'widget' (สี่เหลี่ยมจัตุรัส, ค่าเริ่มต้น) | 'table' */
-  COUNTDOWN_LAYOUT: 'shark_countdown_layout',
+  /** พอร์ต: '1' = ซ่อนสินทรัพย์ที่ไม่ได้ถืออยู่ในตาราง */
+  PORTFOLIO_HIDE_INACTIVE: 'shark_portfolio_hide_inactive',
   RANGE_ORDER: 'shark_range_order', // ตารางหลายเดือน: 'newest' (ล่าสุดบน) | 'oldest' (ล่าสุดล่าง)
 } as const;

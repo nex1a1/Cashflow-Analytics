@@ -6,7 +6,6 @@ import {
   ToolbarToggleSwitchProps,
   ToolbarViewModesProps,
   ToolbarAllocationSelectorProps,
-  ToolbarLineStyleSelectorProps,
 } from './types';
 
 // ==========================================
@@ -95,29 +94,3 @@ export const ToolbarAllocationSelector = memo(({
   );
 });
 ToolbarAllocationSelector.displayName = 'ToolbarAllocationSelector';
-
-export const ToolbarLineStyleSelector = memo(({ showSkeleton, isSmoothLine, setIsSmoothLine }: ToolbarLineStyleSelectorProps) => (
-  <div className="flex p-0.5 rounded-none border shadow-xs bg-canvas border-line">
-    <button
-      disabled={showSkeleton}
-      onClick={() => setIsSmoothLine(false)}
-      className={`flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold rounded-none transition-all ${
-        !isSmoothLine ? 'bg-surface-elevated text-accent-ink shadow-xs' : 'text-slate-400 hover:text-slate-200 hover:bg-surface-elevated/50'
-      }`}
-    >
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 17 9 10 14 15 21 6" /></svg>
-      เส้นตรง
-    </button>
-    <button
-      disabled={showSkeleton}
-      onClick={() => setIsSmoothLine(true)}
-      className={`flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold rounded-none transition-all ${
-        isSmoothLine ? 'bg-surface-elevated text-accent-ink shadow-xs' : 'text-slate-400 hover:text-slate-200 hover:bg-surface-elevated/50'
-      }`}
-    >
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M3 17c3-6 4-7 6-7s4 5 6 5 4-8 6-9" /></svg>
-      เส้นโค้ง
-    </button>
-  </div>
-));
-ToolbarLineStyleSelector.displayName = 'ToolbarLineStyleSelector';

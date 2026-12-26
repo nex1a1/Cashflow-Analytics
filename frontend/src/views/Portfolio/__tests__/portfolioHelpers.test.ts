@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { pricePerDisplayUnit, signedTradeAmount, describePriceAge, defaultUnitLabel, formatUnits, toBaseUnits, fromBaseUnits, isGoldKind, trimNum, checkPriceSanity, describeHolding, summarizeTrades, xirr, portfolioAnnualReturn, sortAssets, plColor } from '../portfolioHelpers';
+import { pricePerDisplayUnit, signedTradeAmount, describePriceAge, defaultUnitLabel, formatUnits, toBaseUnits, fromBaseUnits, isGoldKind, trimNum, checkPriceSanity, describeHolding, summarizeTrades, holdingSpan, xirr, portfolioAnnualReturn, sortAssets, plColor, formatSignedPct, tradeSuggestions } from '../portfolioHelpers';
 import type { PortfolioAsset } from '@/types';
 
 describe('portfolioHelpers', () => {
@@ -117,14 +117,36 @@ describe('portfolioHelpers boundaries', () => {
     expect(describePriceAge('', now)).toBeNull();
   });
 
-  it('units keep up to six decimals', () => {
-    expect(formatUnits(0.123456)).toBe('0.123456');
-    expect(formatUnits(0.1234567)).toBe('0.123457');
+  it('units keep up to eight decimals, as many as a form saves, so the number shown can be sold', () => {
+    expect(formatUnits(0.1848448)).toBe('0.1848448');
+    expect(formatUnits(0.0535832 + 0.0274107)).toBe('0.0809939');
+    expect(formatUnits(0.123456789)).toBe('0.12345679');
   });
 
   it('price per unit shown to the user: per gram for gold, unchanged otherwise', () => {
     expect(pricePerDisplayUnit(15_244, true)).toBeCloseTo(1000, 6);
     expect(pricePerDisplayUnit(15_244, false)).toBe(15_244);
+  });
+
+  it('a weekend price is not stale when it was checked today; the label keeps the market time and the CE year', () => {
+    const market = new Date(2026, 11, 24, 23, 5);
+    const now = new Date(2026, 11, 26, 21, 30).getTime();
+    const age = describePriceAge(market.toISOString(), now, new Date(now - 60_000).toISOString())!;
+    expect(age).toEqual({ label: 'ข้อมูล ณ 24 ธ.ค. 26 23:05', stale: false });
+    expect(describePriceAge(market.toISOString(), now, new Date(now - DAY - 1).toISOString())!.stale).toBe(true);
+  });
+
+  it('holdingSpan: ends on the day everything was sold, and a later buy starts a new round', () => {
+    const buy = t('a', '2025-10-03', 'buy', 1, 100);
+    const more = t('b', '2025-10-05', 'buy', 1, 100);
+    const part = t('c', '2025-10-10', 'sell', 1, 100);
+    const rest = t('d', '2025-10-21', 'sell', 1, 100);
+    const again = t('e', '2026-02-01', 'buy', 1, 100);
+    const span = (...rows: typeof buy[]) => holdingSpan(summarizeTrades(rows).rows);
+    expect(span()).toBeNull();
+    expect(span(buy, more, part)).toEqual({ from: '2025-10-03', to: null });
+    expect(span(buy, more, part, rest)).toEqual({ from: '2025-10-03', to: '2025-10-21' });
+    expect(span(buy, more, part, rest, again)).toEqual({ from: '2026-02-01', to: null });
   });
 
   it('trimNum gives nothing for zero, negatives and non-numbers', () => {
@@ -201,5 +223,29 @@ describe('portfolioHelpers boundaries', () => {
     const same = [mk('x1', { name: 'Same' }), mk('x2', { name: 'Same' }), mk('x3', { name: 'Same' })];
     expect(sortAssets(same, { key: 'name', dir: 'asc' }, {}).map(x => x.id)).toEqual(['x1', 'x2', 'x3']);
     expect(sortAssets(same, { key: 'name', dir: 'desc' }, {}).map(x => x.id)).toEqual(['x1', 'x2', 'x3']);
+  });
+});
+
+describe('formatSignedPct', () => {
+  it('uses a real minus sign, and no sign once it rounds to zero', () => {
+    expect([12.345, -8.48, 0, -0.001].map(n => formatSignedPct(n))).toEqual(['+12.35%', '−8.48%', '0.00%', '0.00%']);
+    expect(formatSignedPct(-10, 1)).toBe('−10.0%');
+  });
+});
+
+describe('tradeSuggestions', () => {
+  const t = (id: string, date: string, side: 'buy' | 'sell', amount: number, description: string) => ({ id, date, side, units: 1, amount, pricePerUnit: amount, description });
+  const ko = { id: 'ko', trades: [t('1', '2026-01-01', 'buy', 100, 'KO'), t('2', '2026-03-01', 'buy', 100, 'KO'), t('3', '2026-02-01', 'sell', 50, 'ขาย KO')] } as PortfolioAsset;
+  const known = [{ categoryId: 'c-inv', categoryName: 'การลงทุน', description: 'KO', amount: 100, allocation_type: 'savings' as const, count: 2, lastDate: '2026-03-01' }];
+
+  it('only this side of this asset, repeats merged, in the category it was logged under', () => {
+    expect(tradeSuggestions(ko, 'buy', known, 'c-default')).toEqual([
+      { categoryId: 'c-inv', categoryName: 'การลงทุน', description: 'KO', amount: 100, allocation_type: 'savings', count: 2, lastDate: '2026-03-01' },
+    ]);
+  });
+
+  it('a sell takes the category of the asset\'s buys, else the default', () => {
+    expect(tradeSuggestions(ko, 'sell', known, 'c-default').map(s => [s.description, s.categoryId])).toEqual([['ขาย KO', 'c-inv']]);
+    expect(tradeSuggestions(ko, 'sell', [], 'c-default')[0].categoryId).toBe('c-default');
   });
 });

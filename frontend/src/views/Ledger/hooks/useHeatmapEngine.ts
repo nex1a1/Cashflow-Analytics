@@ -1,9 +1,10 @@
+import { FIXED_COST_CATEGORIES } from '@/utils/nameLinks';
 import { useMemo, useCallback } from 'react';
 import { TransactionDisplay, Category } from '../../../types';
 import { THAI_MONTHS_SHORT, THAI_DAY_CONFIG } from '../../../utils/formatters';
 import { parseDateStrToObj } from '../../../utils/dateHelpers';
 
-export const EXCLUDED_HEATMAP_CATEGORIES = ['ค่าเช่า/ค่าหอพัก', 'ค่าไฟ', 'ค่าเน็ต', 'ค่าน้ำ'];
+export const EXCLUDED_HEATMAP_CATEGORIES = FIXED_COST_CATEGORIES;
 
 function getDayOfWeek(dateStr: string): number {
   return parseDateStrToObj(dateStr).getDay();
@@ -31,42 +32,46 @@ export function useHeatmapEngine(
     hideZeroDays = false,
   } = options;
 
-  const expenseTransactions = useMemo(() =>
-    displayTransactions.filter(t => {
+  // hiddenFixedTotal: what rule 4 left out, so the table can say its total isn't the whole spending
+  const { expenseTransactions, hiddenFixedTotal } = useMemo(() => {
+    let hiddenFixedTotal = 0;
+    const expenseTransactions = displayTransactions.filter(t => {
       const cat = categories.find(c => c.name === t.category || c.id === t.category_id);
       const isExpense = (cat as any)?.type === 'expense' || t.group_type === 'expense';
       if (!isExpense) return false;
       
       const catName = cat?.name || t.category;
 
-      // 1. Fixed costs filter
-      const isExplicitlySelected = Array.isArray(selectedCategories) && selectedCategories.includes(catName);
-      if (!includeFixedCosts && !isExplicitlySelected && EXCLUDED_HEATMAP_CATEGORIES.includes(catName)) {
-        return false;
-      }
-
-      // 2. Category selection filter (an empty list = nothing selected = no rows, as in the list view)
+      // 1. Category selection filter (an empty list = nothing selected = no rows, as in the list view)
       if (Array.isArray(selectedCategories)) {
         if (!selectedCategories.includes(catName)) return false;
       } else if (typeof selectedCategories === 'string' && selectedCategories !== 'ALL') {
         if (catName !== selectedCategories) return false;
       }
 
-      // 3. Allocation filter (need / want)
+      // 2. Allocation filter (need / want)
       if (allocationFilter !== 'ALL') {
         const aType = t.allocation_type || (cat as any)?.allocation_type || 'want';
         if (aType !== allocationFilter) return false;
       }
 
-      // 4. Day type filter (weekday / weekend)
+      // 3. Day type filter (weekday / weekend)
       if (dayTypeFilter !== 'ALL') {
         const isWeekend = [0, 6].includes(getDayOfWeek(t.date));
         if (dayTypeFilter === 'WEEKEND' && !isWeekend) return false;
         if (dayTypeFilter === 'WEEKDAY' && isWeekend) return false;
       }
 
+      // 4. Fixed costs, last so the amount left out is under the same filters as the rest
+      const isExplicitlySelected = Array.isArray(selectedCategories) && selectedCategories.includes(catName);
+      if (!includeFixedCosts && !isExplicitlySelected && EXCLUDED_HEATMAP_CATEGORIES.includes(catName)) {
+        hiddenFixedTotal += Number.parseFloat(t.amount as any) || 0;
+        return false;
+      }
       return true;
-    }), [displayTransactions, categories, includeFixedCosts, selectedCategories, allocationFilter, dayTypeFilter]);
+    });
+    return { expenseTransactions, hiddenFixedTotal };
+  }, [displayTransactions, categories, includeFixedCosts, selectedCategories, allocationFilter, dayTypeFilter]);
 
   const activeCategories = useMemo(() => {
     const usedCatNames = new Set(expenseTransactions.map(t => t.category));
@@ -172,6 +177,7 @@ export function useHeatmapEngine(
 
   return {
     expenseTransactions,
+    hiddenFixedTotal,
     activeCategories,
     sortedDates,
     cellMap,

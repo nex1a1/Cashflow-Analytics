@@ -19,9 +19,13 @@ export interface IconPickerProps {
   icon: string | null | undefined;
   color?: string | null;
   onChange: (icon: string) => void;
+  /** whose icon it is, for screen readers */
+  label?: string;
+  /** borderless 28px button for dense lists */
+  compact?: boolean;
 }
 
-export default function IconPicker({ icon, color, onChange }: IconPickerProps) {
+export default function IconPicker({ icon, color, onChange, label, compact = false }: IconPickerProps) {
   // 580 × 510 popover under the button (above it when there is no room), kept 16px inside the window
   const { open, setOpen, pos, btnRef, popRef: paletteRef, toggle: handleOpen } = useAnchoredPopover((rect) => {
     const W = 580, H = 510;
@@ -83,11 +87,11 @@ export default function IconPicker({ icon, color, onChange }: IconPickerProps) {
         ref={btnRef}
         type="button"
         onClick={handleOpen}
-        className="w-8 h-8 flex items-center justify-center border shrink-0 rounded-sm bg-surface border-line-strong hover:border-accent/50 transition-colors outline-hidden focus:border-white focus:ring-1 focus:ring-white/20"
+        className={`flex items-center justify-center shrink-0 rounded-sm transition-colors cursor-pointer ${compact ? 'w-7 h-7 hover:bg-surface-elevated' : 'w-8 h-8 border bg-surface border-line-strong hover:border-accent/50 outline-hidden focus:border-white focus:ring-1 focus:ring-white/20'}`}
         title="เลือกไอคอน"
-        aria-label="เลือกไอคอน"
+        aria-label={label ? `เลือกไอคอนของ ${label}` : 'เลือกไอคอน'}
       >
-        <CategoryGlyph icon={icon} color={color} size={18} />
+        <CategoryGlyph icon={icon} color={color} size={compact ? 16 : 18} />
       </button>
 
       {open && createPortal(
@@ -155,14 +159,12 @@ export default function IconPicker({ icon, color, onChange }: IconPickerProps) {
                 <div className="flex items-center gap-2 truncate">
                   <hoveredIcon.Icon size={15} className="text-white shrink-0" />
                   <span className="text-white font-medium truncate">{hoveredIcon.label}</span>
-                  <span className="text-neutral-500 font-mono text-[11px] shrink-0">({hoveredIcon.key})</span>
                 </div>
               ) : currentSelectedDef ? (
                 <div className="flex items-center gap-2 truncate">
                   <span className="text-neutral-400 text-[11px]">เลือกอยู่:</span>
                   <currentSelectedDef.Icon size={15} style={{ color: color || tc('ink-display') }} className="shrink-0" />
                   <span className="text-white font-medium truncate">{currentSelectedDef.label}</span>
-                  <span className="text-neutral-500 font-mono text-[11px] shrink-0">({currentSelectedDef.key})</span>
                 </div>
               ) : (
                 <span className="text-neutral-500 text-[11px]">เลื่อนเมาส์ชี้บนไอคอนเพื่อดูชื่อ หรือคลิกเพื่อเลือก</span>
@@ -184,8 +186,10 @@ export default function IconPicker({ icon, color, onChange }: IconPickerProps) {
                       onClick={() => { onChange(key); setOpen(false); }}
                       onMouseEnter={() => setHoveredIcon({ key, label, category: selectedCategory, keywords: '', Icon })}
                       onMouseLeave={() => setHoveredIcon(null)}
+                      onFocus={() => setHoveredIcon({ key, label, category: selectedCategory, keywords: '', Icon })}
+                      onBlur={() => setHoveredIcon(null)}
                       title={label}
-                      className={`aspect-square w-full flex items-center justify-center rounded-none transition-all cursor-pointer relative focus:outline-hidden ${
+                      className={`aspect-square w-full flex items-center justify-center rounded-none transition-all cursor-pointer relative focus-visible:z-10 ${
                         isSelected
                           ? 'bg-accent/20 ring-1 ring-accent-ink z-10 text-white'
                           : 'bg-neutral-900/70 text-neutral-400 hover:text-white hover:bg-neutral-800 hover:scale-105'
@@ -223,9 +227,7 @@ export default function IconPicker({ icon, color, onChange }: IconPickerProps) {
                   <span className="text-xs font-semibold text-neutral-200">
                     {currentSelectedDef ? currentSelectedDef.label : (icon ? icon : 'ยังไม่ได้เลือกไอคอน')}
                   </span>
-                  <span className="text-[11px] font-mono text-neutral-500">
-                    {icon ? `key: ${icon}` : 'คลิกเลือกไอคอนจากตารางด้านบน'}
-                  </span>
+                  {!icon && <span className="text-[11px] text-neutral-500">คลิกเลือกไอคอนจากตารางด้านบน</span>}
                 </div>
               </div>
 

@@ -9,7 +9,6 @@ import { tc } from '@/constants/theme';
 interface ChartDataEngineProps {
   chartViewType: string;
   isBreakdown: boolean;
-  isSmoothLine: boolean;
   sankeyData: any;
   chartGroupMode: string;
   hiddenDatasets: string[];
@@ -27,13 +26,12 @@ function resolveDatasetBorderWidth(chartViewType: string, dashboardCategory: str
   return (Array.isArray(dashboardCategory) && dashboardCategory.length > 1 && !dashboardCategory.includes('ALL')) ? 3 : 4;
 }
 
-function processStandardDataset(ds: any, { chartViewType, isSmoothLine, hiddenDatasets, dashboardCategory }: { chartViewType: string, isSmoothLine: boolean, hiddenDatasets: string[], dashboardCategory: string | string[] }): any {
+function processStandardDataset(ds: any, { chartViewType, hiddenDatasets, dashboardCategory }: { chartViewType: string, hiddenDatasets: string[], dashboardCategory: string | string[] }): any {
   if (ds.label === 'Cashflow') {
     return {
       ...ds,
       type: 'line',
-      yAxisID: 'y1',
-      tension: isSmoothLine ? 0.4 : 0,
+      tension: 0,
       borderWidth: 4,
       hidden: hiddenDatasets?.includes(ds.label)
     };
@@ -47,7 +45,7 @@ function processStandardDataset(ds: any, { chartViewType, isSmoothLine, hiddenDa
   return {
     ...ds,
     type: isLine ? 'line' : 'bar',
-    tension: isSmoothLine ? 0.4 : 0,
+    tension: 0,
     backgroundColor: isLine ? ds.backgroundColor : bgColor,
     borderColor,
     borderWidth: bWidth,
@@ -60,7 +58,7 @@ function processStandardDataset(ds: any, { chartViewType, isSmoothLine, hiddenDa
   };
 }
 
-export function useChartDataEngine({ chartViewType, isBreakdown, isSmoothLine, sankeyData, chartGroupMode, hiddenDatasets }: ChartDataEngineProps) {
+export function useChartDataEngine({ chartViewType, isBreakdown, sankeyData, chartGroupMode, hiddenDatasets }: ChartDataEngineProps) {
   const { transactions, analytics, categories, filterPeriod, dashboardCategory, hideFixedExpenses, hideWantExpenses, chartGroupBy } = useDashboardContext();
 
   const futureZone = useFutureZone(chartViewType);
@@ -122,7 +120,7 @@ export function useChartDataEngine({ chartViewType, isBreakdown, isSmoothLine, s
           borderColor: catColor,
           backgroundColor: chartViewType === 'line' ? catColor + '33' : catColor,
           borderWidth: chartViewType === 'line' ? 2.5 : 1,
-          tension: isSmoothLine ? 0.4 : 0,
+          tension: 0,
           pointRadius: chartViewType === 'line' ? 3 : 0,
           pointBackgroundColor: catColor,
           pointBorderWidth: 2,
@@ -137,11 +135,11 @@ export function useChartDataEngine({ chartViewType, isBreakdown, isSmoothLine, s
     }
 
     const processedDatasets = analytics.mainChartData.datasets.map((ds: any) =>
-      applyPlanStyle(processStandardDataset(ds, { chartViewType, isSmoothLine, hiddenDatasets, dashboardCategory }), futureZone)
+      applyPlanStyle(processStandardDataset(ds, { chartViewType, hiddenDatasets, dashboardCategory }), futureZone)
     );
 
     return { ...analytics.mainChartData, datasets: processedDatasets };
-  }, [analytics, filterPeriod, chartGroupBy, chartViewType, isBreakdown, isSmoothLine, dashboardCategory, categories, categoriesWithData, hideFixedExpenses, hideWantExpenses, sankeyData, hiddenDatasets, futureZone]);
+  }, [analytics, filterPeriod, chartGroupBy, chartViewType, isBreakdown, dashboardCategory, categories, categoriesWithData, hideFixedExpenses, hideWantExpenses, sankeyData, hiddenDatasets, futureZone]);
 
   const legendDatasets = useMemo(() => {
     if (!displayChartData?.datasets) return [];

@@ -1,9 +1,8 @@
 import { memo } from 'react';
-import { UtensilsCrossed, TrendingDown, Briefcase, Trophy } from 'lucide-react';
+import { UtensilsCrossed } from 'lucide-react';
 import { formatBaht } from '@/utils/formatters';
 import {
   Shimmer, getFoodStatus, BUDGET_RULES, LevelBadge, ruleEdge, CARD_TONES, RuleHero, RuleFooter,
-  StatCell, EmptyCell, PILL,
 } from '../helpers';
 import { StrategicCardShell } from './StrategicCardShell';
 
@@ -51,24 +50,6 @@ export const StrategicFoodCard = memo(({
       label="ค่าอาหาร"
       badge={!showSkeleton && <LevelBadge level={status.level} />}
       thresholdRow={!showSkeleton && <RuleFooter max={max} base="ของรายจ่าย" />}
-      showOverlay={!showSkeleton}
-      overlayTitle="เจาะลึกค่าอาหาร"
-      overlayBadge={<span className={`${PILL} ${status.cls}`}>{status.label}</span>}
-      overlayBody={(
-        <div className="grid grid-cols-2 gap-px bg-line mt-1.5 flex-1">
-          {foodTotal === 0 ? (
-            <EmptyCell text="ไม่มีข้อมูลค่าอาหารในช่วงนี้" />
-          ) : (
-            <>
-              <StatCell icon={<UtensilsCrossed size={13} className={`shrink-0 ${tone.text}`} />} label="เฉลี่ยต่อวัน" value={formatBaht(foodDailyAvg)} />
-              <StatCell icon={<TrendingDown size={13} className={`shrink-0 ${tone.text}`} />} label="เทียบรายรับ" value={`${pctOfIncome.toFixed(1)}%`} sub="ของรายรับ" />
-              <StatCell icon={<Briefcase size={13} className="shrink-0 text-ink-muted" />} label="วันทำงาน / วันหยุด"
-                value={<>{formatBaht(foodWorkdayAvg)} <span className="text-ink-muted font-normal">/</span> {formatBaht(foodHolidayAvg)}</>} />
-              <StatCell icon={<Trophy size={13} className="shrink-0 text-warn" />} label="วันที่จ่ายมากสุด" value={formatBaht(maxFoodDayAmount)} valueClassName="text-warn" />
-            </>
-          )}
-        </div>
-      )}
     >
       {showSkeleton ? (
         <Shimmer className="h-8 w-28 my-1" />
@@ -77,6 +58,14 @@ export const StrategicFoodCard = memo(({
           <div className="flex items-center justify-between gap-2 text-[11px] text-ink-muted tabular-nums leading-none">
             <span>เฉลี่ย <span className="text-ink-soft font-semibold">{formatBaht(foodDailyAvg)}</span>/วัน</span>
             <span>ทำงาน {formatBaht(foodWorkdayAvg)} · หยุด {formatBaht(foodHolidayAvg)}</span>
+          </div>
+          <div className="flex items-center justify-between gap-2 text-[11px] text-ink-muted tabular-nums leading-none">
+            {foodTotal > 0 ? (
+              <>
+                <span>{pctOfIncome.toFixed(1)}% ของรายรับ</span>
+                <span>วันที่จ่ายมากสุด {formatBaht(maxFoodDayAmount)}</span>
+              </>
+            ) : <span>ไม่มีข้อมูลค่าอาหารในช่วงนี้</span>}
           </div>
           {showAvgMath && foodTotal > 0 && (
             <div className="text-[11px] text-ink-muted tabular-nums leading-none">

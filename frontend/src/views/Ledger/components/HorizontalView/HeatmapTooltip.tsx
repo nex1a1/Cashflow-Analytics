@@ -1,7 +1,7 @@
 import { memo, type Ref } from 'react';
 import { X } from 'lucide-react';
 import { createPortal } from 'react-dom';
-import { formatBaht } from '../../../../utils/formatters';
+import { formatBaht, formatThaiDateShort } from '../../../../utils/formatters';
 import { TransactionDisplay, Category } from '../../../../types';
 import CategoryGlyph from '../../../../components/shared/CategoryGlyph';
 
@@ -43,7 +43,7 @@ const HeatmapTooltip = memo(function HeatmapTooltip({ tooltip, pinned = false, o
       ref={panelRef}
       data-heatmap-tip=""
       className={`fixed z-99999 ${pinned ? 'pointer-events-auto' : 'pointer-events-none'}`}
-      {...(pinned ? { role: 'dialog', 'aria-label': ` ` } : {})}
+      {...(pinned ? { role: 'dialog', 'aria-label': `${tooltip.cat?.name ?? ''} ${formatThaiDateShort(tooltip.date)}` } : {})}
       style={{ 
         left: `${tooltip.x}px`,
         top: topPos,
@@ -77,7 +77,7 @@ const HeatmapTooltip = memo(function HeatmapTooltip({ tooltip, pinned = false, o
               {tooltip.cat?.name}
             </p>
             <p style={{ margin: 0, fontSize: 11, fontWeight: 700, color: tc('ink-body'), lineHeight: 1.3, marginTop: 2, fontFamily: FONT_MONO, letterSpacing: '0.02em' }}>
-              {tooltip.date}
+              {formatThaiDateShort(tooltip.date)}
             </p>
           </div>
           {/* Hint and close button share one grid cell, so pinning swaps them without changing the

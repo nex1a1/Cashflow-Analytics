@@ -105,6 +105,19 @@ export const categoryService = {
     deleteById: (id: string) => del(`${CATEGORIES_API_URL}/${id}`)
 };
 
+export interface UsageCounts { categories: Record<string, number>; dayTypes: Record<string, number> }
+
+export const usageService = {
+    /** live transactions per category (all time) and calendar days per day type */
+    get: () => request<UsageCounts>(API_URL.replace('/transactions', '/usage'))
+};
+
+export const backupService = {
+    /** newest first */
+    list: () => request<{ name: string; size: number; createdAt: string }[]>(API_URL.replace('/transactions', '/backups')),
+    create: () => request<{ success: boolean; filename: string }>(API_URL.replace('/transactions', '/backup'), { method: 'POST' })
+};
+
 export const groupService = {
     getAll: () => request<CashflowGroup[]>(GROUPS_API_URL),
     save: (group: Partial<CashflowGroup>) => postJson<{ success: boolean }>(GROUPS_API_URL, group),

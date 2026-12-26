@@ -187,6 +187,20 @@ function CalendarView({
     return map;
   }, [units, unitDays]);
 
+  // entered ahead: counted in the totals, but not spent or earned yet
+  const planned = useMemo(() => {
+    const sum = { exp: 0, inc: 0 };
+    units.forEach((u, i) => {
+      for (const iso of u.dates) {
+        if (iso <= today) continue;
+        const day = unitDays[i][Number(iso.slice(8, 10))];
+        sum.exp += day.exp;
+        sum.inc += day.inc;
+      }
+    });
+    return sum;
+  }, [units, unitDays, today]);
+
   // day type of every date: marked, or the weekday / weekend default
   const typeOn = useMemo(() => {
     const map: Record<string, string> = {};
@@ -426,7 +440,7 @@ function CalendarView({
     content = (
       // Month on the left, categories + allocation as a column on the right: the eye stays inside a narrower week row
       <div className="grid grid-cols-[minmax(0,1fr)_290px] gap-3.5 w-full">
-        {/* 1. Calendar Block (Header, Grid, Footer), or one card per month / cycle */}
+        {/* 1. Calendar Block (Header, Grid), or one card per month / cycle */}
         {isMulti ? (
           <MultiPeriodGrid
             units={unitViews}
@@ -462,7 +476,7 @@ function CalendarView({
         )}
 
         {/* 2. Right column: categories by allocation, then the period summary. It takes the calendar's height and
-            never sets it (absolute inside the stretched grid cell): the summary sits level with the calendar's footer and
+            never sets it (absolute inside the stretched grid cell): the summary ends level with the calendar and
             a long category list scrolls inside its own box instead of running past the calendar. */}
         <div className="relative min-w-0">
         <div className="absolute inset-0 flex flex-col gap-3.5">
@@ -480,6 +494,8 @@ function CalendarView({
             monthExp={monthExp}
             monthNet={monthNet}
             monthSav={monthSav}
+            planned={planned}
+            hiddenCount={hiddenCount}
             spendByDayType={daySpend.byType}
             overallSpend={daySpend.overall}
             rowsPending={rowsPending}

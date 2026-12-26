@@ -5,32 +5,14 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import SettingsView, { SettingsViewProps } from '../index';
-import { click, type } from '@/test-utils/dom';
-import { cat, dayType, grp } from './fixtures';
+import { flush } from '@/test-utils/dom';
+import { dayType, grp } from './fixtures';
 import type { CashflowGroup } from '@/types';
 
-const h = vi.hoisted(() => ({
-  groups: null as null | Record<string, any>,
-  budgets: null as null | Record<string, any>,
-  dayTypes: null as null | Record<string, any>,
-  danger: null as null | Record<string, any>,
-}));
-vi.mock('../components/CashflowGroupsCard', async () => {
-  const React = await import('react');
-  return { default: (p: Record<string, any>) => { h.groups = p; return React.createElement('div', { 'data-testid': 'groups-card' }); } };
-});
-vi.mock('../components/BudgetsCard', async () => {
-  const React = await import('react');
-  return { default: (p: Record<string, any>) => { h.budgets = p; return React.createElement('div', { 'data-testid': 'budgets-card' }); } };
-});
-vi.mock('../components/DayTypesCard', async () => {
-  const React = await import('react');
-  return { default: (p: Record<string, any>) => { h.dayTypes = p; return React.createElement('div', { 'data-testid': 'daytypes-card' }); } };
-});
-vi.mock('../components/DangerZone', async () => {
-  const React = await import('react');
-  return { default: (p: Record<string, any>) => { h.danger = p; return React.createElement('div', { 'data-testid': 'danger-zone' }); } };
-});
+const h = vi.hoisted(() => ({ tree: null as null | Record<string, any> }));
+vi.mock('../components/TypeSection', () => ({ default: (p: Record<string, any>) => { if (p.type === 'expense') h.tree = p; return null; } }));
+const usage = vi.hoisted(() => ({ get: vi.fn() }));
+vi.mock('@/services/api', async (orig) => ({ ...(await orig<object>()), usageService: usage }));
 
 const FOOD = grp('g-food', { name: 'ค่ากิน', type: 'expense', order_index: 2 });
 const BILLS = grp('g-bills', { name: 'ค่าบิล', type: 'expense', order_index: 1 });
@@ -46,9 +28,9 @@ let props: SettingsViewProps;
 const fn = () => vi.fn();
 const baseProps = (over: Partial<SettingsViewProps> = {}): SettingsViewProps => ({
   categories: [], cashflowGroups: GROUPS, setCashflowGroups: fn() as never,
-  handleAddCategory: fn() as never, handleCategoryChange: fn(), handleDeleteCategory: fn(), handleMoveCategory: fn(),
-  handleAddCashflowGroup: fn(), handleUpdateCashflowGroup: vi.fn(async () => undefined), handleDeleteCashflowGroup: fn(), handleMoveCashflowGroup: fn(),
-  dayTypeConfig: [dayType('work'), dayType('off')], handleDayTypeConfigChange: fn(), handleAddDayType: fn(), handleDeleteDayType: fn(), handleMoveDayType: fn(),
+  handleAddCategory: fn() as never, handleCategoryChange: fn(), handleDeleteCategory: fn(), handleReorderCategories: fn(),
+  handleAddCashflowGroup: fn(), handleUpdateCashflowGroup: vi.fn(async () => undefined), handleDeleteCashflowGroup: fn(), handleReorderCashflowGroups: fn(),
+  dayTypeConfig: [dayType('work'), dayType('off')], handleDayTypeConfigChange: fn(), handleAddDayType: fn(), handleDeleteDayType: fn(), handleReorderDayTypes: fn(),
   handleDeleteAllData: fn(), transactions: [], ...over,
 });
 const render = () => act(() => root!.render(<SettingsView {...props} />));
@@ -59,13 +41,12 @@ const mount = (over: Partial<SettingsViewProps> = {}) => {
   root = createRoot(container);
   render();
 };
-/** The card whose <h2> starts with this title. */
-const section = (title: string) => [...container!.querySelectorAll('h2')].find(h2 => h2.textContent!.startsWith(title))!.closest('div.overflow-hidden') as HTMLElement;
 const call = (fnRef: unknown) => (fnRef as AnyMock);
 
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
-  h.groups = h.budgets = h.dayTypes = h.danger = null;
+  h.tree = null;
+  usage.get.mockReset().mockResolvedValue({ categories: { c1: 5 }, dayTypes: {} });
 });
 afterEach(() => {
   if (root) act(() => root!.unmount());
@@ -76,64 +57,28 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('SettingsView category sections', () => {
-  const categories = [
-    cat('e2', { name: 'ค่าน้ำ', type: 'expense', order_index: 2, cashflowGroup: 'g-bills' }),
-    cat('e1', { name: 'ข้าว', type: 'expense', order_index: 1, cashflowGroup: 'g-food' }),
-    cat('i1', { name: 'เงินเดือนหลัก', type: 'income', order_index: 1, cashflowGroup: 'g-pay' }),
-    cat('s1', { name: 'ทองคำ', type: 'savings', order_index: 1, cashflowGroup: 'g-save' }),
-    cat('s2', { name: 'ออมเพิ่ม', type: 'savings', order_index: 2, cashflowGroup: 'g-save' }),
-    cat('i2', { name: 'โบนัสรอง', type: 'income', order_index: 2, cashflowGroup: 'g-pay' }),
-    cat('e0', { name: 'ไม่มีลำดับ', type: 'expense', order_index: undefined, cashflowGroup: 'g-food' }),
-  ];
-
-  it('the same first/last rule holds in the income and savings sections', () => {
-    mount({ categories });
-    for (const [title, first, last] of [['หมวดหมู่รายรับ', 'เงินเดือนหลัก', 'โบนัสรอง'], ['หมวดหมู่การลงทุนและการออมเงิน', 'ทองคำ', 'ออมเพิ่ม']] as const) {
-      const s = section(title);
-      const up = (n: string) => s.querySelector<HTMLButtonElement>(`button[aria-label="เลื่อน ${n} ขึ้น"]`)!;
-      const down = (n: string) => s.querySelector<HTMLButtonElement>(`button[aria-label="เลื่อน ${n} ลง"]`)!;
-      expect([up(first).disabled, down(first).disabled], title).toEqual([true, false]);
-      expect([up(last).disabled, down(last).disabled], title).toEqual([false, true]);
-    }
-  });
-
-  it('category edits go to the handlers with the id', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    mount({ categories });
-    const s = section('หมวดหมู่รายจ่าย');
-    click(s.querySelector('button[aria-label="เลื่อน ข้าว ลง"]'));
-    expect(props.handleMoveCategory).toHaveBeenCalledWith('e1', 'DOWN');
-    type(s.querySelectorAll('input[type="text"]')[1], 'ข้าวมันไก่');
-    await act(async () => { vi.advanceTimersByTime(400); });
-    expect(props.handleCategoryChange).toHaveBeenCalledWith('e1', 'name', 'ข้าวมันไก่');
-    click(s.querySelector('button[aria-label="ลบหมวดหมู่: ข้าว"]'));
-    click(s.querySelector('button[aria-label="กดอีกครั้งเพื่อยืนยันลบ: ข้าว"]'));
-    expect(props.handleDeleteCategory).toHaveBeenCalledWith('e1');
+describe('SettingsView usage counts', () => {
+  it('usage counts come from the server, not from the rows that happen to be loaded', async () => {
+    mount();
+    expect(h.tree!.counts).toBeNull();
+    await flush();
+    expect(h.tree!.counts).toEqual({ c1: 5 });
   });
 });
 
 describe('SettingsView following new data', () => {
 
-  it('deleting a group uses the categories as they are now, not as they were on first render', () => {
-    mount({ categories: [] });
-    act(() => root!.render(<SettingsView {...props} categories={[cat('c1', { cashflowGroup: 'g-food' })]} />));
-    act(() => { h.groups!.handleDeleteGroup('g-food'); });
-    expect(props.handleDeleteCashflowGroup).not.toHaveBeenCalled();
-    expect(h.groups!.cashflowDeleteError).toEqual(expect.objectContaining({ id: 'g-food' }));
-  });
-
   it('saving a group change uses the groups as they are now', async () => {
     mount();
     const renamed = { ...FOOD, name: 'อาหารใหม่' };
     act(() => root!.render(<SettingsView {...props} cashflowGroups={[renamed, BILLS, PAY, SAVE]} />));
-    await act(async () => { await h.groups!.handleChangeCashflowGroup('g-food', 'color', '#ABCDEF'); });
+    await act(async () => { await h.tree!.onChangeGroup('g-food', 'color', '#ABCDEF'); });
     expect(props.handleUpdateCashflowGroup).toHaveBeenCalledWith({ ...renamed, color: '#ABCDEF' }, { silent: true });
   });
 });
 
 describe('SettingsView changing a group', () => {
-  const change = (id: string, field: string, value: unknown) => h.groups!.handleChangeCashflowGroup(id, field, value) as Promise<boolean>;
+  const change = (id: string, field: string, value: unknown) => h.tree!.onChangeGroup(id, field, value) as Promise<boolean>;
 
   it('shows the change at once, then saves it quietly, and reports success', async () => {
     mount();
@@ -186,23 +131,4 @@ describe('SettingsView changing a group', () => {
     expect(ok).toBe(true);
     expect(props.handleUpdateCashflowGroup).not.toHaveBeenCalled();
   });
-});
-
-describe('SettingsView deleting a group', () => {
-  const del = (id: string) => act(() => { h.groups!.handleDeleteGroup(id); });
-
-  it('an unused group goes straight to the delete handler, no error', () => {
-    mount({ categories: [cat('c1', { cashflowGroup: 'g-food' })] });
-    del('g-bills');
-    expect(props.handleDeleteCashflowGroup).toHaveBeenCalledWith('g-bills');
-    expect(h.groups!.cashflowDeleteError).toBeNull();
-  });
-
-  it('a group that categories still use is refused with a message', () => {
-    mount({ categories: [cat('c1', { cashflowGroup: 'g-food' })] });
-    del('g-food');
-    expect(props.handleDeleteCashflowGroup).not.toHaveBeenCalled();
-    expect(h.groups!.cashflowDeleteError).toEqual({ id: 'g-food', msg: 'ไม่สามารถลบได้ มีหมวดหมู่กำลังใช้งานกลุ่มนี้อยู่' });
-  });
-
 });

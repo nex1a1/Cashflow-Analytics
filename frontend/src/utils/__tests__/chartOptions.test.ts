@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { getComboChartOptions, getBarChartOptions, getLineChartOptions } from '../chartOptions';
 
-const tick = (opts: any, axis: 'y' | 'y1' = 'y') => (v: unknown) => opts.scales[axis].ticks.callback(v);
+const tick = (opts: any) => (v: unknown) => opts.scales.y.ticks.callback(v);
 
 describe('axis tick labels', () => {
   const f = tick(getLineChartOptions());
@@ -25,12 +25,6 @@ describe('axis tick labels', () => {
   it('passes a category label through untouched', () => {
     expect(f('ม.ค.')).toBe('ม.ค.');
   });
-
-  it('the secondary (net cashflow) axis shortens the same way', () => {
-    const g = tick(getComboChartOptions('linear', true, '#FFFFFF'), 'y1');
-    expect(g(1500)).toBe('1.5k');
-    expect(g(-1500)).toBe('−1.5k');
-  });
 });
 
 describe('scales', () => {
@@ -51,30 +45,14 @@ describe('scales', () => {
     expect((getLineChartOptions() as any).scales.y.beginAtZero).toBe(true);
     expect((getComboChartOptions() as any).scales.y.beginAtZero).toBeUndefined();
   });
-
-  it('only a combo asked for a secondary colour gets the right-hand axis, drawn in that colour', () => {
-    expect((getComboChartOptions() as any).scales.y1).toBeUndefined();
-    const y1 = (getComboChartOptions('linear', true, '#ABCDEF') as any).scales.y1;
-    expect(y1).toMatchObject({ type: 'linear', position: 'right', grace: '20%' });
-    expect(y1.ticks.color).toBe('#ABCDEF');
-    expect(y1.border.color).toBe('#ABCDEF66');
-    expect(y1.grid.drawOnChartArea).toBe(false); // its grid must not double up with the main one
-  });
-
-  it('a bar chart is a combo without the secondary axis, even if one is asked for', () => {
-    const bar = getBarChartOptions('linear', true) as any;
-    expect(bar.scales.y1).toBeUndefined();
-    expect(bar.scales.y.type).toBe('linear');
-  });
-
 });
 
 describe('tooltips', () => {
   const ctx = { dataset: { label: 'ค่ากิน' }, parsed: { y: 1234.5 }, label: 'อาหาร', raw: 1234.5 };
 
-  it('combo / bar / line write "name: amount ฿"', () => {
+  it('combo / bar / line write "name: ฿amount"', () => {
     for (const o of [getComboChartOptions(), getBarChartOptions(), getLineChartOptions()] as any[]) {
-      expect(o.plugins.tooltip.callbacks.label(ctx)).toBe(' ค่ากิน: 1,234.50 ฿');
+      expect(o.plugins.tooltip.callbacks.label(ctx)).toBe(' ค่ากิน: ฿1,234.50');
     }
   });
 

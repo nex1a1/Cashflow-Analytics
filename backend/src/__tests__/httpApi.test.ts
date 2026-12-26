@@ -422,7 +422,7 @@ describe('transactions', () => {
       const r = await get('/api/transactions/frequent');
       expect(r.status).toBe(200);
       const item = (r.json as any[]).find(i => i.description === 'ก๋วยเตี๋ยว');
-      expect(item).toMatchObject({ categoryId: C.food, amount: 80 });
+      expect(item).toMatchObject({ categoryId: C.food, amount: 80, lastAdded: expect.any(Number) });
     });
   });
 });
@@ -543,6 +543,19 @@ describe('portfolio, assets and trades', () => {
     expect((await del('/api/transactions/http-t-sell')).status).toBe(200);
     expect((await del(`/api/assets/${assetId}`)).json).toEqual({ success: true });
     expect((await get('/api/portfolio')).json.assets.some((a: any) => a.id === assetId)).toBe(false);
+  });
+});
+
+describe('usage counts', () => {
+  it('counts live rows per category over all months, not deleted ones, and calendar days per type', async () => {
+    const at = async () => (await api('GET', '/api/usage')).json;
+    const before = await at();
+    await post('/api/transactions', [tx('use-1', '2098-01-05', C.spare, 10), tx('use-2', '2099-06-05', C.spare, 10)]);
+    await post('/api/calendar', { date: '2098-01-05', type_id: DT.b });
+    await del('/api/transactions/use-2');
+    const after = await at();
+    expect(after.categories[C.spare] - (before.categories[C.spare] ?? 0)).toBe(1);
+    expect(after.dayTypes[DT.b] - (before.dayTypes[DT.b] ?? 0)).toBe(1);
   });
 });
 

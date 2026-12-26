@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import db from '../config/db';
 import { initSchema } from '../models/schema';
 import transactionService from '../services/transactionService';
@@ -61,6 +61,21 @@ describe('investment ledger (savings group + assets)', () => {
     expect(a.marketValue).toBe(1200);
     expect(a.unrealized).toBe(200);
     expect(a.priceSource).toBe('กรอกเอง');
+  });
+
+  it('ราคาที่ดึงมา: แสดงเวลาตลาด แต่ความสดและการเทียบกับราคากรอกเองใช้เวลาที่ดึง', async () => {
+    const chart = (price: number, currency: string) => ({ chart: { result: [{ meta: { currency, regularMarketPrice: price, regularMarketTime: 1798135202 } }] } });
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => ({ ok: true, json: async () => (url.includes('THB') ? chart(34, 'THB') : chart(10, 'USD')) }) as Response));
+    await new Promise(r => setTimeout(r, 5)); // ราคากรอกเองของเทสต์ก่อนหน้าต้องเก่ากว่าอย่างน้อย 1 ms
+    const before = new Date().toISOString();
+    try { await assetService.refreshPrices(); } finally { vi.unstubAllGlobals(); }
+    const a = asset();
+    expect(a.price).toBe(340); // ชนะราคากรอกเองก่อนหน้า แม้เวลาตลาดเก่ากว่า
+    expect(a.priceAt).toBe('2026-12-24T18:00:02.000Z');
+    expect(a.priceCheckedAt! >= before).toBe(true);
+    assetService.setManualPrice(A, 300);
+    expect(asset().priceAt).toBe(asset().priceCheckedAt);
+    expect(asset().price).toBe(300);
   });
 
   it('ปฏิเสธ: ยอดติดลบในหมวดรายจ่าย, สินทรัพย์ไม่มีจำนวนหน่วย, ลบสินทรัพย์ที่มีรายการ', () => {

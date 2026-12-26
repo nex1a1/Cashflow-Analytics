@@ -29,6 +29,12 @@ class DayTypeService {
     return result;
   }
 
+  /** Calendar days per day type (types with none are left out). */
+  usageCounts(): Record<string, number> {
+    const rows = db.prepare('SELECT day_type_id AS id, COUNT(*) AS n FROM calendar_days WHERE day_type_id IS NOT NULL GROUP BY day_type_id').all() as { id: string; n: number }[];
+    return Object.fromEntries(rows.map(r => [r.id, r.n]));
+  }
+
   delete(id: string) {
     const n = (db.prepare('SELECT COUNT(*) AS c FROM calendar_days WHERE day_type_id = ?').get(id) as { c: number }).c;
     if (n > 0) throw new ApiError(409, `ลบไม่ได้: มี ${n} วันในปฏิทินใช้ประเภทวันนี้อยู่ เปลี่ยนประเภทวันเหล่านั้นก่อน`);

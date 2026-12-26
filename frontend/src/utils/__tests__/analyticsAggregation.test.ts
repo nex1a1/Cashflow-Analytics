@@ -124,6 +124,7 @@ describe('computeCoreAnalytics — a month still in progress', () => {
         hideFixedExpenses: false, hideWantExpenses: false, dashboardCategory: 'ALL',
       });
       expect(r.totals.expense).toBe(9000); // the month's total still counts them
+      expect(r.vitals.ahead.expense).toBe(8000); // … and says how much of it is still ahead
       expect(r.adjustedDailyAvg).toBeCloseTo(1000 / 10);
       expect(r.livingDailyAvg).toBeCloseTo(1000 / 10);
       expect(r.dailyWorkdayAvg).toBeCloseTo(800 / 7);
@@ -163,6 +164,7 @@ describe('computeCoreAnalytics — a year with months still ahead', () => {
     expect(r.vitals.expense).toBe(31500);
     expect(r.vitals.net).toBe(18500);
     expect(r.vitals.planned).toEqual({ income: 25000, expense: 7000, savings: 0 });
+    expect(r.vitals.ahead).toEqual({ income: 0, expense: 4500 }); // 30 Nov is inside the headline, December is not
     expect(r.totals.income).toBe(75000); // the rest of the dashboard still sees the plan rows
   });
 
@@ -201,6 +203,8 @@ describe('computeCoreAnalytics — a year with months still ahead', () => {
       });
       expect(r.vitals.income).toBe(25000);
       expect(r.vitals.planned.income).toBe(0);
+      expect(r.vitals.ahead).toEqual({ income: 25000, expense: 7000 });
+      expect(r.notStarted).toBe(true);
     } finally {
       vi.useRealTimers();
     }

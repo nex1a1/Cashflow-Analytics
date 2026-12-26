@@ -75,7 +75,8 @@ async function mount(props: Partial<DayDetailModalProps> = {}) {
   return { rerender: async (p: Partial<DayDetailModalProps>) => { render({ ...props, ...p }); await flush(); } };
 }
 
-const rowTitles = () => [...document.querySelectorAll('p.wrap-break-word')].map(p => p.textContent);
+const rowBtn = (title: string) => q<HTMLButtonElement>(`button[aria-label^="แก้ไขรายการ: ${title}"]`);
+const rowTitles = () => [...document.querySelectorAll('button[aria-label^="แก้ไขรายการ:"] > span.flex-1')].map(p => p.textContent);
 const headings = () => [...document.querySelectorAll('p')].map(p => p.textContent?.trim() ?? '');
 const chip = (label: string) => {
   const el = [...document.querySelectorAll('span')].find(s => s.firstElementChild?.tagName === 'SPAN' && s.firstElementChild.textContent === label);
@@ -110,14 +111,20 @@ describe('DayDetailModal — header and summary', () => {
     expect(chip('รับ')).toBe('+฿1,000.00');
     expect(chip('จ่าย')).toBe('−฿485.00'); // 120 + 65 + 300, not the 999 from tomorrow
     expect(chip('ลงทุน/ออม')).toBe('฿300.00'); // 500 buy − 200 sell
-    expect(chip('สุทธิ')).toBe('+฿215.00'); // 1000 − 485 − 300
+    expect(chip('คงเหลือ')).toBe('+฿515.00'); // 1000 − 485: money invested is still money left
   });
 
   it('flags a negative net in the danger colour and prefixes it with a minus', async () => {
-    await mount({ transactions: [tx('x1', 'ค่ากิน', 'c-food', 50, 'ข้าว')] });
-    expect(chip('สุทธิ')).toBe('−฿50.00');
-    const net = [...document.querySelectorAll('span')].find(s => s.firstElementChild?.textContent === 'สุทธิ')!;
+    await mount({ transactions: [tx('x1', 'ค่ากิน', 'c-food', 50, 'ข้าว'), tx('x2', 'เงินเดือน', 'c-salary', 20, 'คืนเงิน')] });
+    expect(chip('คงเหลือ')).toBe('−฿30.00');
+    const net = [...document.querySelectorAll('span')].find(s => s.firstElementChild?.textContent === 'คงเหลือ')!;
     expect(net.className).toContain('text-danger');
+  });
+
+  it('a row whose category is gone still shows and counts as an expense, as in the Calendar', async () => {
+    await mount({ transactions: [tx('x1', 'หมวดที่ลบไปแล้ว', 'c-gone', 70, 'ของเก่า')] });
+    expect(rowTitles()).toEqual(['ของเก่า']);
+    expect(chip('จ่าย')).toBe('−฿70.00');
   });
 
   it('lists only that day, grouped and counted, with the asset and units on trade rows', async () => {
@@ -242,6 +249,95 @@ describe('DayDetailModal — adding an item', () => {
 
     expect(document.body.textContent).toContain('ระบุจำนวนหน่วยที่มากกว่า 0');
     expect(onSave).not.toHaveBeenCalled();
+  });
+});
+
+describe('DayDetailModal — editing a row', () => {
+  it('saves under the same id and date with only what was changed, then goes back to adding', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    await mount({ onSave });
+    click(rowBtn('ดูหนัง'));
+    expect(amountInput().value).toBe('300');
+    type(amountInput(), '280');
+    click(saveBtn());
+    await flushAll();
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave.mock.calls[0][0]).toMatchObject({ id: 't3', date: DAY, category_id: 'c-fun', description: 'ดูหนัง', amount: 280, allocation_type: 'want', asset_id: null });
+    expect(amountInput().value).toBe('');
+  });
+
+  it('keeps the NEED/WANT saved on the row over its category default', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    await mount({ onSave, transactions: [tx('x1', 'ค่ากิน', 'c-food', 900, 'บุฟเฟต์', { allocation_type: 'want' })] });
+    click(rowBtn('บุฟเฟต์'));
+    click(saveBtn());
+    await flushAll();
+    expect(onSave.mock.calls[0][0]).toMatchObject({ id: 'x1', allocation_type: 'want' });
+  });
+
+  it('a sell stays a sell: negative amount, asset and units', async () => {
+    h.portfolio = { assets: [asset] };
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    await mount({ onSave });
+    click(rowBtn('ขาย'));
+    type(amountInput(), '250');
+    click(saveBtn());
+    await flushAll();
+    expect(onSave.mock.calls[0][0]).toMatchObject({ id: 't6', amount: -250, asset_id: 'a1', units: 0.2, category_id: 'c-save' });
+  });
+
+  it('a failed save keeps the edit open; cancelling brings back what was being typed before', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const onSave = vi.fn().mockRejectedValue(new Error('network'));
+    await mount({ onSave });
+    type(descInput(), 'ชานม');
+    click(rowBtn('ดูหนัง'));
+    type(amountInput(), '280');
+    click(saveBtn());
+    await flushAll();
+    expect(amountInput().value).toBe('280');
+    click(byText('form button', 'ยกเลิก'));
+    expect(descInput().value).toBe('ชานม');
+  });
+});
+
+describe('DayDetailModal — unsaved input', () => {
+  it('follows to the next day and is saved there', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    await mount({ onSave });
+    type(descInput(), 'ชานม');
+    type(amountInput(), '45');
+    click(q('button[title^="วันถัดไป"]'));
+    expect(descInput().value).toBe('ชานม');
+    click(saveBtn());
+    await flushAll();
+    expect(onSave.mock.calls[0][0]).toMatchObject({ date: '2026-10-08', description: 'ชานม', amount: 45 });
+  });
+
+  it('Esc warns first and closes on the second press; with nothing typed it closes at once', async () => {
+    const onClose = vi.fn();
+    await mount({ onClose });
+    type(descInput(), 'ชานม');
+    key(descInput(), 'Escape');
+    expect(onClose).not.toHaveBeenCalled();
+    expect(q('[role="alert"]')!.textContent).toContain('พิมพ์ค้าง');
+    key(descInput(), 'Escape');
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    type(descInput(), '');
+    key(descInput(), 'Escape');
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('a changed edit is not dropped by stepping to another day without a warning', async () => {
+    await mount();
+    click(rowBtn('ดูหนัง'));
+    type(amountInput(), '280');
+    click(q('button[title^="วันถัดไป"]'));
+    expect(amountInput().value).toBe('280');
+    click(q('button[title^="วันถัดไป"]'));
+    expect(amountInput().value).toBe('');
+    expect(rowTitles()).toEqual(['พรุ่งนี้']);
   });
 });
 

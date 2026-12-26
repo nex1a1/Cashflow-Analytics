@@ -12,6 +12,10 @@ export interface LedgerContentAreaProps {
   horizontalFilters: HeatmapEngineOptions;
   clearHorizontalFilters?: () => void;
   isHorizontalFilterActive?: boolean;
+  showFixedCosts?: () => void;
+  /** rows the search also found outside the period */
+  searchElsewhere?: number;
+  showAllPeriods?: () => void;
   isFilterActive: boolean;
   clearFilters: () => void;
   viewMode: 'list' | 'horizontal';
@@ -46,6 +50,9 @@ export const LedgerContentArea: React.FC<LedgerContentAreaProps> = ({
   horizontalFilters,
   clearHorizontalFilters,
   isHorizontalFilterActive,
+  showFixedCosts,
+  searchElsewhere = 0,
+  showAllPeriods,
   isFilterActive,
   clearFilters,
   viewMode,
@@ -84,6 +91,7 @@ export const LedgerContentArea: React.FC<LedgerContentAreaProps> = ({
           period={period}
           filterOptions={horizontalFilters}
           clearFilters={clearHorizontalFilters}
+          showFixedCosts={showFixedCosts}
           isFilterActive={isHorizontalFilterActive}
         />
       );
@@ -111,8 +119,16 @@ export const LedgerContentArea: React.FC<LedgerContentAreaProps> = ({
     );
   };
 
+  const isEmptyList = viewMode === 'list' && displayTransactions.length === 0;
+  const elsewhere = viewMode === 'list' && searchElsewhere > 0 && (
+    <button type="button" onClick={showAllPeriods} className="text-xs font-bold text-accent-ink hover:underline underline-offset-2 cursor-pointer">
+      {isEmptyList ? 'พบ' : 'พบอีก'} {searchElsewhere.toLocaleString('en-US')} รายการในช่วงอื่น · ดูทุกช่วง
+    </button>
+  );
+
   return (
-    <div className="flex flex-col border rounded-none overflow-hidden min-h-[400px] relative z-0 bg-canvas border-line">
+    // clip, not hidden: hidden would be a scroll box and stop the header rows sticking to the page
+    <div className="flex flex-col border rounded-none overflow-x-clip min-h-[400px] relative z-0 bg-canvas border-line">
       {showSkeleton && (
         <div className="flex flex-col items-center justify-center py-24 px-4 w-full h-full absolute inset-0 z-50 bg-surface/80">
           <div className="relative w-14 h-14 mb-4 flex items-center justify-center border border-line bg-canvas">
@@ -124,11 +140,13 @@ export const LedgerContentArea: React.FC<LedgerContentAreaProps> = ({
         </div>
       )}
       
-      {viewMode === 'list' && displayTransactions.length === 0 && !showSkeleton ? (
+      {elsewhere && !isEmptyList && <div className="px-3.5 py-1.5 border-b border-line/60 bg-surface">{elsewhere}</div>}
+      {isEmptyList && !showSkeleton ? (
         <div className="flex flex-col items-center justify-center py-24 px-4">
           <Inbox className="w-14 h-14 mb-4 text-ink-muted" />
           <p className="text-base font-bold text-ink-body">ไม่พบรายการ</p>
           <p className="text-xs mt-1 mb-4 text-ink-muted">ลองเปลี่ยนตัวกรองหรือเพิ่มรายการใหม่</p>
+          {elsewhere && <div className="mb-3">{elsewhere}</div>}
           {isFilterActive && (
             <button onClick={clearFilters} className="px-4 py-1.5 rounded-none text-xs font-bold border bg-surface-elevated/60 border-line-strong text-ink-soft hover:bg-surface-elevated">
               ล้างตัวกรอง

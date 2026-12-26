@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useAnchoredPopover } from '@/hooks/useAnchoredPopover';
 import { createPortal } from 'react-dom';
 import { Pipette } from 'lucide-react';
@@ -51,21 +51,21 @@ for (let r = 0; r < ROWS; r++) {
 
 const CURATED_PALETTES = [
   {
-    name: 'WARM & VIBRANT (โทนอุ่นและสดใส)',
+    name: 'โทนอุ่น',
     colors: [
       '#DA291C', '#FF4D4D', '#FF7675', '#FF9F43', '#F0932B', '#E17055',
       '#D63031', '#AE0E0E', '#FD79A8', '#E84393', '#F39C12', '#F1C40F'
     ]
   },
   {
-    name: 'COOL & TEAL (โทนเย็นและธรรมชาติ)',
+    name: 'โทนเย็น',
     colors: [
       '#10B981', '#2ECC71', '#27AE60', '#1ABC9C', '#16A085', '#7BED9F',
       '#3B82F6', '#3498DB', '#0984E3', '#74B9FF', '#00CEC9', '#54A0FF'
     ]
   },
   {
-    name: 'VIOLET & OBSIDIAN (ม่วงและมินิมอล)',
+    name: 'ม่วงและเทา',
     colors: [
       '#8B5CF6', '#9B59B6', '#8E44AD', '#A29BFE', '#E056FD', '#6C5CE7',
       '#94A3B8', '#64748B', '#475569', '#334155', '#1E293B', '#0F172A'
@@ -76,11 +76,16 @@ const CURATED_PALETTES = [
 export interface ColorPickerProps {
   color: string;
   onChange: (color: string) => void;
+  /** whose colour it is, for screen readers */
+  label?: string;
 }
 
-export default function ColorPicker({ color, onChange }: ColorPickerProps) {
+export default function ColorPicker({ color, onChange, label }: ColorPickerProps) {
   const [tab, setTab] = useState<'spectrum' | 'curated'>('spectrum');
   const [hexInput, setHexInput] = useState<string>(color);
+  // colour under the pointer in the browser's own picker, not chosen yet
+  const [draft, setDraft] = useState<string | null>(null);
+  const nativeRef = useRef<HTMLInputElement>(null);
   
   // 290 × 290 popover under the button, flipped left / up when it would leave the window
   const { open, setOpen, pos, btnRef, popRef: paletteRef, toggle: handleOpen } = useAnchoredPopover((rect) => {
@@ -94,7 +99,18 @@ export default function ColorPicker({ color, onChange }: ColorPickerProps) {
 
   useEffect(() => {
     setHexInput(color);
+    setDraft(null);
   }, [color]);
+
+  // React's onChange on a colour input fires on every move of the pointer (it listens to `input`), and each one would be
+  // a save. The DOM `change` event comes once, when the browser's picker is closed.
+  useEffect(() => {
+    const el = nativeRef.current;
+    if (!open || !el) return;
+    const pick = () => onChange(el.value);
+    el.addEventListener('change', pick);
+    return () => el.removeEventListener('change', pick);
+  }, [open, onChange]);
 
   const swatch = (c: string) => (
     <button
@@ -131,7 +147,7 @@ export default function ColorPicker({ color, onChange }: ColorPickerProps) {
         className="w-5 h-5 border rounded-sm border-line-strong cursor-pointer hover:border-accent/50 transition-colors shadow-xs"
         style={{ backgroundColor: color }}
         title="เลือกสี"
-        aria-label="เลือกสี"
+        aria-label={label ? `เลือกสีของ ${label}` : 'เลือกสี'}
       />
       
       {open && createPortal(
@@ -151,22 +167,22 @@ export default function ColorPicker({ color, onChange }: ColorPickerProps) {
                 onClick={() => setTab('spectrum')}
                 className={`flex-1 pb-1 text-[11px] font-black tracking-wider uppercase border-b-2 transition-all cursor-pointer ${
                   tab === 'spectrum' 
-                    ? 'border-accent-ink text-white font-black' 
+                    ? 'border-accent-ink text-ink-display' 
                     : 'border-transparent text-ink-muted hover:text-ink-body'
                 }`}
               >
-                แผงสเปกตรัม
+                ทุกสี
               </button>
               <button
                 type="button"
                 onClick={() => setTab('curated')}
                 className={`flex-1 pb-1 text-[11px] font-black tracking-wider uppercase border-b-2 transition-all cursor-pointer ${
                   tab === 'curated' 
-                    ? 'border-accent-ink text-white font-black' 
+                    ? 'border-accent-ink text-ink-display' 
                     : 'border-transparent text-ink-muted hover:text-ink-body'
                 }`}
               >
-                ธีมแนะนำ
+                สีแนะนำ
               </button>
             </div>
 
@@ -200,7 +216,7 @@ export default function ColorPicker({ color, onChange }: ColorPickerProps) {
             <div className="flex items-center gap-2 pt-2 border-t border-line mt-1">
               <div 
                 className="w-8 h-8 rounded-sm border border-line-strong shrink-0 shadow-inner" 
-                style={{ backgroundColor: color }}
+                style={{ backgroundColor: draft ?? color }}
                 title="สีปัจจุบัน"
               />
               
@@ -208,8 +224,9 @@ export default function ColorPicker({ color, onChange }: ColorPickerProps) {
                 <Pipette className="w-4 h-4 text-ink-body pointer-events-none" />
                 <input 
                   type="color" 
-                  value={color} 
-                  onChange={e => onChange(e.target.value)}
+                  ref={nativeRef}
+                  value={draft ?? color}
+                  onChange={e => { setDraft(e.target.value); setHexInput(e.target.value); }}
                   className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" 
                   title="สีกำหนดเอง" aria-label="สีกำหนดเอง" 
                 />

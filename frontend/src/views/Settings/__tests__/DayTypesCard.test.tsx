@@ -5,14 +5,14 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import DayTypesCard, { DayTypesCardProps } from '../components/DayTypesCard';
-import { click, type } from '@/test-utils/dom';
+import { click, key, type } from '@/test-utils/dom';
 import { dayType } from './fixtures';
 
 let root: Root | null = null;
 let container: HTMLElement | null = null;
 let props: DayTypesCardProps;
-const mount = (dayTypeConfig = [dayType('work', { label: 'วันทำงาน', isDefault: true }), dayType('off', { label: 'วันหยุด', isDefault: true }), dayType('ot', { label: 'โอที' })]) => {
-  props = { dayTypeConfig, handleAddDayType: vi.fn(), handleMoveDayType: vi.fn(), handleDayTypeConfigChange: vi.fn(async () => true), handleDeleteDayType: vi.fn() };
+const mount = (dayTypeConfig = [dayType('work', { label: 'วันทำงาน', isDefault: true }), dayType('off', { label: 'วันหยุด', isDefault: true }), dayType('ot', { label: 'โอที' })], counts: Record<string, number> | null = null) => {
+  props = { dayTypeConfig, counts, handleAddDayType: vi.fn(), handleReorderDayTypes: vi.fn(), handleDayTypeConfigChange: vi.fn(async () => true), handleDeleteDayType: vi.fn() };
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -29,35 +29,28 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('DayTypesCard ordering', () => {
-  it('up/down send the id and direction', () => {
+describe('DayTypesCard editing', () => {
+  it('↓ on the grip sends the whole new order', () => {
     mount();
-    click(btn('เลื่อน วันหยุด ขึ้น'));
-    click(btn('เลื่อน วันหยุด ลง'));
-    expect((props.handleMoveDayType as AnyMock).mock.calls).toEqual([['off', 'UP'], ['off', 'DOWN']]);
+    key(container!.querySelector('[data-grip="work"]')!, 'ArrowDown');
+    expect((props.handleReorderDayTypes as AnyMock).mock.calls).toEqual([[['off', 'work', 'ot']]]);
   });
 
-});
-
-describe('DayTypesCard editing', () => {
-  it('a typed label is saved after the pause with the id and field', async () => {
+  it('a new label is saved on Enter with the id and field', async () => {
     mount();
+    act(() => inputs()[2].focus());
     type(inputs()[2], 'โอทีวันหยุด');
-    await act(async () => { vi.advanceTimersByTime(400); });
+    await act(async () => { inputs()[2].blur(); });
     expect(props.handleDayTypeConfigChange).toHaveBeenCalledWith('ot', 'label', 'โอทีวันหยุด');
   });
-
-  it('a blank label is refused with a message', async () => {
-    mount();
-    type(inputs()[0], '');
-    await act(async () => { vi.advanceTimersByTime(1000); });
-    expect(container!.textContent).toContain('ต้องมีชื่อประเภทวัน');
-    expect(props.handleDayTypeConfigChange).not.toHaveBeenCalled();
-  });
-
 });
 
 describe('DayTypesCard delete', () => {
+  it('a type that calendar days use cannot be deleted, and says how many', () => {
+    mount(undefined, { ot: 7 });
+    const del = btn('ลบไม่ได้ มี 7 วันในปฏิทินใช้อยู่: โอที');
+    expect(del.disabled).toBe(true);
+  });
 
   it('deleting takes two clicks and sends the id', () => {
     mount();

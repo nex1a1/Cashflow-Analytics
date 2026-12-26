@@ -40,7 +40,7 @@ const baseCtx = (over: Record<string, unknown> = {}) => ({
   analytics: analytics(), categories, filterPeriod: '2026-10', dashboardCategory: 'ALL',
   hideFixedExpenses: false, hideWantExpenses: false, chartGroupBy: 'daily', ...over,
 });
-const baseProps = { chartViewType: 'line', isBreakdown: false, isSmoothLine: false, sankeyData: null as any, chartGroupMode: 'daily', hiddenDatasets: [] as string[] };
+const baseProps = { chartViewType: 'line', isBreakdown: false, sankeyData: null as any, chartGroupMode: 'daily', hiddenDatasets: [] as string[] };
 
 const run = (ctx: Record<string, unknown> = {}, props: Partial<typeof baseProps> = {}) => {
   h.ctx = baseCtx(ctx);
@@ -105,10 +105,10 @@ describe('useChartDataEngine — what the chart is fed', () => {
     expect(run({ analytics: undefined }).displayChartData).toBeNull();
   });
 
-  it('the Cashflow series is always a line on its own axis, even in the bar view', () => {
+  it('the Cashflow series is always a line, even in the bar view', () => {
     const r = run({}, { chartViewType: 'bar' });
     const cash = (r.displayChartData as any).datasets.find((d: any) => d.label === 'Cashflow');
-    expect(cash).toMatchObject({ type: 'line', yAxisID: 'y1', borderWidth: 4 });
+    expect(cash).toMatchObject({ type: 'line', borderWidth: 4 });
     const income = (r.displayChartData as any).datasets.find((d: any) => d.label === 'Income');
     expect(income.type).toBe('bar');
   });
@@ -128,13 +128,6 @@ describe('useChartDataEngine — what the chart is fed', () => {
     const fill = (label: string) => bar.datasets.find((d: any) => d.label === label).backgroundColor({ dataIndex: 0 }); // per bar (plan hatch)
     expect(fill('Income')).toBe('#10B981'); // rgba(..0.6) → border colour
     expect(fill('Expense')).toBe('#EF4444');
-  });
-
-  it('smooth lines get curve tension, straight lines none', () => {
-    const smooth = run({}, { isSmoothLine: true }).displayChartData as any;
-    const straight = run({}, { isSmoothLine: false }).displayChartData as any;
-    expect(smooth.datasets.every((d: any) => d.tension === 0.4)).toBe(true);
-    expect(straight.datasets.every((d: any) => d.tension === 0)).toBe(true);
   });
 
   it('legend-hidden series are flagged hidden', () => {

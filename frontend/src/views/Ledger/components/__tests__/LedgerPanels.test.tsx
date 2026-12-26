@@ -53,6 +53,14 @@ describe('LedgerCommandPanel', () => {
     expect(net.className).toContain('border-l-income');
   });
 
+  it('a filtered list gets no surplus / deficit verdict', () => {
+    panel({ filtered: true, net: -1470, sumInc: 0, sumExp: 1470, savingsRate: 0 });
+    expect(text()).toContain('รายจ่ายที่กรอง');
+    expect(text()).toContain('−฿1,470.00');
+    expect(text()).not.toContain('ขาดดุล');
+    expect(text()).not.toContain('คงเหลือสุทธิ');
+  });
+
   it('a deficit: red "ขาดดุล", the negative amount and a red edge', () => {
     panel({ net: -2500, sumInc: 1000, sumExp: 3500, savingsRate: -250 });
     const net = block('คงเหลือสุทธิ');

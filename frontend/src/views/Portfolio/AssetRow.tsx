@@ -2,7 +2,7 @@ import { memo, useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { PortfolioAsset } from '@/types';
 import { formatMoney } from '@/utils/formatters';
-import { ASSET_KIND_LABELS, describePriceAge, formatUnits, fromBaseUnits, isGoldKind, plColor, trimNum } from './portfolioHelpers';
+import { ASSET_KIND_LABELS, describePriceAge, formatSignedPct, formatUnits, fromBaseUnits, isGoldKind, plColor, trimNum } from './portfolioHelpers';
 import AssetDetail from './AssetDetail';
 
 interface AssetRowProps {
@@ -10,6 +10,8 @@ interface AssetRowProps {
   onSetPrice: (id: string, price: number) => Promise<boolean>;
   /** เปิดฟอร์มบันทึกซื้อ/ขายของสินทรัพย์นี้ */
   onTrade: (id: string, side: 'buy' | 'sell') => void;
+  /** เปิดหน้าจัดการสินทรัพย์ที่ตัวนี้ */
+  onEdit: (id: string) => void;
   /** สีประจำสินทรัพย์ (ตรงกับวงกลมสัดส่วน) */
   color: string;
   /** สัดส่วนของพอร์ต 0-100; null = ไม่ได้ถืออยู่ */
@@ -21,10 +23,10 @@ interface AssetRowProps {
 const CELL = 'px-3 py-2.5 text-right font-mono tabular-nums text-[13px]';
 const TRADE_BTN = 'px-2 py-1 text-[11px] font-bold border border-line text-ink-soft hover:text-ink-display hover:bg-surface-elevated disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-ink-soft';
 
-const AssetRow = memo(function AssetRow({ asset, onSetPrice, onTrade, color, weight, priceError }: AssetRowProps) {
+const AssetRow = memo(function AssetRow({ asset, onSetPrice, onTrade, onEdit, color, weight, priceError }: AssetRowProps) {
   const [open, setOpen] = useState(false);
   const held = asset.units > 0;
-  const age = describePriceAge(asset.priceAt);
+  const age = describePriceAge(asset.priceAt, undefined, asset.priceCheckedAt);
   const unit = asset.unitLabel || 'หน่วย';
 
   return (
@@ -75,7 +77,7 @@ const AssetRow = memo(function AssetRow({ asset, onSetPrice, onTrade, color, wei
           {asset.unrealized == null ? '–' : (
             <>
               {asset.unrealized > 0 ? '+' : ''}{formatMoney(asset.unrealized)}
-              {asset.unrealizedPct != null && <div className="text-[11px]">{asset.unrealizedPct > 0 ? '+' : ''}{asset.unrealizedPct.toFixed(2)}%</div>}
+              {asset.unrealizedPct != null && <div className="text-[11px]">{formatSignedPct(asset.unrealizedPct)}</div>}
             </>
           )}
         </td>
@@ -90,7 +92,7 @@ const AssetRow = memo(function AssetRow({ asset, onSetPrice, onTrade, color, wei
 
       {open && (
         <tr className="border-b border-line bg-surface">
-          <td colSpan={9}><AssetDetail asset={asset} unit={unit} onSetPrice={onSetPrice} /></td>
+          <td colSpan={9}><AssetDetail asset={asset} unit={unit} onSetPrice={onSetPrice} onEdit={onEdit} /></td>
         </tr>
       )}
     </>

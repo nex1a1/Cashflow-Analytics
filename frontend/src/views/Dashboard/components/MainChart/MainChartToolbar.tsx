@@ -3,16 +3,15 @@ import { Activity } from 'lucide-react';
 import { useDashboardContext } from '../../context/DashboardContext';
 import { stripCycle } from '@/utils/payCycle';
 import { SankeyControls } from './MainChartHeader';
-import { ToolbarViewModes, ToolbarLineStyleSelector } from './MainChartToolbarControls';
+import { ToolbarViewModes } from './MainChartToolbarControls';
 import { MainChartFilterMenu } from './MainChartCategoryFilter';
 import { MainChartToolbarProps } from './types';
 
 export const MainChartToolbar = memo(({
-  chartViewType, mainChartType, showSkeleton, isBreakdown, setIsBreakdown,
+  chartViewType, showSkeleton, isBreakdown, setIsBreakdown,
   isLogScale, setIsLogScale,
   hideFixedExpenses, setHideFixedExpenses,
   hideWantExpenses, setHideWantExpenses,
-  isSmoothLine, setIsSmoothLine,
   sankeyMode, setSankeyMode,
   sankeySortMode, setSankeySortMode,
   showCatMenu, setShowCatMenu, filterMenuRef,
@@ -22,14 +21,11 @@ export const MainChartToolbar = memo(({
   const { filterPeriod } = useDashboardContext();
   const isAll = stripCycle(filterPeriod) === 'ALL';
 
-  // The line-style toggle matters wherever a Cashflow line is actually drawn — that's the
-  // 'line' view, and the true multi-series combo chart even while its bars render as 'bar'.
-  const showLineStyleSelector = chartViewType === 'line' || mainChartType === 'combo';
   if (chartViewType === 'multiples') {
     return (
       <div className="flex items-center gap-2.5 relative z-10 flex-wrap w-full text-[11px] select-none">
         <span className="uppercase font-black flex items-center gap-1.5 shrink-0 text-slate-500">
-          <Activity className="w-3 h-3 text-accent-ink" /> CATEGORY TRENDS
+          <Activity className="w-3 h-3 text-accent-ink" /> แนวโน้มรายหมวด
         </span>
         <span className="w-px h-4 shrink-0 bg-surface-elevated" />
         <span className="text-slate-400">
@@ -81,14 +77,6 @@ export const MainChartToolbar = memo(({
       </div>
 
       <div className="flex items-center gap-2 flex-wrap ml-auto">
-        {showLineStyleSelector && (
-          <ToolbarLineStyleSelector
-            showSkeleton={showSkeleton}
-            isSmoothLine={isSmoothLine}
-            setIsSmoothLine={setIsSmoothLine}
-          />
-        )}
-
         <MainChartFilterMenu
           showSkeleton={showSkeleton}
           showCatMenu={showCatMenu} setShowCatMenu={setShowCatMenu} filterMenuRef={filterMenuRef}

@@ -54,9 +54,13 @@ export interface BatchFormProps {
   externalFormSetter?: (controls: ExternalFormControls) => void;
   onTypeChange?: (type: string) => void;
   onDateChange?: (date: string) => void;
+  /** สินทรัพย์และฝั่งซื้อ/ขายที่เลือกอยู่ในฟอร์ม ('' = ออมทั่วไป) */
+  onTradeChange?: (assetId: string, side: 'buy' | 'sell') => void;
   dayTypes?: Record<string, string>;
   dayTypeConfig?: DayType[];
   editingItem?: PendingBatchItem | null;
+  /** รายการในตะกร้า (ยังไม่บันทึก) — ใช้คิดจำนวนหน่วยที่เหลือให้ขาย */
+  cart?: PendingBatchItem[];
   onCancelEdit?: () => void;
 }
 
@@ -71,9 +75,11 @@ function BatchForm({
   externalFormSetter,
   onTypeChange,
   onDateChange,
+  onTradeChange,
   dayTypes = {},
   dayTypeConfig = [],
   editingItem,
+  cart = [],
   onCancelEdit
 }: BatchFormProps) {
   const form = useForm<BatchFormValues>({
@@ -109,10 +115,19 @@ function BatchForm({
 
   const { formType, allocationType, selectedCatId, clearEntry, handleTypeChange, investProps } =
     useEntryForm({ form, categories, externalFormSetter, onTypeChange, isEditing: !!editingItem });
+  const heldUnits = (asset: { id: string; units: number }) => cart.reduce(
+    (held, i) => (i.asset_id !== asset.id || i.id === editingItem?.id ? held : held + (i.side === 'sell' ? -1 : 1) * (i.units ?? 0)),
+    asset.units,
+  );
 
   useEffect(() => {
     if (onDateChange) onDateChange(formDate);
   }, [formDate, onDateChange]);
+
+  const { assetId, side } = investProps;
+  useEffect(() => {
+    onTradeChange?.(assetId, side);
+  }, [assetId, side, onTradeChange]);
 
   const onSubmit = (data: BatchFormValues) => {
     if (isProcessing) return; // the cart is being saved and then emptied: an item added now would vanish unseen
@@ -227,7 +242,7 @@ function BatchForm({
 
       {formType === 'savings' && (
         <div className="mb-4">
-          <InvestFields idPrefix="batch" {...investProps} onEnter={submit} />
+          <InvestFields idPrefix="batch" {...investProps} heldUnits={heldUnits} onEnter={submit} />
         </div>
       )}
 

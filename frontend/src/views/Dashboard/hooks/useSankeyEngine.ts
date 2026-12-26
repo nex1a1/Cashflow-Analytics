@@ -12,7 +12,7 @@ interface SankeyEngineProps {
 
 // ─── Sankey layout invariants ───────────────────────────────────────────────
 // `column` (0-4) is shared across every builder and must stay in lockstep with the
-// 5-column layout mandated by CLAUDE.md (Income -> Total Cash -> Alloc/Expense -> Groups -> Categories).
+// 5-column layout (Income -> Total Cash -> Alloc/Expense -> Groups -> Categories).
 // `priority` only has to be unique *within one render*: buildIncomeSankeyFlows always runs,
 // paired with exactly one of buildAllocationSankeyFlows OR buildStandardSankeyFlows (sankeyMode
 // picks one, never both) — so the ALLOC_* and STANDARD_* bands below may safely reuse the same
@@ -99,7 +99,7 @@ function buildIncomeSankeyFlows({
       to: labelTotalCash,
       flow: amount,
       color: g.color,
-      percent: formatPercent(amount, totalInc, '% of Total')
+      percent: formatPercent(amount, totalInc, '% ของรายรับ')
     });
     priority[groupLabel] = idx + 1;
     column[groupLabel] = SANKEY_COLUMN.INCOME;
@@ -111,7 +111,7 @@ function buildIncomeSankeyFlows({
       to: labelTotalCash,
       flow: deficitAmount,
       color: tc('expense'),
-      percent: 'Deficit'
+      percent: 'ขาดดุล'
     });
   }
 }
@@ -132,9 +132,9 @@ function buildAllocationSankeyFlows({
   });
   if (totalAllocSav === 0 && totalSav > 0) totalAllocSav = totalSav;
 
-  const labelNeed = `Need - จำเป็น (${formatMoney(totalNeed)})`;
-  const labelWant = `Want - ตามใจ (${formatMoney(totalWant)})`;
-  const labelSav = `Savings - เงินออม (${formatMoney(totalAllocSav)})`;
+  const labelNeed = `NEED จำเป็น (${formatMoney(totalNeed)})`;
+  const labelWant = `WANT ตามใจ (${formatMoney(totalWant)})`;
+  const labelSav = `SAVE ลงทุน (${formatMoney(totalAllocSav)})`;
 
   if (totalNeed > 0) {
     flows.push({
@@ -142,7 +142,7 @@ function buildAllocationSankeyFlows({
       to: labelNeed,
       flow: totalNeed,
       color: ALLOCATION_COLORS.need,
-      percent: formatPercent(totalNeed, totalInc, '% of Cash used')
+      percent: formatPercent(totalNeed, totalInc, '% ของรายรับ')
     });
   }
 
@@ -152,7 +152,7 @@ function buildAllocationSankeyFlows({
       to: labelWant,
       flow: totalWant,
       color: ALLOCATION_COLORS.want,
-      percent: formatPercent(totalWant, totalInc, '% of Cash used')
+      percent: formatPercent(totalWant, totalInc, '% ของรายรับ')
     });
   }
 
@@ -162,7 +162,7 @@ function buildAllocationSankeyFlows({
       to: labelSav,
       flow: totalAllocSav,
       color: ALLOCATION_COLORS.savings,
-      percent: formatPercent(totalAllocSav, totalInc, '% of Cash saved')
+      percent: formatPercent(totalAllocSav, totalInc, '% ของรายรับ')
     });
   }
 
@@ -172,7 +172,7 @@ function buildAllocationSankeyFlows({
       to: labelRemaining,
       flow: netSavings,
       color: tc('income'),
-      percent: formatPercent(netSavings, totalInc, '% เงินคงเหลือสุทธิ')
+      percent: formatPercent(netSavings, totalInc, '% ของรายรับ')
     });
   }
 
@@ -232,7 +232,7 @@ function buildAllocationSankeyFlows({
           to: catLabel,
           flow: cat.allocs.need,
           color: cat.color || ALLOCATION_COLORS.need,
-          percent: formatPercent(cat.allocs.need, totalNeed, '% of Need'),
+          percent: formatPercent(cat.allocs.need, totalNeed, '% ของ NEED'),
           allocBreakdown: breakdown
         });
       }
@@ -242,7 +242,7 @@ function buildAllocationSankeyFlows({
           to: catLabel,
           flow: cat.allocs.want,
           color: cat.color || ALLOCATION_COLORS.want,
-          percent: formatPercent(cat.allocs.want, totalWant, '% of Want'),
+          percent: formatPercent(cat.allocs.want, totalWant, '% ของ WANT'),
           allocBreakdown: breakdown
         });
       }
@@ -262,7 +262,7 @@ function buildAllocationSankeyFlows({
       to: catLabel,
       flow: cat.catTotal,
       color: cat.color || ALLOCATION_COLORS.savings,
-      percent: formatPercent(cat.catTotal, totalAllocSav, '% of Savings'),
+      percent: formatPercent(cat.catTotal, totalAllocSav, '% ของเงินลงทุน'),
       allocBreakdown: {
         need: cat.allocs.need,
         want: cat.allocs.want,
@@ -279,8 +279,8 @@ function buildStandardSankeyFlows({
   labelTotalCash, labelRemaining, flows, priority, column,
   sortedGroupTotals, categories, categoryTotals, sankeySortMode
 }: any) {
-  const labelTotalExp = `Expense (${formatMoney(totalExp)})`;
-  const labelTotalSav = `Savings (${formatMoney(totalSav)})`;
+  const labelTotalExp = `รายจ่ายรวม (${formatMoney(totalExp)})`;
+  const labelTotalSav = `ลงทุนรวม (${formatMoney(totalSav)})`;
 
   if (totalExp > 0) {
     flows.push({
@@ -288,7 +288,7 @@ function buildStandardSankeyFlows({
       to: labelTotalExp,
       flow: totalExp,
       color: tc('ink-muted'),
-      percent: formatPercent(totalExp, totalInc, '% of Cash used')
+      percent: formatPercent(totalExp, totalInc, '% ของรายรับ')
     });
   }
 
@@ -298,7 +298,7 @@ function buildStandardSankeyFlows({
       to: labelTotalSav,
       flow: totalSav,
       color: tc('income'),
-      percent: formatPercent(totalSav, totalInc, '% of Cash saved')
+      percent: formatPercent(totalSav, totalInc, '% ของรายรับ')
     });
   }
 
@@ -308,7 +308,7 @@ function buildStandardSankeyFlows({
       to: labelRemaining,
       flow: netSavings,
       color: tc('income'),
-      percent: formatPercent(netSavings, totalInc, '% เงินคงเหลือสุทธิ')
+      percent: formatPercent(netSavings, totalInc, '% ของรายรับ')
     });
   }
 
@@ -345,14 +345,14 @@ function buildStandardSankeyFlows({
           to: catLabel,
           flow: cat.catTotal,
           color: cat.color,
-          percent: formatPercent(cat.catTotal, amount, `% of ${g.name}`)
+          percent: formatPercent(cat.catTotal, amount, `% ของ${g.name}`)
         });
       });
     });
   };
 
-  pushGroupAndCategoryFlows('expense', labelTotalExp, totalExp, () => '% of Outflow');
-  pushGroupAndCategoryFlows('savings', labelTotalSav, totalSav, () => '% of Savings');
+  pushGroupAndCategoryFlows('expense', labelTotalExp, totalExp, () => '% ของรายจ่ายรวม');
+  pushGroupAndCategoryFlows('savings', labelTotalSav, totalSav, () => '% ของเงินลงทุน');
 
   const expenses = sortedGroupTotals.filter((item: any) => item.g.type === 'expense' || item.g.type === 'savings');
   expenses.sort((a: any, b: any) => {
@@ -395,6 +395,44 @@ export function computeGroupTotals(categories: any[], categoryTotals: Record<str
     if (groupId && categoryTotals[cat.id]) net[groupId] = (net[groupId] || 0) + categoryTotals[cat.id];
   });
   return Object.fromEntries(Object.entries(net).filter(([, amount]) => amount > 0));
+}
+
+/** End-column labels that fit the chart's height without overlapping; the rest of a long list is merged per group. */
+const MAX_END_CATEGORIES = 14;
+
+/**
+ * A year has more categories than the last column can label. Past MAX_END_CATEGORIES, the smaller ones of each group
+ * become one "อื่นๆ" category (two or more per group: merging a single one saves nothing). Totals per group and per
+ * allocation stay the same.
+ */
+export function mergeSmallCategories(categories: any[], categoryTotals: Record<string, number>, catAllocTotals: Record<string, any>, groupMap: Record<string, any>) {
+  const groupOf = (c: any) => c.cashflow_group_id || c.cashflowGroup;
+  const shown = categories
+    .filter(c => categoryTotals[c.id] > 0 && ['expense', 'savings'].includes(groupMap[groupOf(c)]?.type))
+    .sort((a, b) => categoryTotals[b.id] - categoryTotals[a.id]);
+  const small: Record<string, any[]> = {};
+  shown.slice(MAX_END_CATEGORIES).forEach(c => { (small[groupOf(c)] ??= []).push(c); });
+
+  const merged = new Set<string>();
+  const others: any[] = [];
+  const totals = { ...categoryTotals };
+  const allocs = { ...catAllocTotals };
+  Object.entries(small).forEach(([groupId, cats]) => {
+    if (cats.length < 2) return;
+    const id = `others-${groupId}`;
+    const g = groupMap[groupId];
+    others.push({ id, name: `อื่นๆ ใน${g.name}`, color: g.color, cashflow_group_id: groupId, order_index: Number.MAX_SAFE_INTEGER });
+    totals[id] = 0;
+    allocs[id] = { need: 0, want: 0, savings: 0 };
+    cats.forEach(c => {
+      merged.add(c.id);
+      totals[id] += categoryTotals[c.id];
+      (['need', 'want', 'savings'] as const).forEach(k => { allocs[id][k] += catAllocTotals[c.id]?.[k] || 0; });
+    });
+  });
+  if (!others.length) return { categories, categoryTotals, catAllocTotals };
+  merged.forEach(id => { delete allocs[id]; });
+  return { categories: [...categories.filter(c => !merged.has(c.id)), ...others], categoryTotals: totals, catAllocTotals: allocs };
 }
 
 export function useSankeyEngine({ chartViewType, sankeySortMode, sankeyMode = 'standard' }: SankeyEngineProps) {
@@ -445,9 +483,11 @@ export function useSankeyEngine({ chartViewType, sankeySortMode, sankeyMode = 's
     const isSurplus = totalInc >= (totalExp + totalSav);
     const deficitAmount = isSurplus ? 0 : (totalExp + totalSav - totalInc);
 
-    const labelTotalCash = `Total Cash (${formatMoney(totalInc)})`;
-    const labelRemaining = `Remaining Balance (${formatMoney(netSavings)})`;
-    const labelOverspent = `Overspent (${formatMoney(deficitAmount)})`;
+    const labelTotalCash = `เงินเข้าทั้งหมด (${formatMoney(totalInc)})`;
+    const labelRemaining = `คงเหลือสุทธิ (${formatMoney(netSavings)})`;
+    const labelOverspent = `ใช้เกินรายรับ (${formatMoney(deficitAmount)})`;
+
+    const drawn = mergeSmallCategories(categories, categoryTotals, catAllocTotals, groupMap);
 
     const priority: Record<string, number> = {};
     const column: Record<string, number> = {};
@@ -459,15 +499,15 @@ export function useSankeyEngine({ chartViewType, sankeySortMode, sankeyMode = 's
 
     if (sankeyMode === 'allocation') {
       buildAllocationSankeyFlows({
-        catAllocTotals, totalSav, totalInc, netSavings, isSurplus,
+        totalSav, totalInc, netSavings, isSurplus,
         labelTotalCash, labelRemaining, flows, priority, column,
-        categories, categoryTotals, groupMap, sankeySortMode
+        ...drawn, groupMap, sankeySortMode
       });
     } else {
       buildStandardSankeyFlows({
         totalExp, totalSav, totalInc, netSavings, isSurplus,
         labelTotalCash, labelRemaining, flows, priority, column,
-        sortedGroupTotals, categories, categoryTotals, sankeySortMode
+        sortedGroupTotals, ...drawn, sankeySortMode
       });
     }
 

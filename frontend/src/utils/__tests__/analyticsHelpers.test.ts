@@ -124,7 +124,7 @@ describe('generateMainChartData', () => {
     expect(chartType).toBe('daily-expense');
     expect(chartData.labels).toEqual(['05/01', '10/02']);
     expect(chartData.datasets).toHaveLength(1);
-    expect(chartData.datasets[0]).toMatchObject({ type: 'bar', label: 'รายจ่ายจริง', data: [40, 90], backgroundColor: tc('accent') });
+    expect(chartData.datasets[0]).toMatchObject({ type: 'bar', label: 'รายจ่ายจริง', data: [40, 90], backgroundColor: tc('expense') });
     expect(run({ chartGroupBy: 'daily', hideFixedExpenses: true }).chartData.datasets[0]).toMatchObject({ label: 'รายจ่ายตามใจ', backgroundColor: tc('warn'), borderColor: tc('warn') });
     expect(run({ chartGroupBy: 'daily', hideWantExpenses: true }).chartData.datasets[0]).toMatchObject({ label: 'รายจ่ายจำเป็น', backgroundColor: tc('ink-body'), borderColor: tc('ink-body') });
     expect(run({ chartGroupBy: 'daily', hideFixedExpenses: true, hideWantExpenses: true }).chartData.datasets[0].label).toBe('รายจ่ายตามใจ');

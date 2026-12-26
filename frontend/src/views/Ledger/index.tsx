@@ -16,12 +16,17 @@ import { useLedgerData } from './hooks/useLedgerData';
 import { useLedgerStats } from './hooks/useLedgerStats';
 import { Category, CashflowGroup, TransactionDisplay, DayType } from '../../types';
 import { HeatmapEngineOptions } from './hooks/useHeatmapEngine';
-import { sumIncomeExpense } from './ledgerMath';
+import { buildCatTypeMap, sumIncomeExpense } from './ledgerMath';
+import { STORAGE_KEYS } from '../../constants/storageKeys';
+import { isCyclePeriod, CYCLE_PREFIX } from '../../utils/payCycle';
+import useToday from '../../hooks/useToday';
 
 
 export interface LedgerViewProps {
   displayTransactions: TransactionDisplay[];
   isReadOnlyView?: boolean;
+  /** rows the search also found outside the period */
+  searchElsewhere?: number;
   getFilterLabel: (period: string) => string;
   filterPeriod: string;
   searchQuery: string;
@@ -63,7 +68,7 @@ export interface LedgerViewProps {
 }
 
 function LedgerView({
-  displayTransactions, isReadOnlyView, getFilterLabel, filterPeriod,
+  displayTransactions, searchElsewhere = 0, getFilterLabel, filterPeriod,
   searchQuery, setSearchQuery, handleOpenAddModal,
   handleUpdateTransaction, handleDeleteTransaction, handleMoveTransactions,
   categories, advancedFilterCategory, setAdvancedFilterCategory,
@@ -76,7 +81,7 @@ function LedgerView({
   dayTypeFilter, setDayTypeFilter,
   availableDatesInPeriod,
   allDatesInPeriod,
-  setFilterPeriod, rawAvailableMonths,
+  setFilterPeriod,
   cashflowGroups = [],
   activeCashflowGroupIds = new Set(),
   activeCategoryNames = new Set(),
@@ -87,11 +92,17 @@ function LedgerView({
   isLoading,
   transactions = []
 }: LedgerViewProps) {
-  const [viewMode, setViewMode] = useState<'list' | 'horizontal'>('list');
+  const [viewMode, setViewModeState] = useState<'list' | 'horizontal'>(() => {
+    try { return localStorage.getItem(STORAGE_KEYS.LEDGER_VIEW) === 'horizontal' ? 'horizontal' : 'list'; } catch { return 'list'; }
+  });
+  const setViewMode = (mode: 'list' | 'horizontal') => {
+    setViewModeState(mode);
+    try { localStorage.setItem(STORAGE_KEYS.LEDGER_VIEW, mode); } catch { /* not saved: fine */ }
+  };
+  const today = useToday();
   const [showGroupBreakdown, setShowGroupBreakdown] = useState(false);
 
   // ── Logic: Dedicated Horizontal Ledger Filters (Approach A) ──
-  const [horizontalFilterOpen, setHorizontalFilterOpen] = useState(false);
   const [horizontalFilters, setHorizontalFilters] = useState<HeatmapEngineOptions>({
     selectedCategories: 'ALL',
     includeFixedCosts: false,
@@ -101,33 +112,24 @@ function LedgerView({
   });
 
   const clearHorizontalFilters = useCallback(() => {
-    setHorizontalFilters({
+    // showing the bills adds rows rather than narrowing them, so it isn't a filter to clear
+    setHorizontalFilters(prev => ({
+      ...prev,
       selectedCategories: 'ALL',
-      includeFixedCosts: false,
       allocationFilter: 'ALL',
       dayTypeFilter: 'ALL',
       hideZeroDays: false,
-    });
+    }));
   }, []);
+  const showFixedCosts = useCallback(() => setHorizontalFilters(prev => ({ ...prev, includeFixedCosts: true })), []);
 
   const isHorizontalFilterActive = useMemo<boolean>(() => {
     return Boolean(
       horizontalFilters.selectedCategories !== 'ALL' ||
-      horizontalFilters.includeFixedCosts ||
       horizontalFilters.allocationFilter !== 'ALL' ||
       horizontalFilters.dayTypeFilter !== 'ALL' ||
       horizontalFilters.hideZeroDays
     );
-  }, [horizontalFilters]);
-
-  const horizontalActiveCount = useMemo(() => {
-    return [
-      horizontalFilters.selectedCategories !== 'ALL',
-      horizontalFilters.includeFixedCosts,
-      horizontalFilters.allocationFilter !== 'ALL',
-      horizontalFilters.dayTypeFilter !== 'ALL',
-      horizontalFilters.hideZeroDays
-    ].filter(Boolean).length;
   }, [horizontalFilters]);
 
   // Base month transactions for Horizontal View (Independent from List search/filters)
@@ -154,6 +156,13 @@ function LedgerView({
   });
 
   // ─── Logic: Aggregation & Stats ───
+  // The table has its own filters, so there the summary is always the whole period.
+  const isList = viewMode === 'list';
+  const summaryRows = isList ? displayTransactions : monthTransactions;
+  const { inc: plannedInc, exp: plannedExp } = useMemo(
+    () => sumIncomeExpense(summaryRows.filter(t => t.date > today), buildCatTypeMap(categories)),
+    [summaryRows, today, categories],
+  );
   const {
     sumInc,
     sumExp,
@@ -166,13 +175,15 @@ function LedgerView({
     getSubValue,
     catTypeMap
   } = useLedgerStats({
-    displayTransactions,
+    displayTransactions: summaryRows,
     categories,
     cashflowGroups,
     formatMoney,
-    advancedFilterGroup,
-    setAdvancedFilterGroup,
+    // a group picked from the table view opens in the list, where that filter lives
+    advancedFilterGroup: isList ? advancedFilterGroup : 'ALL',
+    setAdvancedFilterGroup: isList ? setAdvancedFilterGroup : (g: string) => { setAdvancedFilterGroup(g); setViewMode('list'); },
     allDatesInPeriod,
+    today,
     filterPeriod
   });
 
@@ -187,7 +198,7 @@ function LedgerView({
 
   return (
     <div className="flex flex-col gap-0 w-full pb-8">
-      <div className="flex flex-col gap-3.5 mb-4 relative z-20">
+      <div className="flex flex-col gap-2.5 mb-2.5 relative z-20">
         {/* Top Header Actions */}
         <div className="flex flex-row items-center justify-between gap-4">
           <div>
@@ -209,9 +220,6 @@ function LedgerView({
           <LedgerHeaderActions
             viewMode={viewMode}
             setViewMode={setViewMode}
-            horizontalFilterOpen={horizontalFilterOpen}
-            setHorizontalFilterOpen={setHorizontalFilterOpen}
-            isHorizontalFilterActive={isHorizontalFilterActive}
             handleOpenAddModal={handleOpenAddModal}
           />
         </div>
@@ -225,6 +233,9 @@ function LedgerView({
           getSubValue={getSubValue}
           showGroupBreakdown={showGroupBreakdown}
           setShowGroupBreakdown={setShowGroupBreakdown}
+          filtered={isList && isFilterActive}
+          plannedInc={plannedInc}
+          plannedExp={plannedExp}
           totalActiveGroupCards={activeIncomeCards.length + activeSavingsCards.length + activeExpenseCards.length}
         />
 
@@ -255,7 +266,7 @@ function LedgerView({
           />
         )}
 
-        {viewMode === 'horizontal' && horizontalFilterOpen && (
+        {viewMode === 'horizontal' && (
           <HorizontalFilterBar
             categories={categories}
             cashflowGroups={cashflowGroups}
@@ -264,7 +275,6 @@ function LedgerView({
             setFilters={setHorizontalFilters}
             clearFilters={clearHorizontalFilters}
             isFilterActive={isHorizontalFilterActive}
-            activeCount={horizontalActiveCount}
           />
         )}
       </div>
@@ -275,6 +285,9 @@ function LedgerView({
         monthTransactions={monthTransactions}
         horizontalFilters={horizontalFilters}
         clearHorizontalFilters={clearHorizontalFilters}
+        showFixedCosts={showFixedCosts}
+        searchElsewhere={searchElsewhere}
+        showAllPeriods={() => setFilterPeriod(isCyclePeriod(filterPeriod) ? `${CYCLE_PREFIX}ALL` : 'ALL')}
         isHorizontalFilterActive={isHorizontalFilterActive}
         isFilterActive={isFilterActive}
         clearFilters={clearFilters}

@@ -1,7 +1,7 @@
 import React from 'react';
 import { BUDGET_RULES } from '@/constants/budgetRules';
 import { formatBaht } from '@/utils/formatters';
-import { Activity, TrendingUp, TrendingDown, Wallet, ChevronDown } from 'lucide-react';
+import { TrendingUp, TrendingDown, Wallet, ChevronDown } from 'lucide-react';
 
 export function getSavingsRateStyle(savingsRate: number): string {
   if (savingsRate >= BUDGET_RULES.surplus.min) return 'bg-income/10 text-income border-income/20';
@@ -15,10 +15,35 @@ export interface LedgerCommandPanelProps {
   sumSav?: number;
   net: number;
   savingsRate: number;
-  getSubValue: (val: number) => React.ReactNode;
+  getSubValue: (val: number, planned?: number) => React.ReactNode;
   showGroupBreakdown: boolean;
   setShowGroupBreakdown: React.Dispatch<React.SetStateAction<boolean>>;
   totalActiveGroupCards: number;
+  /** the list is filtered: the figures are of the rows shown, so no surplus / deficit verdict */
+  filtered?: boolean;
+  /** income / expense dated after today, already inside the sums */
+  plannedInc?: number;
+  plannedExp?: number;
+}
+
+function SummaryCell({ label, value, tone, edge, sub, plan = 0, children }: {
+  label: string; value: number; tone: string; edge: string; sub: React.ReactNode; plan?: number; children?: React.ReactNode;
+}) {
+  return (
+    <div className={`px-3.5 py-2 flex flex-col gap-0.5 min-w-0 border-l-[3px] bg-canvas ${edge}`}>
+      <div className="flex items-center gap-1.5 min-h-5">
+        <span className="mr-auto text-[11px] font-black text-ink-body whitespace-nowrap">{label}</span>
+        {children}
+      </div>
+      <div className="flex items-baseline gap-2 whitespace-nowrap">
+        <span className={`mr-auto text-xl font-black tabular-nums tracking-tight leading-tight font-mono ${tone}`}>{formatBaht(value)}</span>
+        {plan > 0 && (
+          <span className="text-[11px] tabular-nums text-ink-muted" title="แผน = รายการที่ลงล่วงหน้า ยังไม่ถึงวันที่ แต่นับในยอดนี้แล้ว">แผน {formatBaht(plan)}</span>
+        )}
+        <span className="text-[11px] tabular-nums text-ink-muted">{sub}</span>
+      </div>
+    </div>
+  );
 }
 
 export const LedgerCommandPanel: React.FC<LedgerCommandPanelProps> = ({
@@ -30,103 +55,50 @@ export const LedgerCommandPanel: React.FC<LedgerCommandPanelProps> = ({
   getSubValue,
   showGroupBreakdown,
   setShowGroupBreakdown,
-  totalActiveGroupCards
+  totalActiveGroupCards,
+  filtered = false,
+  plannedInc = 0,
+  plannedExp = 0,
 }) => {
   const isNetPositive = net >= 0;
-  const netBorderClass = isNetPositive 
-    ? 'border-l-income' 
-    : 'border-l-expense';
+  const badge = 'px-1.5 rounded-pill text-[11px] font-black border whitespace-nowrap';
 
   return (
-    <div className="w-full flex flex-col rounded-none overflow-hidden border bg-canvas border-line">
-      <div className="px-3.5 py-2 flex items-center justify-between border-b bg-surface/50 border-line/60">
-        <div className="flex items-center gap-2">
-          <Activity className="w-4 h-4 text-accent-ink" />
-          <span className="text-[11px] font-black uppercase tracking-widest text-ink-body font-sans">
-            สรุปรายรับ-รายจ่าย
-          </span>
-        </div>
-      </div>
-      
-      <div className="grid grid-cols-3 gap-px bg-surface-elevated/60">
-        <div className="group relative overflow-hidden p-3 px-3.5 flex flex-col justify-between min-h-[76px] border-l-[3px] border-l-income bg-canvas hover:bg-surface-hover">
-          <div className="relative z-10 flex justify-between items-center mb-0.5">
-            <span className="text-[11px] font-black uppercase tracking-wider text-ink-body font-sans">
-              รายรับรวม
+    <div className="flex border bg-canvas border-line">
+      <div className="flex-1 min-w-0 grid grid-cols-[1fr_1fr_1.35fr] gap-px bg-surface-elevated/60">
+        <SummaryCell label={filtered ? 'รายรับที่กรอง' : 'รายรับรวม'} value={sumInc} tone="text-income" edge="border-l-income" sub={getSubValue(sumInc, plannedInc)} plan={plannedInc} />
+        <SummaryCell label={filtered ? 'รายจ่ายที่กรอง' : 'รายจ่ายรวม'} value={sumExp} tone="text-expense" edge="border-l-expense" sub={getSubValue(sumExp, plannedExp)} plan={plannedExp} />
+        <SummaryCell
+          label={filtered ? 'รับลบจ่ายของรายการที่กรอง' : 'คงเหลือสุทธิ'}
+          value={net}
+          tone={filtered ? 'text-ink-display' : isNetPositive ? 'text-income' : 'text-danger'}
+          edge={filtered ? 'border-l-line' : isNetPositive ? 'border-l-income' : 'border-l-expense'}
+          sub={getSubValue(net, plannedInc - plannedExp)}
+        >
+          {sumSav !== 0 && (
+            <span className="text-[11px] font-bold tabular-nums text-savings whitespace-nowrap" title="เงินลงทุน/ออมสุทธิในช่วงนี้ (ซื้อ − ขาย) ไม่นับเป็นรายจ่าย">
+              {filtered ? 'ลงทุน/ออม' : 'ในนี้ลงทุน/ออม'} {formatBaht(sumSav)}
             </span>
-          </div>
-          <div className="relative z-10 mt-0.5">
-            <div className="text-2xl font-black tabular-nums tracking-tight leading-none text-income font-mono">
-              {formatBaht(sumInc)}
-            </div>
-          </div>
-          <div className="relative z-10 mt-1 flex items-center justify-between">
-            <span className="text-[11px] font-bold tabular-nums text-ink-muted font-sans">
-              {getSubValue(sumInc)}
+          )}
+          {!filtered && sumInc > 0 && <span className={`${badge} ${getSavingsRateStyle(savingsRate)}`}>{savingsRate}% ของรายรับ</span>}
+          {!filtered && (
+            <span className={`${badge} ${isNetPositive ? 'bg-income/10 text-income border-income/20' : 'bg-danger/10 text-danger border-danger/20'}`}>
+              {isNetPositive ? 'เหลือ' : 'ขาดดุล'}
             </span>
-          </div>
-        </div>
-
-        <div className="group relative overflow-hidden p-3 px-3.5 flex flex-col justify-between min-h-[76px] border-l-[3px] border-l-expense bg-canvas hover:bg-surface-hover">
-          <div className="relative z-10 flex justify-between items-center mb-0.5">
-            <span className="text-[11px] font-black uppercase tracking-wider text-ink-body font-sans">
-              รายจ่ายรวม
-            </span>
-          </div>
-          <div className="relative z-10 mt-0.5">
-            <div className="text-2xl font-black tabular-nums tracking-tight leading-none text-expense font-mono">
-              {formatBaht(sumExp)}
-            </div>
-          </div>
-          <div className="relative z-10 mt-1 flex items-center justify-between">
-            <span className="text-[11px] font-bold tabular-nums text-ink-muted font-sans">
-              {getSubValue(sumExp)}
-            </span>
-          </div>
-        </div>
-
-        <div className={`group relative overflow-hidden p-3 px-3.5 flex flex-col justify-between min-h-[76px] border-l-[3px] bg-canvas hover:bg-surface-hover ${netBorderClass}`}>
-          <div className="relative z-10 flex justify-between items-center mb-0.5">
-            <span className="text-[11px] font-black uppercase tracking-wider text-ink-body font-sans">
-              คงเหลือสุทธิ
-            </span>
-            <div className="flex items-center gap-1">
-              {sumInc > 0 && (
-                <div className={`px-1.5 py-0.5 rounded-pill text-[11px] font-black uppercase tracking-widest flex items-center gap-1 border ${getSavingsRateStyle(savingsRate)}`}>
-                  <span>{savingsRate}% ของรายรับ</span>
-                </div>
-              )}
-              <span className={`px-1.5 py-0.5 rounded-pill text-[11px] font-black uppercase tracking-widest border ${isNetPositive ? 'bg-income/10 text-income border-income/20' : 'bg-danger/10 text-danger border-danger/20'}`}>
-                {isNetPositive ? 'เหลือ' : 'ขาดดุล'}
-              </span>
-            </div>
-          </div>
-          <div className="relative z-10 mt-0.5">
-            <div className={`text-2xl font-black tabular-nums tracking-tight leading-none font-mono ${isNetPositive ? 'text-income' : 'text-danger'}`}>
-              {formatBaht(net)}
-            </div>
-          </div>
-          <div className="relative z-10 mt-1 flex items-center justify-between">
-            <span className="text-[11px] font-bold tabular-nums text-ink-muted font-sans">
-              {getSubValue(net)}
-            </span>
-            {sumSav !== 0 && (
-              <span className="text-[11px] font-bold tabular-nums text-savings font-sans" title="เงินลงทุน/ออมสุทธิในช่วงนี้ (ซื้อ − ขาย) ไม่นับเป็นรายจ่าย">
-                ในนี้ลงทุน/ออม {formatBaht(sumSav)}
-              </span>
-            )}
-          </div>
-        </div>
+          )}
+        </SummaryCell>
       </div>
 
       {totalActiveGroupCards > 0 && (
         <button
+          type="button"
           onClick={() => setShowGroupBreakdown(v => !v)}
-          className="w-full py-1.5 px-4 bg-surface hover:bg-surface-hover border-t border-line/80 flex items-center justify-center gap-2 text-[11px] font-black uppercase tracking-widest font-mono text-ink-body hover:text-ink-display transition-colors group cursor-pointer"
-          title="ขยาย/หุบ แผงจำแนกหมวดหมู่ย่อย"
+          aria-expanded={showGroupBreakdown}
+          title="เปิด/ปิด ยอดแยกตามกลุ่ม"
+          className="shrink-0 px-3.5 bg-surface hover:bg-surface-hover border-l border-line flex items-center gap-1.5 text-[11px] font-black text-ink-body hover:text-ink-display cursor-pointer"
         >
-          <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${showGroupBreakdown ? 'rotate-180 text-accent-ink group-hover:-translate-y-0.5' : 'text-ink-muted group-hover:text-accent-ink group-hover:translate-y-0.5'}`} />
-          <span>{showGroupBreakdown ? 'หุบการจำแนกตามกลุ่มรายรับ-รายจ่าย' : `ขยายดูการจำแนกตามกลุ่มรายรับ-รายจ่าย (${totalActiveGroupCards} กลุ่ม)`}</span>
+          แยก {totalActiveGroupCards} กลุ่ม
+          <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showGroupBreakdown ? 'rotate-180 text-accent-ink' : 'text-ink-muted'}`} />
         </button>
       )}
     </div>

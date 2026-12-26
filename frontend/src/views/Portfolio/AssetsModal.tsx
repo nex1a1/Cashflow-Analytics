@@ -10,10 +10,10 @@ import AssetForm from './AssetForm';
 const NEW = 'new';
 
 /** จัดการสินทรัพย์: ซ้ายเป็นรายการที่มี ขวาเป็นฟอร์มเพิ่มใหม่/แก้ไขตัวที่เลือก */
-const AssetsModal = memo(function AssetsModal({ onClose }: { onClose: () => void }) {
+const AssetsModal = memo(function AssetsModal({ onClose, initialId = NEW }: { onClose: () => void; /** เปิดมาที่ฟอร์มแก้ไขตัวนี้ (ไม่ส่ง = เพิ่มใหม่) */ initialId?: string }) {
   const { portfolio } = usePortfolio();
   const trapRef = useFocusTrap<HTMLDivElement>();
-  const [selected, setSelected] = useState<string>(NEW);
+  const [selected, setSelected] = useState<string>(initialId);
   const [formKey, setFormKey] = useState(0); // เปลี่ยนแล้วฟอร์มเพิ่มใหม่ล้างค่าทั้งหมด
   const [notice, setNotice] = useState<string | null>(null);
   const assets = portfolio?.assets ?? [];

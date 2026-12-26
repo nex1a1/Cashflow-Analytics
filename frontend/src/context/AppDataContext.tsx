@@ -4,6 +4,7 @@ import { DEFAULT_CATEGORIES, DEFAULT_DAY_TYPES } from '../constants';
 import { calendarService, groupService, dayTypeService } from '../services/api';
 import { getPeriodDateRange, parseDateStrToObj, rowsFetchEnd } from '../utils/dateHelpers';
 import { latestOnly } from '../utils/latestOnly';
+import { reorderRows, serialQueue } from '../utils/reorder';
 import { parseShadeStrength, withGroupColors } from '../utils/categoryColors';
 import useJsonSetting from '../hooks/useJsonSetting';
 import { CYCLE_PREFIX, isCyclePeriod, isSingleUnitPeriod, shiftMonth, stripCycle } from '../utils/payCycle';
@@ -21,6 +22,7 @@ export interface AppDataProviderProps {
 
 export const AppDataProvider: React.FC<AppDataProviderProps> = ({ children }) => {
   const { showToast: triggerToast } = useToast();
+  const [inOrder] = useState(serialQueue);
 
   const [dbStatus, setDbStatus] = useState<string>('กำลังตรวจสอบ...');
   const [dayTypes, setDayTypes] = useState<Record<string, string>>({});
@@ -35,7 +37,7 @@ export const AppDataProvider: React.FC<AppDataProviderProps> = ({ children }) =>
     handleCategoryChange: _handleCategoryChange,
     handleAddCategory,
     handleDeleteCategory: _handleDeleteCategory,
-    handleMoveCategory,
+    handleReorderCategories,
     loadGroups,
   } = useCategories(DEFAULT_CATEGORIES, setCashflowGroups);
 
@@ -230,27 +232,23 @@ export const AppDataProvider: React.FC<AppDataProviderProps> = ({ children }) =>
     }
   }, [triggerToast]);
 
-  const handleMoveDayType = useCallback(async (id: string, direction: 'UP' | 'DOWN') => {
-    const idx = dayTypeConfig.findIndex(c => c.id === id);
-    if (idx < 0) return;
-    const ti = direction === 'UP' ? idx - 1 : idx + 1;
-    if (ti >= 0 && ti < dayTypeConfig.length) {
-      const cfg = [...dayTypeConfig];
-      [cfg[idx], cfg[ti]] = [cfg[ti], cfg[idx]];
-      const updatedConfig = cfg.map((dt, i) => ({ ...dt, order_index: i + 1 }));
-      setDayTypeConfig(updatedConfig);
-      try {
-        for (const dt of updatedConfig) {
+  const handleReorderDayTypes = useCallback(async (ids: string[]) => {
+    const updated = reorderRows(dayTypeConfig, ids);
+    if (!updated) return;
+    setDayTypeConfig(updated);
+    try {
+      await inOrder(async () => {
+        for (const dt of updated) {
           if (dayTypeConfig.find(o => o.id === dt.id)?.order_index !== dt.order_index) await dayTypeService.save(dt);
         }
-      } catch (err: any) {
-        triggerToast('ไม่สามารถบันทึกลำดับได้: ' + err.message, 'error');
-        // rows are saved one by one: the ones before the failure are already stored, so show the server's order
-        const fresh = await dayTypeService.getAll().catch(() => null);
-        setDayTypeConfig(fresh?.length ? fresh : dayTypeConfig);
-      }
+      });
+    } catch (err: any) {
+      triggerToast('ไม่สามารถบันทึกลำดับได้: ' + err.message, 'error');
+      // rows are saved one by one: the ones before the failure are already stored, so show the server's order
+      const fresh = await dayTypeService.getAll().catch(() => null);
+      setDayTypeConfig(fresh?.length ? fresh : dayTypeConfig);
     }
-  }, [dayTypeConfig, triggerToast]);
+  }, [dayTypeConfig, inOrder, triggerToast]);
 
   const handleUpdateCashflowGroup = useCallback(async (group: any, options?: { silent?: boolean }) => {
     try {
@@ -265,26 +263,28 @@ export const AppDataProvider: React.FC<AppDataProviderProps> = ({ children }) =>
     }
   }, [loadGroups, triggerToast]);
 
-  const handleAddCashflowGroup = useCallback(async () => {
+  const handleAddCashflowGroup = useCallback(async (type: CashflowGroup['type'] = 'expense') => {
     const g = {
       id: crypto.randomUUID(),
       name: 'กลุ่มใหม่',
-      type: 'expense' as const,
-      order_index: cashflowGroups.length + 1,
-      color: '#6366F1',
+      type,
+      order_index: Math.max(0, ...cashflowGroups.map(x => x.order_index)) + 1,
+      color: type === 'expense' ? '#6366F1' : '#10B981',
       icon: 'sparkles',
       highlight_bg: 0,
       highlightBg: false,
-      allocation_type: 'want' as const
+      allocation_type: type === 'income' ? null : type === 'savings' ? 'savings' as const : 'want' as const
     };
     try {
       await groupService.save(g);
       await loadGroups();
       triggerToast('เพิ่มกลุ่มสำเร็จ', 'success');
+      return g.id; // so the view can focus its name
     } catch (err: any) {
       triggerToast('ไม่สามารถเพิ่มกลุ่มได้: ' + err.message, 'error');
+      return undefined;
     }
-  }, [cashflowGroups.length, loadGroups, triggerToast]);
+  }, [cashflowGroups, loadGroups, triggerToast]);
 
   const handleDeleteCashflowGroup = useCallback(async (id: string) => {
     if (categoriesRef.current.some(c => (c.cashflowGroup || c.cashflow_group_id) === id)) {
@@ -300,30 +300,24 @@ export const AppDataProvider: React.FC<AppDataProviderProps> = ({ children }) =>
     }
   }, [loadGroups, triggerToast]);
 
-  const handleMoveCashflowGroup = useCallback(async (id: string, direction: 'UP' | 'DOWN') => {
-    const sortedGroups = [...cashflowGroups].sort((a, b) => a.order_index - b.order_index);
-    const idx = sortedGroups.findIndex(g => g.id === id);
-    if (idx < 0) return;
-
-    const ti = direction === 'UP' ? idx - 1 : idx + 1;
-    if (ti >= 0 && ti < sortedGroups.length) {
-      const updated = [...sortedGroups];
-      [updated[idx], updated[ti]] = [updated[ti], updated[idx]];
-
-      const finalUpdated = updated.map((g, i) => ({ ...g, order_index: i + 1 }));
-      setCashflowGroups(finalUpdated);
-
-      try {
-        for (const group of finalUpdated) {
-          if (sortedGroups.find(o => o.id === group.id)?.order_index !== group.order_index) await groupService.save(group);
+  /** `ids`: some groups (those of one type, usually) in their new order. */
+  const handleReorderCashflowGroups = useCallback(async (ids: string[]) => {
+    const before = [...cashflowGroups].sort((a, b) => a.order_index - b.order_index);
+    const updated = reorderRows(before, ids);
+    if (!updated) return;
+    setCashflowGroups(updated);
+    try {
+      await inOrder(async () => {
+        for (const group of updated) {
+          if (before.find(o => o.id === group.id)?.order_index !== group.order_index) await groupService.save(group);
         }
-      } catch (err: any) {
-        console.error('Failed to save groups order:', err);
-        triggerToast('ไม่สามารถจัดเรียงลำดับกลุ่มได้: ' + err.message, 'error');
-        await loadGroups();
-      }
+      });
+    } catch (err: any) {
+      console.error('Failed to save groups order:', err);
+      triggerToast('ไม่สามารถจัดเรียงลำดับกลุ่มได้: ' + err.message, 'error');
+      await loadGroups();
     }
-  }, [cashflowGroups, loadGroups, triggerToast]);
+  }, [cashflowGroups, inOrder, loadGroups, triggerToast]);
 
   const handleSaveBatch = useCallback(async (finalItems: any[]) => {
     setTxProcessing(true);
@@ -407,18 +401,18 @@ export const AppDataProvider: React.FC<AppDataProviderProps> = ({ children }) =>
     handleCategoryChange,
     handleDeleteCategory,
     handleAddCategory,
-    handleMoveCategory,
+    handleReorderCategories,
     handleDayTypeChange,
     dayNotes,
     handleDayNoteChange,
     handleDayTypeConfigChange,
     handleAddDayType,
     handleDeleteDayType,
-    handleMoveDayType,
+    handleReorderDayTypes,
     handleUpdateCashflowGroup,
     handleAddCashflowGroup,
     handleDeleteCashflowGroup,
-    handleMoveCashflowGroup,
+    handleReorderCashflowGroups,
     categoryShadeStrength,
     previewCategoryShade,
     saveCategoryShade,

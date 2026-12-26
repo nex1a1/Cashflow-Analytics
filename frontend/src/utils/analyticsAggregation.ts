@@ -4,7 +4,7 @@ import { generateDatesForPeriod, isDateInFilter, parseDateStrToObj, periodUnitDa
 import { findRecurring, unitKeyOf } from './recurring';
 import { createCategoryMap, calculateDayTypeCounts, CashflowMonthData } from './analyticsHelpers';
 import { BUDGET_RULES, WARN_AT } from '../constants/budgetRules';
-import { RENT_KEYWORDS } from './kakeibo';
+import { isFoodGroupName, isRentGroupName, isSubscriptionGroupName, rentPartOf, subscriptionPartOf } from './nameLinks';
 import { calculateAllocationEvolution } from './allocationEvolutionHelpers';
 import { isCyclePeriod, isSingleUnitPeriod, stripCycle, monthKeyOf, cycleRange, shiftMonth, localTodayIso, matchCyclePreset, PAY_DAY_START } from './payCycle';
 import { tc, ALLOCATION_COLORS } from '@/constants/theme';
@@ -94,10 +94,8 @@ function resolveTransactionContext(t: TransactionDisplay, catMapLookup: CatLooku
 function accumulateRentAndFoodTotals(amt: number, catName: string | undefined, isRent: boolean, isFood: boolean, totals: Totals) {
   if (isRent) {
     totals.rent += amt;
-    if (catName === 'ค่าเช่า/ค่าหอพัก') totals.rentSub.rent += amt;
-    else if (catName === 'ค่าไฟ') totals.rentSub.electricity += amt;
-    else if (catName === 'ค่าเน็ต') totals.rentSub.internet += amt;
-    else if (catName === 'ค่าน้ำ') totals.rentSub.water += amt;
+    const part = rentPartOf(catName);
+    if (part) totals.rentSub[part] += amt;
   } else if (isFood) {
     totals.food += amt;
   }
@@ -106,16 +104,7 @@ function accumulateRentAndFoodTotals(amt: number, catName: string | undefined, i
 function accumulateSubscriptionTotals(t: TransactionDisplay, amt: number, catName: string | undefined, catId: string, totals: Totals, isoDate: string) {
   totals.subscription += amt;
   totals.subscriptionCount += 1;
-  const lowerCat = (catName || '').toLowerCase();
-  if (lowerCat.includes('ซอฟต์แวร์') || lowerCat.includes('ai') || lowerCat.includes('software')) {
-    totals.subscriptionSub.software += amt;
-  } else if (lowerCat.includes('ช้อปปิ้ง') || lowerCat.includes('shopping') || lowerCat.includes('ส่งอาหาร')) {
-    totals.subscriptionSub.shopping += amt;
-  } else if (lowerCat.includes('บันเทิง') || lowerCat.includes('สตรีม') || lowerCat.includes('stream')) {
-    totals.subscriptionSub.streaming += amt;
-  } else {
-    totals.subscriptionSub.other += amt;
-  }
+  totals.subscriptionSub[subscriptionPartOf(catName)] += amt;
   totals.subscriptionItems.push({
     id: t.id,
     date: isoDate,
@@ -469,19 +458,18 @@ type GroupId = string | null | undefined;
 
 function isFoodCategory(cGroupId: GroupId, foodGroupId: string | undefined, groupName: string) {
   if (cGroupId && cGroupId === foodGroupId) return true;
-  return groupName.includes('กิน') || groupName.includes('อาหาร') || groupName.includes('food');
+  return isFoodGroupName(groupName);
 }
 
 function isRentCategory(cGroupId: GroupId, rentGroupId: string | undefined, groupName: string) {
   if (cGroupId && cGroupId === rentGroupId) return true;
-  return RENT_KEYWORDS.some(k => groupName.includes(k));
+  return isRentGroupName(groupName);
 }
 
 function isSubscriptionCategory(cGroupId: GroupId, subscriptionGroupId: string | undefined, groupName: string, catName: string = '') {
   if (cGroupId && cGroupId === subscriptionGroupId) return true;
-  const lowerGroupName = (groupName || '').toLowerCase();
   const lowerCatName = (catName || '').toLowerCase();
-  if (lowerGroupName.includes('บริการรายเดือน') || lowerGroupName.includes('subscription') || lowerGroupName.includes('รายเดือน')) return true;
+  if (isSubscriptionGroupName(groupName)) return true;
   if (lowerCatName.includes('ซอฟต์แวร์') || lowerCatName.includes('สมาชิกช้อปปิ้ง') || lowerCatName.includes('สตรีมมิ่ง') || lowerCatName.includes('subscription')) return true;
   return false;
 }
@@ -889,17 +877,9 @@ export function resolveCashflowGroups(cashflowGroups: CashflowGroup[]) {
   const fallbackSavId = groups.find(g => g.type === 'savings')?.id || 'cg_savings';
   const fallbackExpId = groups.find(g => g.type === 'expense')?.id || 'cg_variable';
 
-  const foodKeywords = ['อาหาร', 'food', 'กิน'];
-  const subscriptionKeywords = ['บริการรายเดือน', 'รายเดือน', 'subscription'];
-
-  const matchesKeyword = (name: string, keywords: string[]) => {
-    const lower = (name || '').toLowerCase();
-    return keywords.some(k => lower.includes(k));
-  };
-
-  const foodGroup = groups.find(g => matchesKeyword(g.name, foodKeywords));
-  const rentGroup = groups.find(g => matchesKeyword(g.name, RENT_KEYWORDS));
-  const subscriptionGroup = groups.find(g => matchesKeyword(g.name, subscriptionKeywords));
+  const foodGroup = groups.find(g => isFoodGroupName(g.name));
+  const rentGroup = groups.find(g => isRentGroupName(g.name));
+  const subscriptionGroup = groups.find(g => isSubscriptionGroupName(g.name));
 
   return {
     fallbackIncId,
@@ -1225,6 +1205,8 @@ export interface VitalTotals {
   income: number; expense: number; savings: number; net: number; savingsRate: number;
   /** Rows entered ahead in months / cycles that have not started, left out of the figures above. */
   planned: { income: number; expense: number; savings: number };
+  /** Rows dated after today that ARE in the figures above: entered ahead, not received / spent yet. */
+  ahead: { income: number; expense: number };
 }
 
 /**
@@ -1233,6 +1215,7 @@ export interface VitalTotals {
  */
 function buildVitalTotals(
   totals: Totals, planTotals: VitalTotals['planned'], filterPeriod: string, datesInPeriod: string[], todayIso: string,
+  incomeByDay: Record<string, number>,
 ): VitalTotals {
   const hasPlan = planTotals.income !== 0 || planTotals.expense !== 0 || planTotals.savings !== 0;
   const split = hasPlan && !isSingleUnitPeriod(filterPeriod) && datesInPeriod.length > 0 && datesInPeriod[0] <= todayIso;
@@ -1242,7 +1225,12 @@ function buildVitalTotals(
   const savings = (totals.savings || 0) - planned.savings;
   const net = income - expense;
   const savingsRate = income > 0 ? Number.parseFloat(((net / income) * 100).toFixed(1)) : 0;
-  return { income, expense, savings, net, savingsRate, planned };
+  const later = datesInPeriod.filter(d => d > todayIso);
+  const ahead = {
+    income: sumOver(incomeByDay, later) - planned.income,
+    expense: sumOver(totals.expenseDailyMap, later) - planned.expense,
+  };
+  return { income, expense, savings, net, savingsRate, planned, ahead };
 }
 
 export interface CoreAnalyticsInput {
@@ -1302,7 +1290,7 @@ export function computeCoreAnalytics({
   }
 
   const prevTotals = compareLikeForLike(windowMeta.periodLabel, state.prevTotals, state.prevByMonth, cashflowMap, stateRef.todayIso, filterPeriod);
-  const vitals = buildVitalTotals(totals, state.planTotals, filterPeriod, datesInPeriod, stateRef.todayIso);
+  const vitals = buildVitalTotals(totals, state.planTotals, filterPeriod, datesInPeriod, stateRef.todayIso, state.dayIncomeMap);
 
   const sortedCashflow = Object.values(cashflowMap).sort((a, b) => a.monthStr.localeCompare(b.monthStr));
   const sortedMonthsKeys = sortedCashflow.map(c => c.monthStr);
@@ -1374,6 +1362,7 @@ export function computeCoreAnalytics({
     showForecasting, forecastingDetails, projectedExpense, safeToSpend, projectedSurplus,
     allocationEvolution,
     adjustedDailyAvg, livingDailyAvg, adjustedFoodDailyAvg, elapsedDays,
+    notStarted: datesInPeriod.length > 0 && datesInPeriod[0] > stateRef.todayIso,
     billNeed: totals.bills.need, billWant: totals.bills.want,
     // Food dated after today (entered ahead): in the period total, not in the per-day average.
     foodAhead: elapsedDates.length === datesInPeriod.length

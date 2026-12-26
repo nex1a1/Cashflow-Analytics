@@ -305,18 +305,18 @@ describe('day type settings', () => {
 
   it('move: swaps, renumbers 1..n and saves only rows that changed', async () => {
     const { result } = await mount();
-    await act(async () => { await result.current.app.handleMoveDayType('dt_o', 'UP'); });
+    await act(async () => { await result.current.app.handleReorderDayTypes(['dt_w', 'dt_o', 'dt_h']); });
     expect(result.current.app.dayTypeConfig.map(d => [d.id, d.order_index])).toEqual([['dt_w', 1], ['dt_o', 2], ['dt_h', 3]]);
     expect(api.dayTypeService.save.mock.calls.map(([d]) => d.id)).toEqual(['dt_o', 'dt_h']);
-    await act(async () => { await result.current.app.handleMoveDayType('dt_w', 'DOWN'); });
+    await act(async () => { await result.current.app.handleReorderDayTypes(['dt_o', 'dt_w', 'dt_h']); });
     expect(result.current.app.dayTypeConfig.map(d => d.id)).toEqual(['dt_o', 'dt_w', 'dt_h']);
   });
 
-  it('move past an end or unknown id: nothing', async () => {
+  it('the same order or an unknown id: nothing', async () => {
     const { result } = await mount();
-    await act(async () => { await result.current.app.handleMoveDayType('dt_w', 'UP'); });
-    await act(async () => { await result.current.app.handleMoveDayType('dt_o', 'DOWN'); });
-    await act(async () => { await result.current.app.handleMoveDayType('zzz', 'UP'); });
+    await act(async () => { await result.current.app.handleReorderDayTypes(['dt_w', 'dt_h', 'dt_o']); });
+    await act(async () => { await result.current.app.handleReorderDayTypes([]); });
+    await act(async () => { await result.current.app.handleReorderDayTypes(['zzz', 'dt_w']); });
     expect(api.dayTypeService.save).not.toHaveBeenCalled();
   });
 
@@ -326,7 +326,7 @@ describe('day type settings', () => {
     api.dayTypeService.save.mockResolvedValueOnce({ success: true }).mockRejectedValueOnce(new Error('x'));
     const serverNow = [{ ...DT[0] }, { ...DT[2], order_index: 2 }, { ...DT[1] }];
     api.dayTypeService.getAll.mockResolvedValue(serverNow);
-    await act(async () => { await result.current.app.handleMoveDayType('dt_o', 'UP'); });
+    await act(async () => { await result.current.app.handleReorderDayTypes(['dt_w', 'dt_o', 'dt_h']); });
     expect(result.current.app.dayTypeConfig).toEqual(serverNow);
     expect(result.current.toast.message).toBe('ไม่สามารถบันทึกลำดับได้: x');
   });
@@ -335,7 +335,7 @@ describe('day type settings', () => {
     const { result } = await mount();
     api.dayTypeService.save.mockRejectedValue(new Error('x'));
     api.dayTypeService.getAll.mockRejectedValue(new Error('down'));
-    await act(async () => { await result.current.app.handleMoveDayType('dt_o', 'UP'); });
+    await act(async () => { await result.current.app.handleReorderDayTypes(['dt_w', 'dt_o', 'dt_h']); });
     expect(result.current.app.dayTypeConfig.map(d => d.id)).toEqual(['dt_w', 'dt_h', 'dt_o']);
   });
 });
@@ -380,6 +380,16 @@ describe('cashflow groups', () => {
     expect(result.current.toast.message).toBe('ไม่สามารถเพิ่มกลุ่มได้: x');
   });
 
+  it('add under another type: that type, and the allocation that goes with it; returns the id', async () => {
+    const { result } = await mount();
+    let id: string | undefined;
+    await act(async () => { id = await result.current.app.handleAddCashflowGroup('income'); });
+    expect(id).toBe('new-id');
+    expect(api.groupService.save).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'income', allocation_type: null }));
+    await act(async () => { await result.current.app.handleAddCashflowGroup('savings'); });
+    expect(api.groupService.save).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'savings', allocation_type: 'savings' }));
+  });
+
   it('delete: refused while a category uses it; otherwise deleted', async () => {
     const { result } = await mount();
     await act(async () => { await result.current.app.handleDeleteCashflowGroup('g2'); });
@@ -396,22 +406,22 @@ describe('cashflow groups', () => {
   it('move: by order, renumbered, only changed rows saved, no reload', async () => {
     const { result } = await mount();
     api.groupService.getAll.mockClear();
-    await act(async () => { await result.current.app.handleMoveCashflowGroup('g1', 'UP'); }); // order: g2, g1, g3
+    await act(async () => { await result.current.app.handleReorderCashflowGroups(['g1', 'g2']); }); // order: g2, g1, g3
     expect(api.groupService.save.mock.calls.map(([g]) => [g.id, g.order_index])).toEqual([['g1', 1], ['g2', 2]]);
     expect(api.groupService.getAll).not.toHaveBeenCalled();
   });
 
   it('move down: only changed rows saved', async () => {
     const { result } = await mount();
-    await act(async () => { await result.current.app.handleMoveCashflowGroup('g2', 'DOWN'); });
+    await act(async () => { await result.current.app.handleReorderCashflowGroups(['g1', 'g2', 'g3']); });
     expect(api.groupService.save.mock.calls.map(([g]) => g.id)).toEqual(['g1', 'g2']);
   });
 
-  it('move past an end or unknown id: nothing', async () => {
+  it('the same order or an unknown id: nothing', async () => {
     const { result } = await mount();
-    await act(async () => { await result.current.app.handleMoveCashflowGroup('g2', 'UP'); });
-    await act(async () => { await result.current.app.handleMoveCashflowGroup('g3', 'DOWN'); });
-    await act(async () => { await result.current.app.handleMoveCashflowGroup('zzz', 'UP'); });
+    await act(async () => { await result.current.app.handleReorderCashflowGroups(['g2', 'g1', 'g3']); });
+    await act(async () => { await result.current.app.handleReorderCashflowGroups([]); });
+    await act(async () => { await result.current.app.handleReorderCashflowGroups(['zzz', 'g1']); });
     expect(api.groupService.save).not.toHaveBeenCalled();
   });
 
@@ -419,7 +429,7 @@ describe('cashflow groups', () => {
     const { result } = await mount();
     api.groupService.save.mockRejectedValue(new Error('x'));
     api.groupService.getAll.mockClear();
-    await act(async () => { await result.current.app.handleMoveCashflowGroup('g1', 'UP'); });
+    await act(async () => { await result.current.app.handleReorderCashflowGroups(['g1', 'g2']); });
     expect(result.current.toast.message).toBe('ไม่สามารถจัดเรียงลำดับกลุ่มได้: x');
     expect(api.groupService.getAll).toHaveBeenCalled();
     expect(result.current.app.cashflowGroups).toEqual(GROUPS);

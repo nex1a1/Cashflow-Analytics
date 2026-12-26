@@ -100,6 +100,16 @@ describe('QuickSuggest — the list', () => {
     expect(onApply).toHaveBeenLastCalledWith(expect.objectContaining({ amount: 40 }));
   });
 
+  it('ล่าสุด puts the last one logged on top, not the latest date (rows logged months ahead stay down)', () => {
+    render({ frequentItems: [
+      { ...item('c-rent', 'ค่าเช่า', 'ค่าห้อง', 6000, 3, '2027-03-01'), lastAdded: 5 },
+      { ...item('c-food', 'ค่ากิน', 'กาแฟ', 80, 6, '2026-12-01'), lastAdded: 9 },
+      { ...item('c-food', 'ค่ากิน', 'ข้าวมันไก่', 60, 10, '2026-12-01'), lastAdded: 7 },
+    ] });
+    click(chipIn('เรียงตาม', 'ล่าสุด'));
+    expect(names()).toEqual(['กาแฟ', 'ข้าวมันไก่', 'ค่าห้อง']);
+  });
+
 });
 
 describe('QuickSuggest — search', () => {

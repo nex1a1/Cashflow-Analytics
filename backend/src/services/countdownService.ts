@@ -12,6 +12,8 @@ export interface CountdownEvent {
   color: string | null;
   note: string | null;
   pinned: boolean;
+  /** due every N months after `date` (the last time it was done); null for every other kind */
+  everyMonths: number | null;
 }
 
 interface Row extends Omit<CountdownEvent, 'pinned'> { pinned: number }
@@ -20,14 +22,14 @@ const REPEAT_LABEL = { none: 'ไม่ซ้ำ', monthly: 'ทุกเดื�
 
 class CountdownService {
   getAll(): CountdownEvent[] {
-    const rows = db.prepare('SELECT id, title, date, repeat, icon, color, note, pinned FROM countdown_events ORDER BY date ASC').all() as Row[];
+    const rows = db.prepare('SELECT id, title, date, repeat, icon, color, note, pinned, every_months AS everyMonths FROM countdown_events ORDER BY date ASC').all() as Row[];
     return rows.map(r => ({ ...r, pinned: r.pinned === 1 }));
   }
 
   upsert(e: CountdownEventInput) {
     const result = db.prepare(`
-      INSERT INTO countdown_events (id, title, date, repeat, icon, color, note, pinned)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO countdown_events (id, title, date, repeat, icon, color, note, pinned, every_months)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         title = excluded.title,
         date = excluded.date,
@@ -35,9 +37,10 @@ class CountdownService {
         icon = excluded.icon,
         color = excluded.color,
         note = excluded.note,
-        pinned = excluded.pinned
-    `).run(e.id, e.title, e.date, e.repeat, e.icon || null, e.color || null, e.note || null, e.pinned ? 1 : 0);
-    log.info('db', `วันนับถอยหลัง "${e.title}" ${e.date} (${REPEAT_LABEL[e.repeat]})${e.pinned ? ' ปักหมุด' : ''}`);
+        pinned = excluded.pinned,
+        every_months = excluded.every_months
+    `).run(e.id, e.title, e.date, e.repeat, e.icon || null, e.color || null, e.note || null, e.pinned ? 1 : 0, e.everyMonths ?? null);
+    log.info('db', `วันนับถอยหลัง "${e.title}" ${e.date} (${e.everyMonths ? `ทุก ${e.everyMonths} เดือน` : REPEAT_LABEL[e.repeat]})${e.pinned ? ' ปักหมุด' : ''}`);
     return result;
   }
 

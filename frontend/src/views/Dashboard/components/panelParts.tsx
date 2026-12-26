@@ -26,7 +26,7 @@ export const segBtn = (active: boolean, activeCls = 'bg-surface-elevated text-ac
   `px-3 py-1.5 text-[11px] font-bold rounded-none transition-all ${active ? activeCls : 'text-slate-400 hover:text-slate-200 hover:bg-surface-elevated/50'}`;
 
 /** Look of an option that can't be picked right now. */
-export const DISABLED_OPTION = 'opacity-40 cursor-not-allowed text-neutral-600 bg-transparent hover:bg-transparent hover:text-neutral-600';
+export const DISABLED_OPTION = 'cursor-not-allowed text-ink-muted bg-transparent hover:bg-transparent hover:text-ink-muted';
 
 const HINT_ALIGN = { left: 'left-0', right: 'right-0', center: 'left-1/2 -translate-x-1/2' };
 

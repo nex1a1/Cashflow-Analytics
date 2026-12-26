@@ -249,7 +249,7 @@ const AssetForm = memo(function AssetForm({ asset, onSaved, onDeleted, onCancel 
 
         {!editing && (
           <p className="text-[12px] text-ink-body border-t border-line pt-4">
-            เพิ่มสินทรัพย์แล้ว ไปบันทึกซื้อที่หน้า <span className="font-bold text-ink-soft">ฐานข้อมูลบัญชี</span> ในหมวดลงทุน/ออม แล้วเลือกสินทรัพย์นี้ ยอดที่ถือจะขึ้นในพอร์ตเอง
+            เพิ่มสินทรัพย์แล้ว กดปุ่ม <span className="font-bold text-ink-soft">ซื้อ</span> ท้ายแถวในตารางพอร์ตเพื่อบันทึกรายการแรก ยอดที่ถือจะขึ้นในพอร์ตเอง
           </p>
         )}
       </div>

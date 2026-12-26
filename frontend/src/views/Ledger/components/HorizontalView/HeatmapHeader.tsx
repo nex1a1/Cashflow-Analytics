@@ -30,7 +30,7 @@ const HeatmapHeader = memo(function HeatmapHeader({
           fontWeight: 900,
           letterSpacing: '0.02em',
           color: tc('ink-muted'),
-        }}>DATE</th>
+        }}>วันที่</th>
 
         {activeCategories.map((cat, idx) => (
           <th key={cat.id}

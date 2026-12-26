@@ -20,7 +20,8 @@ export interface Position {
 
 export interface PriceQuote {
   price: number; // บาทต่อหน่วย
-  at: string; // ISO
+  at: string; // ISO เวลาที่ดึง/กรอก — ใช้ตัดสินว่าราคาไหนใหม่กว่า
+  marketAt?: string | null; // ISO เวลาของราคาตามแหล่งข้อมูล — ใช้แสดง
   source: string;
 }
 

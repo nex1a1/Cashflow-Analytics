@@ -75,11 +75,11 @@ export default function MainLayout() {
     rowsRange, refreshData, handleSaveTransaction, handleUpdateTransaction,
     handleDeleteTransaction, handleMoveTransactions, handleDeleteAllData,
     handleSaveBatch, handleFileUpload, confirmImport,
-    handleCategoryChange, handleDeleteCategory, handleAddCategory, handleMoveCategory,
+    handleCategoryChange, handleDeleteCategory, handleAddCategory, handleReorderCategories,
     handleDayTypeChange, dayNotes, handleDayNoteChange, handleDayTypeConfigChange, handleAddDayType,
-    handleDeleteDayType, handleMoveDayType,
+    handleDeleteDayType, handleReorderDayTypes,
     handleUpdateCashflowGroup, handleAddCashflowGroup,
-    handleDeleteCashflowGroup, handleMoveCashflowGroup,
+    handleDeleteCashflowGroup, handleReorderCashflowGroups,
     categoryShadeStrength, previewCategoryShade, saveCategoryShade,
   } = useAppData();
 
@@ -88,7 +88,7 @@ export default function MainLayout() {
     groupedOptions, rawAvailableMonths, isReadOnlyView,
     searchQuery, setSearchQuery,
     isFilterActive, clearFilters,
-    displayTransactions,
+    displayTransactions, searchElsewhere,
     allDatesInPeriod, availableDatesInPeriod,
     advancedFilterCategory, setAdvancedFilterCategory,
     advancedFilterGroup, setAdvancedFilterGroup,
@@ -137,7 +137,8 @@ export default function MainLayout() {
       style={{ fontFamily: "'Inter', 'Bai Jamjuree', sans-serif" }}
     >
       <div
-        className="max-w-[98%] xl:max-w-[1400px] 2xl:max-w-[1600px] w-full mx-auto my-4 border-t-4 border-accent-ink shadow-xl rounded-none grow flex flex-col overflow-y-auto no-scrollbar relative transition-colors duration-300 scroll-smooth bg-surface"
+        // Calendar, Ledger and Countdown: overflow-y-auto makes this a scroll box (that never scrolls), which stops their sticky parts sticking to the page
+        className={`max-w-[98%] xl:max-w-[1400px] 2xl:max-w-[1600px] w-full mx-auto my-4 border-t-4 border-accent-ink shadow-xl rounded-none grow flex flex-col ${activeTab === 'calendar' || activeTab === 'ledger' || activeTab === 'countdown' ? 'overflow-x-clip' : 'overflow-y-auto no-scrollbar'} relative transition-colors duration-300 scroll-smooth bg-surface`}
       >
         <AppHeader
           dbStatus={dbStatus}
@@ -209,6 +210,7 @@ export default function MainLayout() {
                 <LedgerView
                   displayTransactions={displayTransactions}
                   isReadOnlyView={isReadOnlyView}
+                  searchElsewhere={searchElsewhere}
                   getFilterLabel={getFilterLabel}
                   setFilterPeriod={setFilterPeriod}
                   rawAvailableMonths={rawAvailableMonths}
@@ -272,19 +274,18 @@ export default function MainLayout() {
                   handleAddCategory={handleAddCategory}
                   handleCategoryChange={handleCategoryChange}
                   handleDeleteCategory={handleDeleteCategory}
-                  handleMoveCategory={handleMoveCategory}
+                  handleReorderCategories={handleReorderCategories}
                   handleAddCashflowGroup={handleAddCashflowGroup}
                   handleUpdateCashflowGroup={handleUpdateCashflowGroup}
                   handleDeleteCashflowGroup={handleDeleteCashflowGroup}
-                  handleMoveCashflowGroup={handleMoveCashflowGroup}
+                  handleReorderCashflowGroups={handleReorderCashflowGroups}
                   dayTypeConfig={dayTypeConfig}
                   handleDayTypeConfigChange={handleDayTypeConfigChange}
                   handleAddDayType={handleAddDayType}
                   handleDeleteDayType={handleDeleteDayType}
-                  handleMoveDayType={handleMoveDayType}
+                  handleReorderDayTypes={handleReorderDayTypes}
                   handleDeleteAllData={handleDeleteAllData}
                   transactions={transactions}
-                  triggerToast={triggerToast}
                   portfolioEnabled={portfolioEnabled}
                   onPortfolioEnabledChange={(on) => { void updatePortfolioEnabled(() => on); }}
                   countdownEnabled={countdownEnabled}

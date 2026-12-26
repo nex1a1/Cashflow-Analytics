@@ -180,12 +180,14 @@ export default function useFilters({
   }, [transactions, filterPeriod, categories]);
 
   // ── displayTransactions: filtered list สำหรับ LedgerView ────
-  const displayTransactions: TransactionDisplay[] = useMemo(() => {
+  // searchElsewhere: how many rows outside the period the server search also found, under the same filters
+  const { displayTransactions, searchElsewhere } = useMemo(() => {
     const q = debouncedSearch.trim().toLowerCase();
     const server = searchResults.q === debouncedSearch.trim() ? searchResults.rows : null;
     const baseTransactions = !q ? transactions
       : server ?? transactions.filter(t => `${t.description ?? ''} ${t.category ?? ''}`.toLowerCase().includes(q));
-    let filtered = baseTransactions.filter(t => isDateInFilter(t.date, filterPeriod));
+    // Only a server answer covers every period; the rows in memory are just the loaded range.
+    let filtered = server && q ? baseTransactions : baseTransactions.filter(t => isDateInFilter(t.date, filterPeriod));
 
     const getCat = (t: TransactionDisplay) =>
       categories.find(c => c.id === t.category_id) || categories.find(c => c.name === t.category);
@@ -270,7 +272,8 @@ export default function useFilters({
       });
     }
 
-    return filtered;
+    const inPeriod = filtered.filter(t => isDateInFilter(t.date, filterPeriod));
+    return { displayTransactions: inPeriod, searchElsewhere: filtered.length - inPeriod.length };
   }, [
     transactions,
     searchResults,
@@ -330,6 +333,7 @@ export default function useFilters({
     availableDatesInPeriod,
     allDatesInPeriod,
     displayTransactions,
+    searchElsewhere,
     activeCashflowGroupIds,
     activeCategoryNames,
     isFilterActive,

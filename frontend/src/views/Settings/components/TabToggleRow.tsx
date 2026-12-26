@@ -18,14 +18,14 @@ const TabToggleRow = memo(function TabToggleRow({ icon, title, onText, offText, 
       <span className={`shrink-0 ${enabled ? 'text-accent-ink' : 'text-ink-muted'}`} aria-hidden>{icon}</span>
       <div className="min-w-0 flex-1">
         <div className="text-xs font-bold text-ink-display">{title}</div>
-        <div className="text-[11px] text-ink-body truncate">{enabled ? onText : offText}</div>
+        <div className="text-[11px] text-ink-body">{enabled ? onText : offText}</div>
       </div>
       <div role="group" aria-label={title} className="flex gap-px bg-line border border-line shrink-0">
-        <button type="button" role="switch" aria-checked={!enabled} aria-label={`ปิด${title}`} onClick={() => onChange(false)}
+        <button type="button" aria-pressed={!enabled} aria-label={`ปิด${title}`} onClick={() => onChange(false)}
           className={`${SEG} ${!enabled ? 'bg-surface-elevated text-ink-display' : 'bg-surface text-ink-muted hover:text-ink-display'}`}>
           ปิด
         </button>
-        <button type="button" role="switch" aria-checked={enabled} aria-label={`เปิด${title}`} onClick={() => onChange(true)}
+        <button type="button" aria-pressed={enabled} aria-label={`เปิด${title}`} onClick={() => onChange(true)}
           className={`${SEG} ${enabled ? 'bg-accent text-on-accent' : 'bg-surface text-ink-muted hover:text-ink-display'}`}>
           เปิด
         </button>

@@ -195,20 +195,8 @@ export default function CategorySelect({
     }
   }, [open, flatCategories, activeIndex, handleOpen, handleClose, handleSelect, moveActive]);
 
-  // Pill variant styles for table cell; text goes through readable() for legibility
-  const pillColor = selectedCategory?.color || (type === 'income' ? tc('income') : tc('expense'));
-  const pillStyles = useMemo(() => {
-    const rgb = hexToRgb(pillColor);
-
-    const textColor = readable(pillColor); // theme-aware 4.5:1 (lightens on dark, darkens on light)
-
-    return {
-      bg: `rgba(${rgb}, 0.15)`,
-      border: `rgba(${rgb}, 0.35)`,
-      borderLeft: pillColor,
-      textColor
-    };
-  }, [pillColor]);
+  // Table cell variant: icon and name carry the category's colour (readable() keeps 4.5:1) over a faint tint of it; hover and open deepen the tint
+  const pillColor = readable(selectedCategory?.color || (type === 'income' ? tc('income') : tc('expense')));
 
 
   return (
@@ -222,18 +210,13 @@ export default function CategorySelect({
           disabled={disabled}
           onClick={handleOpen}
           onKeyDown={handleKeyDown}
-          className={`category-pill-trigger relative flex items-center justify-between rounded-sm border transition-all h-7 w-full overflow-hidden text-left cursor-pointer outline-hidden focus:ring-1 focus:ring-accent/50 ${className}`}
-          style={{
-            backgroundColor: pillStyles.bg,
-            borderColor: pillStyles.border,
-            borderLeftWidth: '3px',
-            borderLeftColor: pillStyles.borderLeft
-          }}
+          className={`category-pill-trigger group/pill relative flex items-center rounded-sm border tint-border h-7 w-full overflow-x-clip text-left cursor-pointer hover:bg-[rgba(var(--cat-rgb),0.2)] hover:[--tint-border-color:rgba(var(--cat-rgb),0.45)] ${open ? 'bg-[rgba(var(--cat-rgb),0.2)] [--tint-border-color:rgba(var(--cat-rgb),0.45)]' : 'bg-[rgba(var(--cat-rgb),0.12)] [--tint-border-color:transparent]'} ${className}`}
+          style={{ '--cat-rgb': hexToRgb(selectedCategory?.color || tc('ink-body')) } as React.CSSProperties}
           title={selectedCategory ? `หมวดหมู่: ${selectedCategory.name}` : placeholder}
         >
           <div className="w-full flex items-center pl-2 pr-6 py-1 text-xs select-none min-w-0">
             <CategoryGlyph icon={selectedCategory?.icon} color={selectedCategory?.color} size={20} className="shrink-0 mr-2" />
-            <div className="truncate flex items-center gap-1 min-w-0" style={{ color: pillStyles.textColor }}>
+            <div className="truncate flex items-center gap-1 min-w-0" style={{ color: pillColor }}>
               {selectedCategoryGroup?.name && (
                 <>
                   <span className="text-ink-body font-medium text-[11px] truncate max-w-[80px]">
@@ -245,7 +228,7 @@ export default function CategorySelect({
               <span className="truncate font-extrabold">{selectedCategory?.name || placeholder}</span>
             </div>
 
-            <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none opacity-75" style={{ color: pillStyles.textColor }}>
+            <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-ink-muted opacity-0 group-hover/pill:opacity-100 group-focus-visible/pill:opacity-100">
               <ChevronDown className="w-3 h-3" />
             </div>
           </div>

@@ -4,7 +4,7 @@ import { CalendarClock, CalendarDays, Flame } from 'lucide-react';
 import { useDashboardContext } from '../context/DashboardContext';
 import useToday from '@/hooks/useToday';
 import { DayType } from '@/types';
-import { THAI_MONTHS_SHORT, formatMoney } from '@/utils/formatters';
+import { THAI_MONTHS_SHORT, formatBaht, formatMoney } from '@/utils/formatters';
 import { buildDateSequence, parseDateStrToObj } from '@/utils/dateHelpers';
 import { resolveDefaultDayTypeId } from '@/views/Calendar/utils/calendarPeriodHelpers';
 import { transactionService } from '@/services/api';
@@ -185,7 +185,7 @@ const TimelineHeatmapLegend = ({ globalMaxThreshold }: { globalMaxThreshold: num
       />
     ))}
     <span className="font-semibold">มาก</span>
-    <span className="ml-1 tabular-nums" title="สเกลเต็มที่วันที่จ่ายมากกว่า 90% ของวันอื่น วันที่จ่ายหนักมากวันเดียวจึงไม่ทำให้วันอื่นจางหมด">· เต็มสเกล ≈ {formatMoney(globalMaxThreshold)} ฿/วัน</span>
+    <span className="ml-1 tabular-nums" title="สเกลเต็มที่วันที่จ่ายมากกว่า 90% ของวันอื่น วันที่จ่ายหนักมากวันเดียวจึงไม่ทำให้วันอื่นจางหมด">· เต็มสเกล ≈ {formatBaht(globalMaxThreshold)}/วัน</span>
   </div>
 );
 
@@ -209,7 +209,7 @@ const TimelineTooltip = ({ active, x, y, dateDisplay, amount, dayType, hasSpend,
             <div className="text-ink-muted">ยังไม่มีข้อมูลยอด</div>
           ) : (
             <div className={`text-[13px] leading-none tabular-nums ${amount > 0 ? 'text-orange-400' : 'text-ink-muted'}`}>
-              {amount > 0 ? `${formatMoney(amount)} ฿` : 'ไม่มีรายจ่าย'}
+              {amount > 0 ? formatBaht(amount) : 'ไม่มีรายจ่าย'}
             </div>
           )}
         </div>
@@ -226,6 +226,8 @@ interface TimelineDayCellProps {
   isToday: boolean;
   /** outside the selected period: drawn faint and left out of the tab order */
   inPeriod: boolean;
+  /** the one day Tab stops at; arrow keys move from there */
+  isTabStop: boolean;
   /** after today (rows there are only a plan): muted inside the period, so a period still to come stays visible */
   isFuture: boolean;
   /** this day's spend is known (always inside the period; outside it once the year's rows have loaded) */
@@ -239,7 +241,7 @@ interface TimelineDayCellProps {
 }
 
 const TimelineDayCell = React.memo<TimelineDayCellProps>(({
-  dateStr, isToday, inPeriod, isFuture, hasSpend, viewMode, dayType, amount, globalMaxThreshold, onHover, onLeave,
+  dateStr, isToday, inPeriod, isTabStop, isFuture, hasSpend, viewMode, dayType, amount, globalMaxThreshold, onHover, onLeave,
 }) => {
   const level = hasSpend ? getExpenseLevel(amount, globalMaxThreshold) : 0;
   const backgroundColor = viewMode === 'heatmap'
@@ -256,7 +258,8 @@ const TimelineDayCell = React.memo<TimelineDayCellProps>(({
   return (
     <button
       type="button"
-      tabIndex={inPeriod ? 0 : -1}
+      tabIndex={isTabStop ? 0 : -1}
+      data-date={dateStr}
       data-in-period={inPeriod || undefined}
       aria-label={`${displayDate(dateStr)}, ${detailsText}`}
       // outside the period loses its hue too, so the period (even the part still to come) stands out by colour
@@ -352,6 +355,21 @@ export default function ActivityTimeline() {
     });
   }, [getDayType, dailyExpenses, hasSpendOn]);
 
+  // Roving tabindex: a year is 365 cells, so Tab stops once (last focused day, else today, else the last day).
+  const [rovingDate, setRovingDate] = useState('');
+  const tabStop = [rovingDate, todayStr].find(d => datesInPeriodSet.has(d)) ?? lastDay;
+  const handleStripKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const from = datesInPeriod.indexOf((e.target as HTMLElement).dataset.date ?? '');
+    if (from < 0) return;
+    const last = datesInPeriod.length - 1;
+    // one column is one week
+    const to = { ArrowUp: from - 1, ArrowDown: from + 1, ArrowLeft: from - 7, ArrowRight: from + 7, Home: 0, End: last }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    const next = datesInPeriod[Math.max(0, Math.min(last, to))];
+    e.currentTarget.querySelector<HTMLElement>(`[data-date="${next}"]`)?.focus();
+  };
+
   const handleMouseLeave = useCallback(() => {
     setTooltip((prev) => ({ ...prev, active: false }));
   }, []);
@@ -389,7 +407,14 @@ export default function ActivityTimeline() {
           ref={scrollToLatest}
           className="flex justify-center-safe overflow-x-auto px-4 py-3 custom-scrollbar"
         >
-          <div data-strip className="flex w-max gap-0.5">
+          <div
+            data-strip
+            role="group"
+            aria-label="วันในช่วงที่เลือก ใช้ปุ่มลูกศรเลื่อนวัน"
+            onKeyDown={handleStripKey}
+            onFocus={(e) => setRovingDate((e.target as HTMLElement).dataset.date ?? '')}
+            className="flex w-max gap-0.5"
+          >
             {/* weekday rail */}
             <div className="flex flex-col gap-0.5 shrink-0 pr-1.5 select-none">
               <div className="h-4" />
@@ -412,6 +437,7 @@ export default function ActivityTimeline() {
                     dateStr={dateStr}
                     isToday={dateStr === todayStr}
                     inPeriod={datesInPeriodSet.has(dateStr)}
+                    isTabStop={dateStr === tabStop}
                     isFuture={dateStr > todayStr}
                     hasSpend={hasSpendOn(dateStr)}
                     viewMode={viewMode}

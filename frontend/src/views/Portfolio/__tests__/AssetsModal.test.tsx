@@ -119,3 +119,13 @@ describe('AssetsModal deleting', () => {
   });
 });
 
+describe('AssetsModal opened for one asset', () => {
+  it('starts on that asset\'s edit form instead of the new one', () => {
+    h.portfolio = mkPortfolio([aapl()]);
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() => root!.render(<AssetsModal onClose={onClose} initialId="s1" />));
+    expect(heading()).toBe('แก้ไข: Dime AAPL');
+  });
+});

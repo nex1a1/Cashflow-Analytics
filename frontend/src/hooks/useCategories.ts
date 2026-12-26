@@ -3,6 +3,7 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import { useToast } from '../context/ToastContext';
 import { categoryService, groupService } from '../services/api';
 import { Category, CashflowGroup } from '../types';
+import { reorderRows, serialQueue } from '../utils/reorder';
 
 const TYPE_LABELS: Record<string, string> = { income: 'รายรับ', expense: 'รายจ่าย', savings: 'ลงทุน/ออม' };
 
@@ -12,6 +13,7 @@ export default function useCategories(
 ) {
   const [categories, setCategories] = useState<Category[]>(initialCategories);
   const { showToast } = useToast();
+  const [inOrder] = useState(serialQueue);
 
   const categoriesRef = useRef<Category[]>(categories);
   useEffect(() => {
@@ -87,11 +89,12 @@ export default function useCategories(
   }, []);
 
   const handleAddCategory = useCallback(
-    async (type?: string) => {
+    async (type?: string, groupId?: string) => {
       try {
         const groups = await groupService.getAll();
         // ประเภทของหมวดมาจากกลุ่ม: ต้องลงกลุ่มชนิดเดียวกันเท่านั้น ไม่ตกไปกลุ่มแรก (รายรับใหม่จะกลายเป็นรายจ่ายเงียบๆ)
-        const defaultGroup = type ? groups.find((g: any) => g.type === type) : groups[0];
+        const defaultGroup = groups.find((g: any) => g.id === groupId && (!type || g.type === type))
+          ?? (type ? groups.find((g: any) => g.type === type) : groups[0]);
 
         if (!defaultGroup) {
           const label = TYPE_LABELS[type ?? ''];
@@ -149,63 +152,39 @@ export default function useCategories(
     [loadCategories, showToast]
   );
 
-  const handleMoveCategory = useCallback(
-    async (id: string, direction: string) => {
-      const currentCategories = categoriesRef.current;
-      const targetCat = currentCategories.find(c => c.id === id);
-      if (!targetCat) return;
-
-      // Filter categories WITHIN the same type
-      const sameTypeCategories = currentCategories
-        .filter(c => c.type === targetCat.type)
+  /** `ids`: some categories of one type (one group's, usually) in their new order. */
+  const handleReorderCategories = useCallback(
+    async (ids: string[]) => {
+      const type = categoriesRef.current.find(c => c.id === ids[0])?.type;
+      const before = categoriesRef.current
+        .filter(c => c.type === type)
         .sort((a, b) => (a.order_index ?? 0) - (b.order_index ?? 0));
+      const after = reorderRows(before, ids);
+      if (!after) return;
 
-      const index = sameTypeCategories.findIndex(c => c.id === id);
-      if (index === -1) return;
-
-      const dir = direction.toLowerCase();
-      let swapIndex = -1;
-
-      if (dir === 'up' && index > 0) swapIndex = index - 1;
-      else if (dir === 'down' && index < sameTypeCategories.length - 1) swapIndex = index + 1;
-
-      if (swapIndex !== -1) {
-        // Create a new array with swapped elements
-        const updatedList = [...sameTypeCategories];
-        [updatedList[index], updatedList[swapIndex]] = [updatedList[swapIndex], updatedList[index]];
-
-        // Map to set clean sequential indices (1, 2, 3...) to heal any duplicates/gaps
-        const finalUpdated = updatedList.map((c, i) => ({
-          ...c,
-          order_index: i + 1
-        }));
-
-        const toBackend = (c: Category) => ({
-          id: c.id,
-          name: c.name,
-          icon: c.icon,
-          color: c.color,
-          cashflow_group_id: c.cashflowGroup || c.cashflow_group_id,
-          order_index: c.order_index
-        });
-
-        // move on screen first; the rows are saved one by one, so a failure reloads from the server
-        const newIndex = new Map(finalUpdated.map(c => [c.id, c.order_index]));
-        setCategories(prev => prev.map(c => newIndex.has(c.id) ? { ...c, order_index: newIndex.get(c.id)! } : c));
-        try {
-          for (const cat of finalUpdated) {
-            const original = currentCategories.find(c => c.id === cat.id);
-            if (!original || original.order_index !== cat.order_index) {
-              await categoryService.save(toBackend(cat));
-            }
+      // move on screen first; the rows are saved one by one, so a failure reloads from the server
+      const newIndex = new Map(after.map(c => [c.id, c.order_index]));
+      const apply = (list: Category[]) => list.map(c => newIndex.has(c.id) ? { ...c, order_index: newIndex.get(c.id)! } : c);
+      categoriesRef.current = apply(categoriesRef.current); // a second quick move starts from this one
+      setCategories(apply);
+      const oldIndex = new Map(before.map(c => [c.id, c.order_index]));
+      const changed = after.filter(c => oldIndex.get(c.id) !== c.order_index);
+      try {
+        await inOrder(async () => {
+          for (const row of changed) {
+            const c = categoriesRef.current.find(x => x.id === row.id) ?? row; // a rename made meanwhile stays
+            await categoryService.save({
+              id: c.id, name: c.name, icon: c.icon, color: c.color,
+              cashflow_group_id: c.cashflowGroup || c.cashflow_group_id, order_index: row.order_index,
+            });
           }
-        } catch (err: any) {
-          loadCategories();
-          showToast('ไม่สามารถเปลี่ยนลำดับหมวดหมู่ได้: ' + err.message, 'error');
-        }
+        });
+      } catch (err: any) {
+        loadCategories();
+        showToast('ไม่สามารถเปลี่ยนลำดับหมวดหมู่ได้: ' + err.message, 'error');
       }
     },
-    [loadCategories, showToast]
+    [inOrder, loadCategories, showToast]
   );
 
   return {
@@ -214,7 +193,7 @@ export default function useCategories(
     handleCategoryChange,
     handleAddCategory,
     handleDeleteCategory,
-    handleMoveCategory,
+    handleReorderCategories,
     loadCategories,
     loadGroups
   };

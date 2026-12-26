@@ -8,7 +8,7 @@ import { effectiveChartGroupBy } from '@/utils/chartGrouping';
 import DashboardView from './index';
 
 export default function DashboardTab({ showPortfolio, isLoading }: { showPortfolio: boolean; isLoading: boolean }) {
-  const { transactions, categories, cashflowGroups, dayTypes, dayTypeConfig, summaryData } = useAppData();
+  const { transactions, categories, cashflowGroups, dayTypes, dayTypeConfig, summaryData, dbStatus, refreshData } = useAppData();
   const { filterPeriod, getFilterLabel } = useAppFilter();
   const {
     hideFixedExpenses, setHideFixedExpenses,
@@ -32,6 +32,12 @@ export default function DashboardTab({ showPortfolio, isLoading }: { showPortfol
     summaryData,
   });
 
+  // Groups load once at start-up: if that failed too, only a full reload brings them back.
+  const retryLoad = async () => {
+    if (cashflowGroups.length) await refreshData();
+    else window.location.reload();
+  };
+
   return (
     <DashboardView
       analytics={analytics}
@@ -54,6 +60,8 @@ export default function DashboardTab({ showPortfolio, isLoading }: { showPortfol
       dayTypes={dayTypes}
       showPortfolio={showPortfolio}
       isLoading={isLoading}
+      loadFailed={Boolean(dbStatus?.startsWith('Offline'))}
+      onRetryLoad={retryLoad}
     />
   );
 }

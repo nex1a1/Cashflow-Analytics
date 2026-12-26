@@ -30,7 +30,7 @@ const legends = () => [...container!.querySelectorAll('ul')] as HTMLElement[];
 const legendRows = (ul: HTMLElement) => [...ul.querySelectorAll('li')].map(li => li.textContent);
 const probe = (c: string) => { const i = document.createElement('i'); i.style.backgroundColor = c; return i.style.backgroundColor; };
 
-// Gone is sold out but still takes a colour slot (the table colours every asset by its position)
+// Gone is sold out but still takes a colour slot (the table colours every asset, held or not)
 const gone = () => mkAsset('g', { name: 'Gone', kind: 'crypto', units: 0, cost: 0, marketValue: null });
 const alpha = () => mkAsset('a', { name: 'Alpha', kind: 'us_stock', units: 1, cost: 200, marketValue: 300 });
 const bravo = () => mkAsset('b', { name: 'Bravo', kind: 'gold_bar', units: 1, cost: 100, marketValue: null });
@@ -46,11 +46,11 @@ afterEach(() => {
 
 describe('AllocationPanel per-asset view (default)', () => {
 
-  it('legend lists name and rounded share for every held asset', () => {
+  it('legend lists name, amount and rounded share for every held asset', () => {
     mount(base());
-    expect(legendRows(legends()[0])).toEqual(['Alpha60%', 'Bravo20%', 'Charlie20%']);
+    expect(legendRows(legends()[0])).toEqual(['Alpha฿300.0060%', 'Bravo฿100.0020%', 'Charlie฿100.0020%']);
     const swatches = [...legends()[0].querySelectorAll<HTMLElement>('li > span:first-child')].map(s => s.style.backgroundColor);
-    expect(swatches).toEqual([tc('gold'), tc('purple'), tc('warn')].map(probe));
+    expect(swatches).toEqual([tc('orange'), tc('gold'), tc('purple')].map(probe));
   });
 
   it('footer: total and a note that unpriced assets are counted at cost', () => {
@@ -80,6 +80,13 @@ describe('AllocationPanel by-kind view', () => {
     const label = lastChart().options.plugins.tooltip.callbacks.label;
     expect(label({ raw: 400, dataIndex: 0 })).toBe(' ฿400.00 (80.0%)');
     expect(label({ raw: 100, dataIndex: 1 })).toBe(' ฿100.00 (20.0%)');
+  });
+
+  it('kind colours belong to the kind, not its rank', () => {
+    mount(base());
+    click(modeBtn('ตามประเภท'));
+    expect(lastChart().data.labels).toEqual(['หุ้นสหรัฐ', 'ทองคำแท่ง']);
+    expect(lastChart().data.datasets[0].backgroundColor).toEqual([tc('info'), tc('gold')]);
   });
 
   it('the total underneath does not change with the view', () => {

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { CalendarRange, AlertTriangle, Wallet, CalendarDays } from 'lucide-react';
-import { CALENDAR_HEAT_CHIP, CALENDAR_HEAT_STEPS, getCalendarHeatLevel } from '../utils/calendarHeat';
+import { CALENDAR_HEAT_CHIP, CALENDAR_HEAT_LABELS, getCalendarHeatLevel } from '../utils/calendarHeat';
 import MonthMatrix, { CalendarPaint, MATRIX_HEAT, textOn, TypeCounts } from './MonthMatrix';
 import { DAY_OF_WEEK_LABELS } from '../utils/calendarPeriodHelpers';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
@@ -29,14 +29,14 @@ export interface MultiPeriodGridProps {
 const WEEK_CELLS = 42; // six weeks for every unit, so cards in a row line up
 
 /**
- * Height of the single-month view for a 5-week month (CalendarBlock: header 62 + weekday row 38 + 5 × CELL_MIN_H
- * normal 166 + footer 51, plus gaps), measured. The multi view takes the same height, so switching between one month
+ * Height of the single-month view for a 5-week month (CalendarBlock: top bar 42 + weekday row 38 + 5 × CELL_MIN_H
+ * normal 154, plus gaps), measured. The multi view takes the same height, so switching between one month
  * and several doesn't move the page.
  */
-export const MONTH_VIEW_H = 1015;
+export const MONTH_VIEW_H = 870;
 
 /** 2–3 units: fixed day rows and a summary under them; 4–12: the rows share the card's height */
-const AMOUNT_CELL_H = 'h-[58px]';
+const AMOUNT_CELL_H = 'h-[48px]';
 
 const round = (v: number) => formatBahtShort(Math.round(v));
 
@@ -66,7 +66,9 @@ function DayGrid({ unit, mode, paint, today, pending, typeOf, onSelectDate }: {
       {unit.dates.map(iso => {
         const exp = pending ? 0 : unit.expOn[iso] ?? 0;
         // painted by day type the heat is off: the cell is filled with the type's own colour instead
-        const level = byType ? 0 : getCalendarHeatLevel(exp);
+        // still to come: an amount reads muted with no heat; a colour-only cell fades, like the month rows (MonthMatrix)
+        const future = iso > today;
+        const level = byType || (future && mode === 'amount') ? 0 : getCalendarHeatLevel(exp);
         const isToday = iso === today;
         const type = typeOf(iso);
         const color = type?.color || undefined;
@@ -77,12 +79,12 @@ function DayGrid({ unit, mode, paint, today, pending, typeOf, onSelectDate }: {
             key={iso}
             type="button"
             onClick={() => onSelectDate(iso)}
-            title={`${formatThaiDayMonth(iso)} · ${byType ? said : formatBaht(exp)}`}
+            title={`${formatThaiDayMonth(iso)} · ${byType ? said : `${future ? 'แผน ' : ''}${formatBaht(exp)}`}`}
             aria-label={`${formatThaiDayMonth(iso)} ${said}`}
             className={`${cellH} relative min-w-0 flex flex-col justify-between overflow-x-clip p-1 pb-[5px] text-left cursor-pointer transition-none ${
               filled ? 'hover:shadow-[inset_0_0_0_1px_rgb(var(--ink-display))]'
                 : mode === 'number' && level >= 2 ? CALENDAR_HEAT_CHIP[level] : 'bg-canvas hover:bg-surface-hover'
-            } ${isToday ? 'shadow-[inset_0_0_0_2px_rgb(var(--ink-display)),inset_0_0_0_3px_rgb(var(--canvas))]' : ''}`}
+            } ${isToday ? 'shadow-[inset_0_0_0_2px_rgb(var(--ink-display)),inset_0_0_0_3px_rgb(var(--canvas))]' : ''} ${future && (byType || mode === 'number') ? 'opacity-40' : ''}`}
             style={filled ? { backgroundColor: color, color: textOn(color!) } : undefined}
           >
             <span className={`text-[11px] font-bold tabular-nums leading-none ${
@@ -90,7 +92,7 @@ function DayGrid({ unit, mode, paint, today, pending, typeOf, onSelectDate }: {
               {Number(iso.slice(8, 10))}
             </span>
             {mode === 'amount' && !byType && exp > 0 && (
-              <span className={`self-end max-w-full px-1 rounded-pill font-mono text-[11px] leading-[15px] tabular-nums tracking-tight overflow-x-clip ${CALENDAR_HEAT_CHIP[level]}`}>
+              <span className={`self-end max-w-full px-1 rounded-pill font-mono text-[11px] leading-[15px] tabular-nums tracking-tight overflow-x-clip ${future ? 'text-ink-muted' : CALENDAR_HEAT_CHIP[level]}`}>
                 {round(exp)}
               </span>
             )}
@@ -117,7 +119,7 @@ function UnitSummary({ unit, pending, onSelectDate }: { unit: PeriodUnitView; pe
     : <span className={`shrink-0 font-mono text-[12px] font-bold tabular-nums tracking-tight ${cls}`}>{v}</span>;
 
   return (
-    <div className="flex-1 min-h-0 overflow-hidden flex flex-col gap-3.5 px-3 py-3">
+    <div className="flex-1 min-h-0 overflow-y-auto quiet-scrollbar flex flex-col gap-3 px-3 py-3">
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between text-[11px] font-bold">
           <span style={{ color: ALLOCATION_COLORS.need }}>NEED {pending ? '' : round(unit.need)}</span>
@@ -217,7 +219,6 @@ const MultiPeriodGrid = React.memo(function MultiPeriodGrid({
 }: MultiPeriodGridProps): React.ReactElement {
   const today = useToday();
   const { cols, mode } = multiGridLayout(units.length);
-  const [stepMid, stepHigh, stepPeak] = CALENDAR_HEAT_STEPS.map(s => `฿${s.toLocaleString('en-US')}`);
   const typeById = new Map(dayTypeConfig.map(dt => [dt.id, dt]));
   const typeOn = units[0]?.typeOn ?? {};
   const typeOf = (iso: string) => typeById.get(typeOn[iso]);
@@ -232,9 +233,9 @@ const MultiPeriodGrid = React.memo(function MultiPeriodGrid({
 
   return (
     <div className="flex flex-col gap-3.5 w-full min-w-0" style={{ height: MONTH_VIEW_H }}>
-      <div className="shrink-0 bg-surface border border-line px-4 py-3 flex items-center gap-3 whitespace-nowrap">
-        <h2 className="shrink-0 text-xl font-black flex items-center gap-2 tracking-wide text-ink-display">
-          <CalendarRange className="w-6 h-6 text-accent-ink" />
+      <div className="shrink-0 bg-surface border border-line px-4 h-[42px] flex items-center gap-3 whitespace-nowrap">
+        <h2 className="shrink-0 text-base font-black flex items-center gap-2 text-ink-display">
+          <CalendarRange className="w-5 h-5 text-accent-ink" />
           <span>{loading ? 'กำลังโหลด…' : `${units.length} ${cycle ? 'รอบ' : 'เดือน'}`}</span>
         </h2>
         <div role="radiogroup" aria-label="ระบายสีวันตาม" className="shrink-0 flex items-center rounded-pill bg-surface-elevated p-0.5 text-[11px] font-bold">
@@ -280,20 +281,19 @@ const MultiPeriodGrid = React.memo(function MultiPeriodGrid({
           )}
           {byType ? null : mode === 'dot' ? (
             <ul className="shrink-0 flex items-center gap-2" aria-label="ระดับการใช้จ่ายต่อวัน">
-              {(['ปกติ', 'กลาง', 'สูง', 'พีค'] as const).map((label, i) => (
-                <li key={label} title={i === 0 ? `ต่ำกว่า ${stepMid}` : `${[stepMid, stepHigh, stepPeak][i - 1]} ขึ้นไป`} className="flex items-center gap-1">
+              {CALENDAR_HEAT_LABELS.map((label, i) => (
+                <li key={label} className="flex items-center gap-1 tabular-nums">
                   <i aria-hidden="true" className={`w-3 h-3 ${MATRIX_HEAT[i + 1]}`} />
                   <span>{label}</span>
                 </li>
               ))}
             </ul>
           ) : (
-          <div className="flex items-center gap-1" aria-label="ระดับการใช้จ่ายต่อวัน">
-            <span title={`ต่ำกว่า ${stepMid}`} className="px-1.5 py-0.5 rounded-pill bg-surface-elevated text-ink-soft">ปกติ</span>
-            <span title={`${stepMid} ขึ้นไป`} className={`px-1.5 py-0.5 rounded-pill ${CALENDAR_HEAT_CHIP[2]}`}>กลาง</span>
-            <span title={`${stepHigh} ขึ้นไป`} className={`px-1.5 py-0.5 rounded-pill ${CALENDAR_HEAT_CHIP[3]}`}>สูง</span>
-            <span title={`${stepPeak} ขึ้นไป`} className={`px-1.5 py-0.5 rounded-pill font-black ${CALENDAR_HEAT_CHIP[4]}`}>พีค</span>
-          </div>
+            <ul className="shrink-0 flex items-center gap-1" aria-label="ระดับการใช้จ่ายต่อวัน">
+              {CALENDAR_HEAT_LABELS.map((label, i) => (
+                <li key={label} className={`px-1.5 py-0.5 rounded-pill tabular-nums ${i === 0 ? 'bg-surface-elevated text-ink-soft' : CALENDAR_HEAT_CHIP[i + 1]}`}>{label}</li>
+              ))}
+            </ul>
           )}
         </div>
       </div>

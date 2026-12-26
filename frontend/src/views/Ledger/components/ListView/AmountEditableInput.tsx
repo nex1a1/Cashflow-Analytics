@@ -19,6 +19,12 @@ export default function AmountEditableInput({ initialValue, isInc = false, tone,
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const errorId = useId();
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  // Enter / Esc end the edit from the keyboard, so focus goes back to the amount instead of the page
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (!isEditing && refocus.current) { refocus.current = false; buttonRef.current?.focus(); }
+  }, [isEditing]);
 
   // Sync with initialValue only when not editing
   useEffect(() => {
@@ -35,6 +41,7 @@ export default function AmountEditableInput({ initialValue, isInc = false, tone,
     const numVal = Number(cleanValue);
     // Never turn a typo into ฿0: the cell stays open with the message until it's fixed or Esc'd
     if (cleanValue === '' || !Number.isFinite(numVal) || numVal <= 0) {
+      refocus.current = false;
       setError('ใส่จำนวนเงินเป็นตัวเลขมากกว่า 0 (Esc เพื่อยกเลิก)');
       return;
     }
@@ -48,8 +55,9 @@ export default function AmountEditableInput({ initialValue, isInc = false, tone,
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') e.currentTarget.blur();
+    if (e.key === 'Enter') { refocus.current = true; e.currentTarget.blur(); }
     if (e.key === 'Escape') {
+      refocus.current = true;
       e.preventDefault();
       revert();
       setError(null);
@@ -70,25 +78,18 @@ export default function AmountEditableInput({ initialValue, isInc = false, tone,
         setIsEditing(true);
         setTimeout(() => inputRef.current?.focus(), 0);
       }}
-      className={`group/amt amount-editable-box relative flex items-center justify-between w-full rounded-sm border px-2 py-1 cursor-text transition-all ${
+      className={`group/amt amount-editable-box relative flex items-center justify-end w-full rounded-sm border px-2 py-1 cursor-text transition-all ${
         error
           ? 'bg-surface tint-danger'
           : isEditing
           ? 'bg-surface border-accent-ink ring-1 ring-accent/40' 
-          : 'bg-transparent border-transparent hover:bg-surface hover:border-line-strong'
+          : 'tint-border [--tint-border-color:transparent] hover:bg-surface hover:[--tint-border-color:rgb(var(--line-strong))]'
       }`}
       style={{ ...fontStyle, borderRadius: '4px' }}
     >
-      {/* Pinned to far left: Currency Prefix */}
-      <span 
-        className="text-xs font-bold tracking-tight shrink-0 select-none opacity-90 mr-1"
-        style={fontStyle}
-      >
-        {prefix}
-      </span>
-
-      {/* Pinned to far right: Numeric Amount */}
       {isEditing ? (
+        <>
+        <span className="text-xs font-bold shrink-0 select-none mr-1" style={fontStyle}>{prefix}</span>
         <input
           ref={inputRef}
           type="text"
@@ -105,13 +106,18 @@ export default function AmountEditableInput({ initialValue, isInc = false, tone,
           placeholder="0.00"
           autoFocus
         />
+        </>
       ) : (
-        <span 
-          className="w-full text-right text-xs font-bold tracking-tight tabular-nums truncate select-none"
+        // the click bubbles to the box, so mouse and Enter / Space open the same way
+        <button
+          ref={buttonRef}
+          type="button"
+          title="แก้จำนวนเงิน"
+          className="w-full text-right text-xs font-bold tracking-tight tabular-nums truncate cursor-text"
           style={fontStyle}
         >
-          {displayVal}
-        </span>
+          {prefix}{displayVal}
+        </button>
       )}
     </div>
     <FieldError id={errorId} message={error} />

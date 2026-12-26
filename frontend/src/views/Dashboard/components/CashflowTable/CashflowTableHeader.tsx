@@ -11,7 +11,7 @@ import { tc, readable } from '@/constants/theme';
 
 // Sticky summary columns on the right edge
 const SUMMARY_COLS: { id: string; label: string; cls: string; title?: string; text?: string }[] = [
-  { id: 'trend', label: 'รวมรายจ่าย', text: 'text-accent-ink', cls: 'px-3 border-l-line-strong! sticky right-[250px] shadow-[-6px_0_12px_-4px_rgb(0_0_0/calc(0.35*var(--shadow-k)))] w-[155px] min-w-[155px] max-w-[155px]' },
+  { id: 'trend', label: 'รวมรายจ่าย', text: 'text-expense', cls: 'px-3 border-l-line-strong! sticky right-[250px] shadow-[-6px_0_12px_-4px_rgb(0_0_0/calc(0.35*var(--shadow-k)))] w-[155px] min-w-[155px] max-w-[155px]' },
   { id: 'net', label: 'เงินคงเหลือ', cls: 'px-3 sticky right-[140px] w-[110px] min-w-[110px] max-w-[110px]' },
   { id: 'pct-left', label: '%เหลือ', title: '(เงินคงเหลือ ÷ รายรับรวม) × 100 — อัตราการออม', cls: 'px-2 text-center sticky right-[70px] w-[70px] min-w-[70px] max-w-[70px] cursor-help' },
   { id: 'pct-spent', label: '%จ่าย', title: '(รายจ่ายรวม ÷ รายรับรวม) × 100 — อัตราการใช้จ่าย', cls: 'px-2 border-r text-center sticky right-0 w-[70px] min-w-[70px] max-w-[70px] cursor-help' },
@@ -84,6 +84,7 @@ export const CashflowTableHeader = React.memo(({
               {isExcluded ? <EyeOff className="w-3 h-3 text-ink-muted" aria-label="ยกเว้นจากการคำนวณ" /> : <Eye className="w-3 h-3" />}
             </button>
           </div>
+          <div className="mt-0.5 truncate text-[11px] font-semibold leading-normal">{g.name}</div>
         </th>
         {isExpanded && cats.map((c, cIdx) => {
           const catColId = `c-${c.id}`;
@@ -108,6 +109,7 @@ export const CashflowTableHeader = React.memo(({
                   {isCatExcluded ? <EyeOff className="w-2.5 h-2.5" /> : <Eye className="w-2.5 h-2.5" />}
                 </button>
               </div>
+              <div className="mt-0.5 truncate font-semibold leading-normal normal-case text-ink-body">{c.name}</div>
             </th>
           );
         })}

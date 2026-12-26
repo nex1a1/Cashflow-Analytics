@@ -126,15 +126,8 @@ export interface ToolbarAllocationSelectorProps {
   setHideWantExpenses: (v: boolean) => void;
 }
 
-export interface ToolbarLineStyleSelectorProps {
-  showSkeleton?: boolean;
-  isSmoothLine: boolean;
-  setIsSmoothLine: (v: boolean) => void;
-}
-
 export interface MainChartToolbarProps {
   chartViewType: string;
-  mainChartType?: string;
   showSkeleton?: boolean;
   isBreakdown: boolean;
   setIsBreakdown: (v: boolean | ((prev: boolean) => boolean)) => void;
@@ -144,8 +137,6 @@ export interface MainChartToolbarProps {
   setHideFixedExpenses: (v: boolean) => void;
   hideWantExpenses: boolean;
   setHideWantExpenses: (v: boolean) => void;
-  isSmoothLine: boolean;
-  setIsSmoothLine: (v: boolean) => void;
   sankeyMode: string;
   setSankeyMode: (v: string) => void;
   sankeySortMode: string;

@@ -226,46 +226,52 @@ describe('handleDeleteCategory', () => {
   });
 });
 
-describe('handleMoveCategory', () => {
+describe('handleReorderCategories', () => {
   const list = () => [
-    c('e1', { order_index: 1 }), c('e2', { order_index: 2 }), c('e3', { order_index: 2 }),
+    c('e1', { order_index: 1 }), c('x', { order_index: 2, cashflowGroup: 'g_other' }), c('e2', { order_index: 3 }), c('e3', { order_index: 4 }),
     c('i1', { type: 'income', order_index: 1 }),
   ];
   const saved = () => api.categoryService.save.mock.calls.map(([x]) => [x.id, x.order_index]);
+  const orders = (cats: Category[]) => Object.fromEntries(cats.map(x => [x.id, x.order_index]));
 
-  it('swaps within its own type and renumbers 1..n, saving only rows that changed', async () => {
+  it('re-orders one group in the places it already holds: other groups and types keep theirs', async () => {
     const { result } = renderHook(() => useCategories(list()));
-    await act(async () => { await result.current.handleMoveCategory('e3', 'UP'); });
-    expect(saved()).toEqual([['e2', 3]]); // e3 already had 2 (a duplicate), so it is not re-saved
+    await act(async () => { await result.current.handleReorderCategories(['e3', 'e1', 'e2']); });
+    expect(orders(result.current.categories)).toEqual({ e3: 1, x: 2, e1: 3, e2: 4, i1: 1 });
+    expect(saved()).toEqual([['e3', 1], ['e1', 3], ['e2', 4]]);
     expect(api.categoryService.getAll).not.toHaveBeenCalled(); // moved on screen first, no reload
   });
 
-  it('down works, lower-case direction too', async () => {
-    const { result } = renderHook(() => useCategories(list()));
-    await act(async () => { await result.current.handleMoveCategory('e1', 'down'); });
-    expect(saved()).toEqual([['e2', 1], ['e1', 2], ['e3', 3]]);
+  it('heals duplicate and missing order numbers', async () => {
+    const { result } = renderHook(() => useCategories([c('a', { order_index: undefined }), c('b', { order_index: 2 }), c('d', { order_index: 2 })]));
+    await act(async () => { await result.current.handleReorderCategories(['b', 'a']); });
+    expect(orders(result.current.categories)).toEqual({ b: 1, a: 2, d: 3 });
   });
 
-  it('cannot move past either end, or an unknown id', async () => {
+  it('the same order, or an unknown id, saves nothing', async () => {
     const { result } = renderHook(() => useCategories(list()));
-    await act(async () => { await result.current.handleMoveCategory('e1', 'UP'); });
-    await act(async () => { await result.current.handleMoveCategory('e3', 'DOWN'); });
-    await act(async () => { await result.current.handleMoveCategory('i1', 'DOWN'); });
-    await act(async () => { await result.current.handleMoveCategory('zzz', 'UP'); });
-    await act(async () => { await result.current.handleMoveCategory('e2', 'SIDEWAYS'); });
+    await act(async () => { await result.current.handleReorderCategories(['e1', 'e2', 'e3']); });
+    await act(async () => { await result.current.handleReorderCategories(['e2', 'zzz']); });
     expect(api.categoryService.save).not.toHaveBeenCalled();
   });
 
-  it('missing order counts as 0', async () => {
-    const { result } = renderHook(() => useCategories([c('a', { order_index: 5 }), c('b', { order_index: undefined })]));
-    await act(async () => { await result.current.handleMoveCategory('a', 'UP'); });
-    expect(saved()).toEqual([['a', 1], ['b', 2]]);
+  it('two quick moves are saved one after the other, and the last one wins', async () => {
+    const db: Record<string, number> = {};
+    api.categoryService.save.mockImplementation(async (x: Category) => { await Promise.resolve(); db[x.id] = x.order_index!; });
+    const { result } = renderHook(() => useCategories([c('a', { order_index: 1 }), c('b', { order_index: 2 }), c('d', { order_index: 3 })]));
+    await act(async () => {
+      const first = result.current.handleReorderCategories(['b', 'a', 'd']);
+      const second = result.current.handleReorderCategories(['b', 'd', 'a']);
+      await Promise.all([first, second]);
+    });
+    expect(db).toEqual({ b: 1, d: 2, a: 3 });
+    expect(orders(result.current.categories)).toEqual(db);
   });
 
   it('a failed save shows an error and reloads from the server', async () => {
     api.categoryService.save.mockRejectedValue(new Error('x'));
     const { result } = renderHook(() => useCategories(list()));
-    await act(async () => { await result.current.handleMoveCategory('e2', 'DOWN'); });
+    await act(async () => { await result.current.handleReorderCategories(['e2', 'e1']); });
     expect(toast.showToast).toHaveBeenCalledWith('ไม่สามารถเปลี่ยนลำดับหมวดหมู่ได้: x', 'error');
     expect(api.categoryService.getAll).toHaveBeenCalled();
     await flush();

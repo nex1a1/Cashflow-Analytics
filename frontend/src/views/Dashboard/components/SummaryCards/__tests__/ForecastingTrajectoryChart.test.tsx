@@ -92,7 +92,7 @@ describe('ForecastingTrajectoryChart', () => {
     mount();
     expect(tip()).toBeNull();
     hover(dayX(1));
-    expect(tip()!.textContent).toContain('Day 1');
+    expect(tip()!.textContent).toContain('วัน 1');
     expect(tip()!.textContent).toContain('+฿1,000');
     hover(dayX(2)); // nothing new that day
     expect(tip()!.textContent).toContain('฿0');

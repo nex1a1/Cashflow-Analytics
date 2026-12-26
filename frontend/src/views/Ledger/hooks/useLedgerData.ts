@@ -1,5 +1,6 @@
 import { useMemo, useState, useEffect } from 'react';
 import { TransactionDisplay, Category, CashflowGroup } from '../../../types';
+import { STORAGE_KEYS } from '../../../constants/storageKeys';
 
 interface SortConfig {
   key: string;
@@ -74,6 +75,15 @@ export function compareTransactions(a: TransactionDisplay, b: TransactionDisplay
   return compareHierarchyOrder(a, b, groupOrderMap, catOrderMap, catGroupLookup);
 }
 
+/** The order picked last time; newest first until one is picked. */
+function readSort(): SortConfig {
+  try {
+    const m = /^(date|category|amount):(asc|desc)$/.exec(localStorage.getItem(STORAGE_KEYS.LEDGER_SORT) || '');
+    if (m) return { key: m[1], direction: m[2] as SortConfig['direction'] };
+  } catch { /* no storage: the default */ }
+  return { key: 'date', direction: 'desc' };
+}
+
 const PAGE_SIZE = 50;
 
 /**
@@ -104,7 +114,7 @@ export function paginateTransactions(sorted: TransactionDisplay[], sortKey: stri
 
 export function useLedgerData(displayTransactions: TransactionDisplay[], filterPeriod: string, searchQuery: string, filters: FilterOptions = {}) {
   const [currentPage, setCurrentPage] = useState(1);
-  const [sortConfig, setSortConfig] = useState<SortConfig>({ key: '', direction: 'asc' });
+  const [sortConfig, setSortConfig] = useState<SortConfig>(readSort);
 
   // Map for fast lookup of order_index
   const catOrderMap = useMemo(() => {
@@ -137,10 +147,9 @@ export function useLedgerData(displayTransactions: TransactionDisplay[], filterP
   }, [filters.categories, filters.cashflowGroups]);
 
   const handleSort = (key: string) => {
-    setSortConfig(prev => ({
-      key,
-      direction: prev.key === key && prev.direction === 'desc' ? 'asc' : 'desc',
-    }));
+    const next: SortConfig = { key, direction: sortConfig.key === key && sortConfig.direction === 'desc' ? 'asc' : 'desc' };
+    setSortConfig(next);
+    try { localStorage.setItem(STORAGE_KEYS.LEDGER_SORT, `${next.key}:${next.direction}`); } catch { /* not saved: fine */ }
   };
 
   const sortedTransactions = useMemo(() => {

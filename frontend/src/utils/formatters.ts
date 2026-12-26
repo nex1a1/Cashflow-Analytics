@@ -186,6 +186,7 @@ export interface CalculatePeriodDeltaParams {
 /** Period codes from useAnalytics stay English internally; this is what the user reads. */
 const PERIOD_COMPARE_TH: Record<string, string> = {
   MoM: 'เทียบเดือนก่อน',
+  CoC: 'เทียบรอบก่อน',
   QoQ: 'เทียบไตรมาสก่อน',
   HoH: 'เทียบครึ่งปีก่อน',
   YoY: 'เทียบปีก่อน',
@@ -264,7 +265,8 @@ export const calculatePeriodDelta = ({
   if (!isFlat) cls = isGood ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400' : 'border-danger/30 bg-danger/10 text-danger';
 
   const arrow = isUp ? '↑' : (isDown ? '↓' : '–');
-  const formattedPct = Math.abs(percent) >= 1000 ? '>999%' : `${Math.abs(percent).toFixed(1)}%`;
+  // past ten times, a percentage says nothing: show the difference in baht
+  const formattedPct = Math.abs(percent) >= 1000 ? formatBahtShort(Math.round(Math.abs(diff))) : `${Math.abs(percent).toFixed(1)}%`;
   const text = isFlat ? `0.0% ${compareLabel}` : `${arrow} ${formattedPct} ${compareLabel}`;
   const diffSign = diff >= 0 ? '+' : '';
   const tooltipText = `ช่วงก่อนหน้า: ${formatBaht(prev)} (${diffSign}${formatBaht(diff)})`;

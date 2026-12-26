@@ -1,5 +1,5 @@
 // src/utils/chartOptions.ts
-import { formatMoney } from './formatters';
+import { formatBaht } from './formatters';
 import { tc } from '@/constants/theme';
 
 const getTooltipOptions = () => ({
@@ -62,28 +62,8 @@ const getScaleOptions = (beginAtZero = false, yType = 'linear', autoSkip = true)
   },
 });
 
-// A derived metric (e.g. net Cashflow) plotted alongside its raw components (Income/Expense)
-// needs its own scale — sharing one axis flattens the derived line against the larger bars.
-// The Cashflow dataset always reads `yAxisID: 'y1'`: without this scale Chart.js adds a bare one on the left.
-const secondaryAxis = (color: string) => ({
-  type: 'linear',
-  position: 'right',
-  grace: '20%',
-  ticks: {
-    color,
-    font: { size: 11, weight: '500' },
-    padding: 8,
-    maxTicksLimit: 8,
-    callback: (v: any) => typeof v === 'number' ? formatTickValue(v) : v,
-  },
-  grid: { drawOnChartArea: false },
-  border: { display: true, color: `${color}66`, dash: [4, 4] },
-});
-
-export const getComboChartOptions = (yType = 'linear', autoSkip = true, secondaryAxisColor?: string) => {
-  const scales: any = getScaleOptions(false, yType, autoSkip);
-  if (secondaryAxisColor) scales.y1 = secondaryAxis(secondaryAxisColor);
-
+// Income, expense and net cashflow are all baht, so they share one axis (two axes put their zeros at different heights).
+export const getComboChartOptions = (yType = 'linear', autoSkip = true) => {
   return {
     maintainAspectRatio: false,
     interaction: { mode: 'index' as const, intersect: false },
@@ -92,21 +72,21 @@ export const getComboChartOptions = (yType = 'linear', autoSkip = true, secondar
       tooltip: {
         ...getTooltipOptions(),
         callbacks: {
-          label: (ctx: any) => ` ${ctx.dataset.label}: ${formatMoney(ctx.parsed.y)} ฿`,
+          label: (ctx: any) => ` ${ctx.dataset.label}: ${formatBaht(ctx.parsed.y)}`,
         },
       },
     },
     maxBarThickness: 80,
     barPercentage: 0.6,
     categoryPercentage: 0.8,
-    scales,
+    scales: getScaleOptions(false, yType, autoSkip),
   };
 };
 
 export const getBarChartOptions = (yType = 'linear', autoSkip = true) =>
   getComboChartOptions(yType, autoSkip);
 
-export const getLineChartOptions = (yType = 'linear', autoSkip = true, secondaryAxisColor?: string) => ({
+export const getLineChartOptions = (yType = 'linear', autoSkip = true) => ({
   maintainAspectRatio: false,
   interaction: { mode: 'index' as const, intersect: false },
   plugins: {
@@ -114,12 +94,9 @@ export const getLineChartOptions = (yType = 'linear', autoSkip = true, secondary
     tooltip: {
       ...getTooltipOptions(),
       callbacks: {
-        label: (ctx: any) => ` ${ctx.dataset.label}: ${formatMoney(ctx.parsed.y)} ฿`,
+        label: (ctx: any) => ` ${ctx.dataset.label}: ${formatBaht(ctx.parsed.y)}`,
       },
     },
   },
-  scales: {
-    ...getScaleOptions(true, yType, autoSkip),
-    ...(secondaryAxisColor && { y1: secondaryAxis(secondaryAxisColor) }),
-  },
+  scales: getScaleOptions(true, yType, autoSkip),
 });

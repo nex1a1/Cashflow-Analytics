@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { formatBaht } from '../../../../utils/formatters';
 import { PlanKey } from '@/components/shared/PlanKey';
+import { ChartFilterBadge } from '../ChartFilterBadge';
 import { PanelTitle, DISABLED_OPTION, DisabledHint } from '../panelParts';
 import { DisplayMode, ExpenseProportionHeaderProps, SortMode } from './types';
 
@@ -165,6 +166,8 @@ export function ExpenseProportionHeader({
         {displayMode === 'category' && (
           <SortSwitcher sortMode={sortMode} onToggleSort={onToggleSort} />
         )}
+
+        <ChartFilterBadge />
 
         {isAllocationMode && !showSkeleton && hasNoIncomeData && <NoIncomeWarning />}
 

@@ -43,6 +43,8 @@ export interface FrequentItem {
   allocation_type: AllocationType | null;
   count: number;
   lastDate: string;
+  /** Entry order of the newest row: higher = logged later, whatever its date (missing on old payloads) */
+  lastAdded?: number;
 }
 
 export interface CashflowGroup {
@@ -229,8 +231,9 @@ export interface AppDataContextValue {
   confirmImport: (opts?: any) => Promise<void>;
   handleCategoryChange: (catId: string, field: string, value: any) => Promise<boolean | void>;
   handleDeleteCategory: (id: string) => Promise<void>;
-  handleAddCategory: (type?: string) => Promise<any>;
-  handleMoveCategory: (id: string, direction: string) => Promise<void>;
+  handleAddCategory: (type?: string, groupId?: string) => Promise<any>;
+  /** some rows (of one group / type) in their new order */
+  handleReorderCategories: (ids: string[]) => Promise<void>;
   handleDayTypeChange: (dateStr: string, type: string) => Promise<void>;
   /** โน้ตประจำวัน (วันละ 1 อัน) — มีเฉพาะวันที่เคยจด; text '' = ลบโน้ต (ไอคอนหายตาม), คืน false เมื่อบันทึกไม่สำเร็จ (rollback แล้ว) */
   dayNotes: Record<string, DayNote>;
@@ -238,11 +241,11 @@ export interface AppDataContextValue {
   handleDayTypeConfigChange: (id: string, field: string, value: any) => Promise<boolean | void>;
   handleAddDayType: () => Promise<void>;
   handleDeleteDayType: (id: string) => Promise<void>;
-  handleMoveDayType: (id: string, direction: 'UP' | 'DOWN') => Promise<void>;
+  handleReorderDayTypes: (ids: string[]) => Promise<void>;
   handleUpdateCashflowGroup: (group: any, options?: { silent?: boolean }) => Promise<void>;
-  handleAddCashflowGroup: () => Promise<void>;
+  handleAddCashflowGroup: (type?: CashflowGroup['type']) => Promise<string | undefined>;
   handleDeleteCashflowGroup: (id: string) => Promise<void>;
-  handleMoveCashflowGroup: (id: string, direction: 'UP' | 'DOWN') => Promise<void>;
+  handleReorderCashflowGroups: (ids: string[]) => Promise<void>;
   /** 0–100: how far a group's category shades spread (0 = every category is the group colour) */
   categoryShadeStrength: number;
   /** live value while the Settings slider is dragged (not saved) */
@@ -262,6 +265,8 @@ export interface AppFilterContextValue {
   isFilterActive: boolean;
   clearFilters: () => void;
   displayTransactions: TransactionDisplay[];
+  /** rows the search also found outside the period */
+  searchElsewhere: number;
   allDatesInPeriod: string[];
   availableDatesInPeriod: string[];
   advancedFilterCategory: string | string[];
@@ -311,7 +316,8 @@ export interface PortfolioAsset {
   cost: number;
   avgCostPerUnit: number | null;
   price: number | null;
-  priceAt: string | null; // ISO
+  priceAt: string | null; // ISO, the price's own (market) time
+  priceCheckedAt?: string | null; // ISO, when it was last fetched or typed in
   priceSource: string | null;
   marketValue: number | null;
   unrealized: number | null;
@@ -341,6 +347,7 @@ export interface Portfolio {
     /** ต้นทุนของสินทรัพย์ที่ยังไม่มีราคา (ไม่รวมใน cost/marketValue) */
     unpricedCost: number;
     oldestPriceAt: string | null;
+    oldestCheckedAt?: string | null;
   };
   generalSavings: number;
   /** มูลค่าพอร์ตรายวันที่ระบบจดไว้ (เก่า → ใหม่) */

@@ -16,11 +16,11 @@ function SummaryTrendCell({
   const expMoMJSX = !isExcluded ? renderMoMBadge(currentAdjustedExpense, prevAdjustedExpense) : null;
   let bgCls = 'text-expense bg-canvas group-hover:bg-surface-hover';
   if (isExcluded) {
-    bgCls = 'text-neutral-700 bg-canvas opacity-25 select-none line-through';
+    bgCls = 'text-ink-muted bg-canvas select-none line-through';
   } else if (isTrendHovered) {
     bgCls = 'text-expense bg-surface-hover';
   } else if (isRowHovered) {
-    bgCls = 'text-accent-ink bg-surface-hover/80';
+    bgCls = 'text-expense bg-surface-hover';
   }
 
   return (
@@ -43,9 +43,10 @@ function SummaryNetCell({ isExcluded, isNetHovered, isRowHovered, thinBorder, ne
   if (!isExcluded) netColor = netAmount >= 0 ? 'text-emerald-400' : 'text-danger';
   let bgCls = getSummaryCellBg(isExcluded, isNetHovered, isRowHovered);
   if (isDeficit) {
+    // opaque base + tint as an image: the cell is sticky, a see-through one lets scrolled numbers show under it
     bgCls = isNetHovered || isRowHovered
-      ? 'bg-expense/10 text-expense'
-      : 'bg-expense/5 text-expense';
+      ? 'bg-surface-hover bg-linear-to-r from-expense/10 to-expense/10'
+      : 'bg-canvas bg-linear-to-r from-expense/5 to-expense/5';
   }
 
   return (

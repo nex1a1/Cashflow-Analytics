@@ -55,6 +55,12 @@ class CategoryService {
     return db.prepare("SELECT id, name FROM categories WHERE id = ?").get(id) as { id: string; name: string } | undefined;
   }
 
+  /** Live transactions per category over all time (categories with none are left out). */
+  usageCounts(): Record<string, number> {
+    const rows = db.prepare('SELECT category_id AS id, COUNT(*) AS n FROM transactions WHERE is_deleted = 0 AND category_id IS NOT NULL GROUP BY category_id').all() as { id: string; n: number }[];
+    return Object.fromEntries(rows.map(r => [r.id, r.n]));
+  }
+
   delete(id: string) {
     // ลบหมวดได้เมื่อไม่มีรายการที่ยังใช้งานอยู่แล้วเท่านั้น (ด้านล่างกวาดเฉพาะแถวที่ถูกลบแบบ soft ไปพร้อมกัน)
     const n = transactionService.countLiveTrades({ categoryId: id });

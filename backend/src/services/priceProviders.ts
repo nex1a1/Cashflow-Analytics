@@ -10,18 +10,31 @@ export const AUTO_PRICE_KINDS: ReadonlySet<AssetKind> = new Set(['gold_bar', 'go
 export interface FetchedPrice {
   price: number; // บาทต่อหน่วย
   source: string;
+  /** เวลาของราคาตามแหล่งข้อมูล (ISO) · null = แหล่งไม่บอกหรืออ่านไม่ออก */
+  marketAt: string | null;
 }
 
 const GOLD_URL = 'https://api.chnwt.dev/thai-gold-api/latest';
 const GOLD_BACKUP_URL = 'https://apicheckprice.huasengheng.com/api/values/getprice/';
 const yahooUrl =(symbol: string) => `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=1d`;
-const coinGeckoUrl = (id: string) => `https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(id)}&vs_currencies=thb`;
+const coinGeckoUrl = (id: string) => `https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(id)}&vs_currencies=thb&include_last_updated_at=true`;
 
 const toNumber = (v: unknown): number => {
   const n = typeof v === 'number' ? v : Number(String(v ?? '').replace(/,/g, ''));
   if (!Number.isFinite(n) || n <= 0) throw new Error(`ราคาไม่ถูกต้อง: ${String(v)}`);
   return n;
 };
+
+const isoOrNull = (ms: number): string | null => (Number.isFinite(ms) && ms > 0 ? new Date(ms).toISOString() : null);
+const fromUnix = (sec: unknown): string | null => isoOrNull(Number(sec) * 1000);
+
+/** "26/12/2569" + "เวลา 09:08 น. (ครั้งที่ 1)" (เวลาไทย ปี พ.ศ.) → ISO */
+export function parseThaiGoldTime(json: any): string | null {
+  const d = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(json?.response?.update_date ?? '').trim());
+  const t = /(\d{1,2}):(\d{2})/.exec(String(json?.response?.update_time ?? ''));
+  if (!d || !t) return null;
+  return isoOrNull(Date.parse(`${Number(d[3]) - 543}-${d[2].padStart(2, '0')}-${d[1].padStart(2, '0')}T${t[1].padStart(2, '0')}:${t[2]}:00+07:00`));
+}
 
 /** ราคา "รับซื้อ" (ร้านซื้อคืนจากเรา) ต่อ 1 บาททอง — ใกล้เคียงมูลค่าที่ขายได้จริงที่สุด */
 export function parseThaiGold(json: any, kind: 'gold_bar' | 'gold_ornament'): number {
@@ -33,19 +46,19 @@ export function parseThaiGold(json: any, kind: 'gold_bar' | 'gold_ornament'): nu
  * แหล่งสำรองทอง: API ของฮั่วเซงเฮง — REF = ราคาสมาคมฯ (ทองแท่ง), JEWEL = ราคารับซื้อทองรูปพรรณของร้านเอง
  * ponytail: ทองรูปพรรณสำรองเป็นราคาร้านเดียว ไม่ใช่ราคาสมาคมฯ — ป้ายแหล่งที่มาใน price_cache บอกไว้
  */
-export function parseHuaSengHeng(json: any, kind: 'gold_bar' | 'gold_ornament'): number {
+export function parseHuaSengHeng(json: any, kind: 'gold_bar' | 'gold_ornament'): { price: number; marketAt: string | null } {
   const type = kind === 'gold_bar' ? 'REF' : 'JEWEL';
   const row = Array.isArray(json) ? json.find((r) => r?.GoldType === type && r?.GoldCode === '96.50') : null;
-  return toNumber(row?.Buy);
+  return { price: toNumber(row?.Buy), marketAt: isoOrNull(Date.parse(`${row?.TimeUpdate}+07:00`)) }; // เวลาไทย ไม่มี offset มาให้
 }
 
-export function parseYahoo(json: any): { price: number; currency: string } {
+export function parseYahoo(json: any): { price: number; currency: string; marketAt: string | null } {
   const meta = json?.chart?.result?.[0]?.meta;
-  return { price: toNumber(meta?.regularMarketPrice), currency: String(meta?.currency ?? '') };
+  return { price: toNumber(meta?.regularMarketPrice), currency: String(meta?.currency ?? ''), marketAt: fromUnix(meta?.regularMarketTime) };
 }
 
-export function parseCoinGecko(json: any, id: string): number {
-  return toNumber(json?.[id]?.thb);
+export function parseCoinGecko(json: any, id: string): { price: number; marketAt: string | null } {
+  return { price: toNumber(json?.[id]?.thb), marketAt: fromUnix(json?.[id]?.last_updated_at) };
 }
 
 async function getJson(url: string): Promise<any> {
@@ -64,12 +77,12 @@ async function getJson(url: string): Promise<any> {
   return res.json();
 }
 
-async function yahooThb(symbol: string): Promise<number> {
-  const { price, currency } = parseYahoo(await getJson(yahooUrl(symbol)));
-  if (currency === 'THB') return price;
+async function yahooThb(symbol: string): Promise<{ price: number; marketAt: string | null }> {
+  const { price, currency, marketAt } = parseYahoo(await getJson(yahooUrl(symbol)));
+  if (currency === 'THB') return { price, marketAt };
   if (currency !== 'USD') throw new Error(`สกุลเงินที่ไม่รองรับ: ${currency}`);
   const fx = parseYahoo(await getJson(yahooUrl('THB=X'))).price; // USD/THB
-  return price * fx;
+  return { price: price * fx, marketAt }; // เวลาของราคาหุ้น ไม่ใช่ของค่าเงิน
 }
 
 export async function fetchPrice(kind: AssetKind, symbol: string | null): Promise<FetchedPrice> {
@@ -78,25 +91,26 @@ export async function fetchPrice(kind: AssetKind, symbol: string | null): Promis
     case 'gold_bar':
     case 'gold_ornament':
       try {
-        return { price: parseThaiGold(await getJson(GOLD_URL), kind), source: 'สมาคมค้าทองคำ (chnwt)' };
+        const json = await getJson(GOLD_URL);
+        return { price: parseThaiGold(json, kind), marketAt: parseThaiGoldTime(json), source: 'สมาคมค้าทองคำ (chnwt)' };
       } catch (primaryError) {
         // chnwt ดึงต่อจากเว็บสมาคมฯ — เว็บสมาคมล่มเมื่อไหร่ chnwt ก็ตอบ 500 ตาม → ลองแหล่งสำรอง
         try {
-          const price = parseHuaSengHeng(await getJson(GOLD_BACKUP_URL), kind);
-          return { price, source: kind === 'gold_bar' ? 'สมาคมค้าทองคำ (ผ่านฮั่วเซงเฮง)' : 'ฮั่วเซงเฮง (รับซื้อทองรูปพรรณ)' };
+          const quote = parseHuaSengHeng(await getJson(GOLD_BACKUP_URL), kind);
+          return { ...quote, source: kind === 'gold_bar' ? 'สมาคมค้าทองคำ (ผ่านฮั่วเซงเฮง)' : 'ฮั่วเซงเฮง (รับซื้อทองรูปพรรณ)' };
         } catch {
           throw primaryError;
         }
       }
     case 'us_stock':
       if (!sym) throw new Error('ยังไม่ได้ระบุสัญลักษณ์หุ้น');
-      return { price: await yahooThb(sym.toUpperCase()), source: 'Yahoo Finance (USD→THB)' };
+      return { ...(await yahooThb(sym.toUpperCase())), source: 'Yahoo Finance (USD→THB)' };
     case 'th_stock':
       if (!sym) throw new Error('ยังไม่ได้ระบุสัญลักษณ์หุ้น');
-      return { price: await yahooThb(/\.BK$/i.test(sym) ? sym.toUpperCase() : `${sym.toUpperCase()}.BK`), source: 'Yahoo Finance (SET)' };
+      return { ...(await yahooThb(/\.BK$/i.test(sym) ? sym.toUpperCase() : `${sym.toUpperCase()}.BK`)), source: 'Yahoo Finance (SET)' };
     case 'crypto':
       if (!sym) throw new Error('ยังไม่ได้ระบุ CoinGecko id (เช่น bitcoin)');
-      return { price: parseCoinGecko(await getJson(coinGeckoUrl(sym.toLowerCase())), sym.toLowerCase()), source: 'CoinGecko' };
+      return { ...parseCoinGecko(await getJson(coinGeckoUrl(sym.toLowerCase())), sym.toLowerCase()), source: 'CoinGecko' };
     default:
       throw new Error('ประเภทนี้ไม่มีแหล่งราคาอัตโนมัติ — กรอกราคาเอง');
   }

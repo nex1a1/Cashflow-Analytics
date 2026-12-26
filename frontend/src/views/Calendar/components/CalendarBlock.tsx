@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
-import { Calendar as CalendarIcon, AlertTriangle } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 import CalendarDayCell, { CELL_MIN_H } from './CalendarDayCell';
-import { CALENDAR_HEAT_CHIP, CALENDAR_HEAT_STEPS } from '../utils/calendarHeat';
+import { CALENDAR_HEAT_CHIP, CALENDAR_HEAT_LABELS } from '../utils/calendarHeat';
 import { dayTypeOfDate, DAY_OF_WEEK_LABELS } from '../utils/calendarPeriodHelpers';
-import { hexToRgb, THAI_MONTHS_SHORT, formatBaht } from '../../../utils/formatters';
+import { THAI_MONTHS_SHORT, formatBaht } from '../../../utils/formatters';
 import { parseDateStrToObj } from '../../../utils/dateHelpers';
 import useToday from '@/hooks/useToday';
 import { DayNote, DayType, TransactionDisplay } from '../../../types';
-import { readable } from '@/constants/theme';
+import { DAY_TYPE_BADGE, DAY_TYPE_BADGE_XS, dayTypeBadgeStyle } from '@/utils/dayTypeBadge';
 
 export interface CalendarBlockProps {
   /** ISO dates shown in order — a calendar month or a 25 → 24 pay cycle */
@@ -73,7 +73,27 @@ const CalendarBlock = React.memo(function CalendarBlock({
     if (sameMode) cls += periodKey > swap.key ? ' m-swap-next' : ' m-swap-prev';
     setSwap({ key: periodKey, cls });
   }
-  const [stepMid, stepHigh, stepPeak] = CALENDAR_HEAT_STEPS.map(s => `฿${s.toLocaleString('en-US')}`);
+
+  // Keyboard: the grid is one tab stop. Arrows move by day / week, Home / End to the ends of the week, Enter opens the day;
+  // Tab then goes through that day's own buttons.
+  const [focusDate, setFocusDate] = useState<string | null>(null);
+  const tabDate = focusDate && dates.includes(focusDate) ? focusDate : dates.includes(today) ? today : dates[0];
+  const onGridFocus = (e: React.FocusEvent<HTMLDivElement>) => {
+    const iso = e.target.closest('.group')?.querySelector<HTMLElement>('[data-day]')?.dataset.day;
+    if (iso) setFocusDate(iso);
+  };
+  const onGridKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const iso = (e.target as HTMLElement).dataset.day; // only from a day number: the cell's other buttons keep their keys
+    if (!iso || e.ctrlKey || e.metaKey || e.altKey) return;
+    const i = dates.indexOf(iso);
+    const col = (firstDayOfMonth + i) % 7;
+    const step: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7, Home: -col, End: 6 - col };
+    if (!(e.key in step)) return;
+    e.preventDefault();
+    let to = i + step[e.key];
+    if (e.key === 'Home' || e.key === 'End') to = Math.min(dates.length - 1, Math.max(0, to));
+    if (dates[to]) e.currentTarget.querySelector<HTMLElement>(`[data-day="${dates[to]}"]`)?.focus();
+  };
 
   const totalRows = Math.ceil((firstDayOfMonth + dates.length + suffixDaysCount) / 7);
   const density: keyof typeof CELL_MIN_H = totalRows > 5 ? 'dense' : 'normal';
@@ -87,33 +107,50 @@ const CalendarBlock = React.memo(function CalendarBlock({
 
   return (
     <div className="flex flex-col space-y-3.5 w-full">
-      {/* 1. Header (Navigation & Stats Summary) */}
-      <div className="bg-surface rounded-none border border-line p-4">
-        <div className="flex items-center gap-4 flex-wrap">
-          <h2 className="text-xl font-black flex items-center gap-2 tracking-wide text-ink-display">
-            <CalendarIcon className="w-6 h-6 text-accent-ink" />
-            <span key={periodKey} className={swap.cls && 'm-fade-in'}>{title}</span>
-          </h2>
-          <div key={periodKey} className={`flex items-center gap-2 flex-wrap ${swap.cls && 'm-fade-in'}`}>
-            {/* income / expense / leftover live in the right column (รายรับ section, summary block) */}
-            {hiddenCount > 0 && (
-              <button
-                onClick={() => toggleCategory('CLEAR_ALL')}
-                className="m-pop-in flex items-center gap-1.5 px-3 py-0.5 text-[11px] font-black rounded-pill border border-warn/40 bg-warn/10 text-warn hover:bg-warn/20 transition-colors cursor-pointer"
-                title="คลิกเพื่อแสดงทุกหมวดหมู่"
-              >
-                <AlertTriangle className="w-3 h-3" />
-                <span>ซ่อน {hiddenCount} หมวดหมู่</span>
-                <span className="underline ml-0.5">[แสดงทั้งหมด]</span>
-              </button>
-            )}
-          </div>
+      {/* 1. One bar over the grid: period, day-type counts, spend-level key (income / expense live in the right column) */}
+      <div key={periodKey} className={`bg-surface rounded-none border border-line px-4 py-2 min-h-[42px] flex items-center gap-x-4 gap-y-1.5 flex-wrap ${swap.cls && 'm-fade-in'}`}>
+        <div className="flex items-baseline gap-2 whitespace-nowrap">
+          <h2 className="text-base font-black text-ink-display">{title}</h2>
+          <span className="text-[11px] tabular-nums text-ink-muted">{dates.length} วัน</span>
         </div>
+        {hiddenCount > 0 && (
+          <button
+            type="button"
+            onClick={() => toggleCategory('CLEAR_ALL')}
+            className="m-pop-in flex items-center gap-1.5 px-3 py-0.5 text-[11px] font-black rounded-pill border border-warn/40 bg-warn/10 text-warn hover:bg-warn/20 transition-colors cursor-pointer"
+            title="คลิกเพื่อแสดงทุกหมวดหมู่"
+          >
+            <AlertTriangle className="w-3 h-3" />
+            <span>ซ่อน {hiddenCount} หมวดหมู่</span>
+            <span className="underline ml-0.5">[แสดงทั้งหมด]</span>
+          </button>
+        )}
+        <ul aria-label="จำนวนวันแต่ละชนิด" className="flex items-center gap-1.5 flex-wrap">
+          {dayTypeConfig.filter(dt => dayTypeCounts[dt.id]).map(dt => (
+            <li key={dt.id} className={`${DAY_TYPE_BADGE} ${DAY_TYPE_BADGE_XS} gap-1.5 whitespace-nowrap`} style={dayTypeBadgeStyle(dt)}>
+              {dt.label} <span className="tabular-nums">{dayTypeCounts[dt.id]}</span>
+            </li>
+          ))}
+        </ul>
+        {maxDailyExpense > 0 && (
+          <div className="ml-auto flex items-center gap-2 text-[11px] text-ink-muted whitespace-nowrap">
+            <span>ใช้ต่อวัน</span>
+            {/* the chips are the ones on a day's total; below the first step a total has none */}
+            <ul className="flex items-center gap-1" aria-label="ระดับการใช้จ่ายต่อวัน">
+              {[2, 3, 4].map(level => (
+                <li key={level} className={`px-1.5 py-0.5 rounded-pill tabular-nums ${CALENDAR_HEAT_CHIP[level]}`}>{CALENDAR_HEAT_LABELS[level - 1]}</li>
+              ))}
+            </ul>
+            <span className="tabular-nums text-ink-body">(สูงสุด {formatBaht(maxDailyExpense)})</span>
+          </div>
+        )}
       </div>
 
       {/* 2. Calendar Grid */}
-      <div className="rounded-none border border-line overflow-hidden flex-1 flex flex-col">
-        <div className="grid grid-cols-7 gap-px bg-line border-b border-line">
+      {/* clip, not hidden: hidden makes a scroll box and the weekday row could not stick to the page.
+          isolate: the cells' own z-indexes stay below the period picker */}
+      <div className="rounded-none border border-line overflow-clip isolate flex-1 flex flex-col">
+        <div data-weekdays className="sticky top-0 z-45 grid grid-cols-7 gap-px bg-line border-b border-line">
           {DAY_OF_WEEK_LABELS.map((label, i) => (
             <div
               key={label}
@@ -126,7 +163,7 @@ const CalendarBlock = React.memo(function CalendarBlock({
           ))}
         </div>
 
-        <div key={periodKey} className={`grid grid-cols-7 gap-px bg-line flex-1 ${swap.cls}`}>
+        <div key={periodKey} onKeyDown={onGridKeyDown} onFocus={onGridFocus} className={`grid grid-cols-7 gap-px bg-line flex-1 ${swap.cls}`}>
           {prefixBlankKeys.map(blankKey => (
             <div key={blankKey} className={`${BLANK_CELL} ${CELL_MIN_H[density]}`} />
           ))}
@@ -156,6 +193,8 @@ const CalendarBlock = React.memo(function CalendarBlock({
                 data={calendarData[d]}
                 dateStr={dateStr}
                 isToday={isToday}
+                isFuture={dateStr > today}
+                tabStop={dateStr === tabDate}
                 isWeekend={isWeekend}
                 dayTypeConfig={dayTypeConfig}
                 dayType={dayType}
@@ -179,52 +218,6 @@ const CalendarBlock = React.memo(function CalendarBlock({
           {suffixBlankKeys.map(suffixKey => (
             <div key={suffixKey} className={`${BLANK_CELL} ${CELL_MIN_H[density]}`} />
           ))}
-        </div>
-      </div>
-
-      {/* 3. Summary Footer (Counts of Day Types) */}
-      <div className="bg-surface rounded-none border border-line p-3 px-4 flex flex-wrap gap-2.5 items-center">
-        <span className="text-[13px] font-bold mr-1 text-ink-muted">สรุป:</span>
-        {dayTypeConfig.map(dt => {
-          const count = dayTypeCounts[dt.id] || 0;
-          if (count === 0) return null;
-          return (
-            <div
-              key={dt.id}
-              className="flex items-center gap-1.5 px-3 py-0.5 rounded-pill border text-[11px] font-black"
-              style={{
-                backgroundColor: `rgba(${hexToRgb(dt.color)}, 0.08)`,
-                color: readable(dt.color || undefined),
-              }}
-            >
-              <div className="w-2 h-2 rounded-full" style={{ backgroundColor: dt.color || undefined }} />
-              <span>{dt.label} (<span className="tabular-nums tracking-tight">{count}</span>)</span>
-            </div>
-          );
-        })}
-        {maxDailyExpense > 0 && (
-          <div className="ml-auto flex items-center gap-2 text-[11px] text-ink-muted" aria-label="ระดับการใช้จ่ายต่อวัน">
-            <span>ใช้จ่าย:</span>
-            {/* ป้ายเดียวกับยอดรวมของวันใน cell */}
-            <div className="flex items-center gap-1 font-mono">
-              <span title={`ต่ำกว่า ${stepMid}`} className="flex items-center px-1.5 py-0.5 rounded-pill border border-line bg-surface-elevated text-ink-muted text-[11px]">
-                ปกติ
-              </span>
-              <span title={`${stepMid} ขึ้นไป`} className={`flex items-center px-1.5 py-0.5 rounded-pill text-[11px] ${CALENDAR_HEAT_CHIP[2]}`}>
-                กลาง
-              </span>
-              <span title={`${stepHigh} ขึ้นไป`} className={`flex items-center px-1.5 py-0.5 rounded-pill text-[11px] ${CALENDAR_HEAT_CHIP[3]}`}>
-                สูง
-              </span>
-              <span title={`${stepPeak} ขึ้นไป`} className={`flex items-center px-1.5 py-0.5 rounded-pill font-black text-[11px] ${CALENDAR_HEAT_CHIP[4]}`}>
-                พีค
-              </span>
-            </div>
-            <span className="tabular-nums text-ink-body font-mono">(สูงสุด {formatBaht(maxDailyExpense)})</span>
-          </div>
-        )}
-        <div className={`${maxDailyExpense > 0 ? '' : 'ml-auto '}text-[12px] font-black px-3 py-0.5 rounded-pill border bg-surface-elevated border-line text-ink-display tabular-nums tracking-tight`}>
-          {dates.length} วัน
         </div>
       </div>
     </div>

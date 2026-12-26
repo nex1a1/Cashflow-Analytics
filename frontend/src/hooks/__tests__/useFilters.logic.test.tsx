@@ -309,6 +309,9 @@ describe('useFilters — search', () => {
     await settle();
     expect(h.calls).toEqual(['กาแฟ']); // trimmed
     expect(ids()).toEqual(['found']);
+    expect(f().searchElsewhere).toBe(1); // the February row
+    set(c => c.setMinAmount('100')); // the other filters count there too
+    expect(f().searchElsewhere).toBe(0);
   });
 
   it('a failed search never shows the previous query\'s results; it searches the loaded rows instead', async () => {

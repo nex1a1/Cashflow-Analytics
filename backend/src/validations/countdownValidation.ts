@@ -18,6 +18,7 @@ export const countdownEventSchema = z.object({
   color: z.string().regex(/^#[0-9a-f]{6}$/i, 'Color must be #RRGGBB').nullable().optional(),
   note: z.string().trim().max(200, 'โน้ตยาวได้ไม่เกิน 200 ตัวอักษร').nullable().optional(),
   pinned: z.boolean().optional(),
-});
+  everyMonths: z.number().int('จำนวนเดือนต้องเป็นจำนวนเต็ม').min(1, 'ใส่ได้ 1–120 เดือน').max(120, 'ใส่ได้ 1–120 เดือน').nullable().optional(),
+}).refine(e => !e.everyMonths || e.repeat === 'none', { path: ['everyMonths'], message: 'เลือกรอบซ้ำได้แบบเดียว' });
 
 export type CountdownEventInput = z.infer<typeof countdownEventSchema>;

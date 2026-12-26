@@ -110,19 +110,19 @@ describe('HorizontalFilterBar (table view)', () => {
   /** Holds the filters in real state, as the Ledger does, and exposes the latest value. */
   let current: HeatmapEngineOptions;
   let clearSpy: AnyMock;
-  function Harness({ initial, monthTransactions, activeCount, isFilterActive = false, cats = categories }: {
-    initial?: HeatmapEngineOptions; monthTransactions: TransactionDisplay[]; activeCount?: number; isFilterActive?: boolean; cats?: Category[];
+  function Harness({ initial, monthTransactions, isFilterActive = false, cats = categories }: {
+    initial?: HeatmapEngineOptions; monthTransactions: TransactionDisplay[]; isFilterActive?: boolean; cats?: Category[];
   }) {
     const [filters, setFilters] = useState<HeatmapEngineOptions>(initial ?? { selectedCategories: 'ALL', includeFixedCosts: false, allocationFilter: 'ALL', dayTypeFilter: 'ALL', hideZeroDays: false });
     current = filters;
     return (
       <HorizontalFilterBar
         categories={cats} cashflowGroups={[]} monthTransactions={monthTransactions}
-        filters={filters} setFilters={setFilters} clearFilters={clearSpy} isFilterActive={isFilterActive} activeCount={activeCount}
+        filters={filters} setFilters={setFilters} clearFilters={clearSpy} isFilterActive={isFilterActive}
       />
     );
   }
-  const bar = (monthTransactions: TransactionDisplay[] = [tx('a', 'c-food'), tx('b', 'c-fun')], initial?: HeatmapEngineOptions, extra: { activeCount?: number; isFilterActive?: boolean; cats?: Category[] } = {}) =>
+  const bar = (monthTransactions: TransactionDisplay[] = [tx('a', 'c-food'), tx('b', 'c-fun')], initial?: HeatmapEngineOptions, extra: { isFilterActive?: boolean; cats?: Category[] } = {}) =>
     mount(<Harness monthTransactions={monthTransactions} initial={initial} {...extra} />);
   const change = (v: 'ALL' | string[]) => act(() => h.matrix.onChange(v));
 
@@ -132,9 +132,9 @@ describe('HorizontalFilterBar (table view)', () => {
 
     it('hide days with no spending', () => {
       bar();
-      click(byText('button', 'ซ่อนวันไม่มียอดใช้จ่าย'));
+      click(byText('button', 'ซ่อนวันที่ไม่มียอด'));
       expect(current.hideZeroDays).toBe(true);
-      click(byText('button', 'ซ่อนวันไม่มียอดใช้จ่าย'));
+      click(byText('button', 'ซ่อนวันที่ไม่มียอด'));
       expect(current.hideZeroDays).toBe(false);
     });
 
@@ -166,7 +166,7 @@ describe('HorizontalFilterBar (table view)', () => {
       expect(current.includeFixedCosts).toBe(true);
     });
 
-    it('the matrix is for expenses, and starts with the categories that have rows ticked', () => {
+    it('the matrix is for expenses, and knows which categories have rows', () => {
       bar([tx('a', 'c-food'), tx('b', 'c-salary')]);
       expect(h.matrix.typeFilter).toBe('EXPENSE');
       expect([...h.matrix.activeCategoryNames]).toEqual(['ค่ากิน']); // income is not an expense column

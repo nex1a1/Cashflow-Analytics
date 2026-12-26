@@ -3,7 +3,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { act, useState } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import CategoryMatrixFilter from '../common/CategoryMatrixFilter';
-import { byText, click, q } from '@/test-utils/dom';
+import { click, q } from '@/test-utils/dom';
 import type { Category, CashflowGroup } from '@/types';
 
 const groups: CashflowGroup[] = [
@@ -41,8 +41,8 @@ const mount = (props: HarnessProps = {}, open = true) => {
   act(() => root!.render(<Harness {...props} />));
   if (open) click(trigger());
 };
-const trigger = () => q<HTMLButtonElement>('button[title="คลิกเพื่อเลือกกลุ่มและหมวดหมู่ย่อย"]')!;
-const popover = () => q('div.z-999');
+const trigger = () => q<HTMLButtonElement>('button[title="หมวดหมู่"]')!;
+const chip = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('[data-category-panel] button')].find(b => b.textContent === name)!;
 const groupChip = (name: string) => q<HTMLButtonElement>(`button[title="คลิกเพื่อสลับเลือกหมวดหมู่ทั้งหมดในกลุ่ม ${name}"]`)!;
 const names = (v: 'ALL' | string[]) => (v === 'ALL' ? v : [...v].sort());
 
@@ -53,24 +53,34 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-describe('CategoryMatrixFilter — the two tiers', () => {
-  it('groups with how many of their categories are ticked, income apart from the rest', () => {
-    mount({ initial: ['กาแฟ', 'หนัง'] });
-    expect(groupChip('ค่ากิน').textContent).toContain('1/2');
-    expect(groupChip('บันเทิง').textContent).toContain('1/1');
-    expect(groupChip('เงินเดือน').textContent).toContain('0/2');
-    expect(popover()!.textContent).toContain('ชั้นที่ 1');
-    expect(popover()!.textContent).toContain('ชั้นที่ 2');
+describe('CategoryMatrixFilter — choosing', () => {
+  it('the first click shows only that category, the next one adds to it', () => {
+    mount();
+    click(chip('กาแฟ'));
+    expect(names(sel)).toEqual(['กาแฟ']);
+    click(chip('หนัง'));
+    expect(names(sel)).toEqual(names(['กาแฟ', 'หนัง']));
   });
 
-});
+  it('taking the last one off goes back to everything, never to an empty list', () => {
+    mount({ initial: ['กาแฟ'] });
+    click(chip('กาแฟ'));
+    expect(sel).toBe('ALL');
+  });
 
-describe('CategoryMatrixFilter — choosing', () => {
+  it('a group name picks its whole row, and a second click takes it off', () => {
+    mount({ initial: ['หนัง', 'กาแฟ'] });
+    expect(groupChip('ค่ากิน').textContent).toContain('1/2');
+    click(groupChip('ค่ากิน'));
+    expect(names(sel)).toEqual(names(['หนัง', 'กาแฟ', 'มื้อกลางวัน']));
+    click(groupChip('ค่ากิน'));
+    expect(names(sel)).toEqual(['หนัง']);
+  });
 
-  it('with the type filter on income, choices only involve income categories', () => {
+  it('with the type filter on income, only income categories are offered', () => {
     mount({ typeFilter: 'INCOME' });
-    click(byText('button', '[เลือกทั้งหมด]'));
+    expect(groupChip('ค่ากิน')).toBeNull();
+    click(groupChip('เงินเดือน'));
     expect(names(sel)).toEqual(names(['เงินเดือนประจำ', 'โบนัส']));
   });
-
 });

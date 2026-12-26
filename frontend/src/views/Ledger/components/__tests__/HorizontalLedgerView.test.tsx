@@ -68,10 +68,10 @@ describe('HorizontalLedgerView — empty', () => {
 });
 
 describe('HorizontalLedgerView — layout', () => {
-  it('a column per category that has spending, DATE on the left and the daily total on the right', () => {
+  it('a column per category that has spending, the date on the left and the daily total on the right', () => {
     mount();
     const heads = [...container!.querySelectorAll('thead th')].map(t => t.textContent!.trim());
-    expect(heads).toEqual(['DATE', 'ค่ากิน', 'บันเทิง', 'รวมรายวัน']);
+    expect(heads).toEqual(['วันที่', 'ค่ากิน', 'บันเทิง', 'รวมรายวัน']);
   });
 
 });
@@ -115,6 +115,27 @@ describe('HorizontalLedgerView — totals', () => {
   });
 });
 
+describe('HorizontalLedgerView — what the total leaves out', () => {
+  const rent: Category = { id: 'c-rent', name: 'ค่าไฟ', type: 'expense' };
+  const withRent = [...rows, { ...rows[0], id: 'r', category_id: 'c-rent', category: 'ค่าไฟ', amount: 1000 } as TransactionDisplay];
+
+  it('says how much rent and bills it hides, and the whole spending', () => {
+    const showFixedCosts = vi.fn();
+    mount({ displayTransactions: withRent, categories: [...categories, rent], showFixedCosts });
+    const note = container!.querySelector('[data-total-note]')!;
+    expect(container!.querySelector('tfoot tr')!.textContent).toContain('฿450.00');
+    expect(note.textContent).toContain('ไม่รวมค่าหอ/น้ำ/ไฟ/เน็ต ฿1,000.00 · รวมทั้งหมด ฿1,450.00');
+    act(() => note.querySelector('button')!.click());
+    expect(showFixedCosts).toHaveBeenCalled();
+  });
+
+  it('no note once they are shown', () => {
+    mount({ displayTransactions: withRent, categories: [...categories, rent], filterOptions: { includeFixedCosts: true } });
+    expect(container!.querySelector('[data-total-note]')).toBeNull();
+    expect(container!.querySelector('tfoot')!.textContent).toContain('฿1,450.00');
+  });
+});
+
 describe('HorizontalLedgerView — tooltip', () => {
   const firstFoodCell = () => cellsOf(dateRows()[2])[1]; // 2 rows: ข้าว 70 + น้ำ 30
 
@@ -124,7 +145,7 @@ describe('HorizontalLedgerView — tooltip', () => {
     hover(firstFoodCell());
     const t = tip()!;
     expect(t.textContent).toContain('ค่ากิน');
-    expect(t.textContent).toContain('2026-02-01');
+    expect(t.textContent).toContain('1 ก.พ. 26');
     expect(t.textContent).toContain('ข้าว');
     expect(t.textContent).toContain('฿70.00');
     expect(t.textContent).toContain('น้ำ');

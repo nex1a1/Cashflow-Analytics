@@ -292,6 +292,55 @@ describe('InvestFields — gold (grams in, baht-weight out)', () => {
   });
 });
 
+describe('InvestFields — selling what is held', () => {
+  const KO = asset({ id: 'ko', name: 'KO', unitLabel: 'หุ้น', units: 0.1848448 });
+  const BAR = asset({ id: 'bar', name: 'ทอง', kind: 'gold_bar', unitLabel: 'บาททอง', units: 0.015698 });
+  const sellAll = () => [...document.querySelectorAll('button')].find(b => b.textContent === 'ขายทั้งหมด');
+  beforeEach(() => { h.ctx = { portfolio: { assets: [KO, BAR, STOCK] } }; });
+
+  it('shows the exact holding, and "sell all" reports exactly that', () => {
+    render({ assetId: 'ko', side: 'sell' });
+    expect(note()).toContain('ถืออยู่ 0.1848448 หุ้น');
+    click(sellAll()!);
+    expect(unitsInput().value).toBe('0.1848448');
+    expect(lastUnits()).toBe('0.1848448');
+  });
+
+  it('a holding typed rounded, or in grams, still sells all of it: no dust left, nothing oversold', () => {
+    render({ assetId: 'ko', side: 'sell' });
+    type(unitsInput(), '0.184845');
+    expect(lastUnits()).toBe('0.1848448');
+    expect(note()).not.toContain('ขายมากกว่าที่ถือ');
+    render({ assetId: 'bar', units: '' });
+    type(unitsInput(), '0.2393'); // grams
+    expect(lastUnits()).toBe('0.015698');
+    click(sellAll()!);
+    expect(lastUnits()).toBe('0.015698');
+  });
+
+  it('a real part-sale is left alone, more than held is warned about', () => {
+    render({ assetId: 'ko', side: 'sell' });
+    type(unitsInput(), '0.1848');
+    expect(lastUnits()).toBe('0.1848');
+    expect(note()).not.toContain('ขายมากกว่าที่ถือ');
+    type(unitsInput(), '0.2');
+    expect(lastUnits()).toBe('0.2');
+    expect(note()).toContain('ขายมากกว่าที่ถือ');
+  });
+
+  it('the form can correct the holding (rows in the cart, the row being edited)', () => {
+    render({ assetId: 'ko', side: 'sell', heldUnits: a => a.units - 0.1 });
+    expect(note()).toContain('ถืออยู่ 0.0848448 หุ้น');
+  });
+
+  it('buying says nothing about the holding; nothing held offers no "sell all"', () => {
+    render({ assetId: 'ko', side: 'buy' });
+    expect(note()).not.toContain('ถืออยู่');
+    render({ assetId: 's1', side: 'sell' });
+    expect(sellAll()).toBeUndefined();
+  });
+});
+
 describe('InvestFields — fine print', () => {
   it('units are reported with up to 8 decimals', () => {
     render({ assetId: 'g1' });

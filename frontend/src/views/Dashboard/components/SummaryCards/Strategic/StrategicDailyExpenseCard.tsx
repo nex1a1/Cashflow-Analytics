@@ -15,6 +15,8 @@ interface DailyExpenseCardProps {
   /** The period has rent rows, so the rent-inclusive figure differs and gets its own line. */
   hasRent: boolean;
   elapsedDays: number;
+  /** The period has not started: the average is over planned rows. */
+  notStarted?: boolean;
   showSkeleton?: boolean;
 }
 
@@ -30,10 +32,14 @@ export const StrategicDailyExpenseCard = memo(({
   dailyHolidayAvg,
   hasRent,
   elapsedDays,
+  notStarted = false,
   showSkeleton
 }: DailyExpenseCardProps) => {
   const diff = dailyHolidayAvg - dailyWorkdayAvg;
   const heavier = Math.abs(diff) < 0.005 ? null : diff > 0 ? 'วันหยุด' : 'วันทำงาน';
+
+  // rent is in the period but dated after today: the two averages are the same figure, so say why instead of repeating it
+  const rentAhead = hasRent && Math.abs(dailyAvg - livingDailyAvg) < 0.005;
 
   return (
     <StrategicCardShell
@@ -47,8 +53,12 @@ export const StrategicDailyExpenseCard = memo(({
           </div>
           {hasRent && (
             <div className="flex items-center justify-between">
-              <span>รวมค่าที่พักแล้ว</span>
-              <span className="tabular-nums">{formatBaht(dailyAvg)}/วัน</span>
+              {rentAhead ? <span>ค่าที่พักยังไม่ถึงกำหนดจ่าย</span> : (
+                <>
+                  <span>รวมค่าที่พักแล้ว</span>
+                  <span className="tabular-nums">{formatBaht(dailyAvg)}/วัน</span>
+                </>
+              )}
             </div>
           )}
         </div>
@@ -63,7 +73,7 @@ export const StrategicDailyExpenseCard = memo(({
               {formatBaht(hasRent ? livingDailyAvg : dailyAvg)}
             </div>
             <div className="text-[11px] text-ink-muted tabular-nums text-right">
-              เฉลี่ยจาก {elapsedDays} วัน{hasRent && <><br />ไม่รวมค่าที่พัก</>}
+              {notStarted ? 'แผนเฉลี่ย' : 'เฉลี่ยจาก'} {elapsedDays} วัน{hasRent && <><br />ไม่รวมค่าที่พัก</>}
             </div>
           </div>
           <div className="grid grid-cols-2 gap-px bg-line">

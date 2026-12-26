@@ -1,12 +1,12 @@
-import { useState } from 'react';
-import { CheckCircle, Zap } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { CheckCircle, Pencil, Zap } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Category, CashflowGroup, AllocationType } from '../../../types';
 import CategorySelect from '@/components/shared/CategorySelect';
 import FieldError from '../../shared/FieldError';
 import InvestFields from '@/components/shared/InvestFields';
-import { AmountInput, EMPTY_ENTRY, EntryTypeToggle, NeedWantToggle, entrySchema, submitOnEnter, useEntryForm } from '@/components/shared/entryForm';
+import { AmountInput, EMPTY_ENTRY, EntryType, EntryTypeToggle, NeedWantToggle, entrySchema, submitOnEnter, useEntryForm } from '@/components/shared/entryForm';
 
 const dailyAddSchema = entrySchema({ required: 'ระบุจำนวนเงิน', positive: 'ต้องมากกว่า 0' });
 
@@ -32,6 +32,11 @@ export interface DailyFormProps {
   isProcessing?: boolean;
   externalFormSetter?: (controls: { setValue: any; setFocus: any; watch: any }) => void;
   onTypeChange?: (type: string) => void;
+  /** What the form starts with: the row being edited, or the draft put aside to edit one */
+  initial?: DailyFormValues;
+  /** Editing a saved row; the parent remounts the form (key) when this starts or ends */
+  isEditing?: boolean;
+  onCancelEdit?: () => void;
 }
 
 // Chromium clips an input's text to its content box; Thai stacked marks (นี้, ที่) need ~28px at
@@ -47,22 +52,43 @@ export default function DailyForm({
   defaultCategoryId,
   isProcessing,
   externalFormSetter,
-  onTypeChange
+  onTypeChange,
+  initial,
+  isEditing = false,
+  onCancelEdit
 }: DailyFormProps) {
   const form = useForm<DailyFormValues>({
     resolver: zodResolver(dailyAddSchema) as any,
-    defaultValues: {
+    defaultValues: initial ?? {
       ...EMPTY_ENTRY,
       type: (defaultType as DailyFormValues['type']) || 'expense',
       categoryId: defaultCategoryId || '',
-      // start on the default category's NEED/WANT: the form remounts per day (key), and starting
-      // on EMPTY_ENTRY's 'want' made the toggle slide to NEED on every day change
+      // start on the default category's NEED/WANT, or the toggle slides from 'want' as the form opens
       allocation_type: categories.find(c => c.id === defaultCategoryId)?.allocation_type ?? EMPTY_ENTRY.allocation_type,
     }
   });
   const { register, handleSubmit, formState: { errors } } = form;
   const { formType, allocationType, selectedCatId, setValue, setFocus, clearEntry, handleTypeChange, investProps } =
-    useEntryForm({ form, categories, externalFormSetter, onTypeChange });
+    useEntryForm({ form, categories, externalFormSetter, onTypeChange, isEditing: !!initial });
+  // The row being edited is already counted in the holding: take it out before saying how much can be sold
+  const heldUnits = (asset: { id: string; units: number }) =>
+    (isEditing && initial?.assetId === asset.id ? asset.units + (initial.side === 'sell' ? 1 : -1) * (Number(initial.units) || 0) : asset.units);
+
+  // Ready to type as soon as the modal opens or a row is picked for editing
+  useEffect(() => { setFocus('amount', { shouldSelect: true }); }, [setFocus]);
+
+  // useEntryForm leaves a loaded row's NEED/WANT alone, so a category picked by hand brings its own here
+  const pickCategory = (id: string) => {
+    setValue('categoryId', id, { shouldValidate: true });
+    const alloc = categories.find(c => c.id === id)?.allocation_type;
+    if (initial && alloc) setValue('allocation_type', alloc);
+  };
+  const pickType = (type: EntryType) => {
+    handleTypeChange(type);
+    if (initial && type === 'expense') {
+      setValue('allocation_type', categories.find(c => c.type === 'expense')?.allocation_type ?? 'want');
+    }
+  };
 
   const [submitError, setSubmitError] = useState<string | null>(null);
   const onSubmit = async (data: DailyFormValues) => {
@@ -72,16 +98,21 @@ export default function DailyForm({
       setSubmitError('บันทึกไม่สำเร็จ ข้อมูลที่กรอกยังอยู่ กดบันทึกอีกครั้งได้เลย');
       return;
     }
-    clearEntry();
+    if (!isEditing) clearEntry(); // an edit ends by remounting the form
   };
   const submit = () => handleSubmit(onSubmit)();
   const handleKeyDown = submitOnEnter(submit);
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="border-t border-line px-4 pt-4 pb-5 space-y-2.5 shrink-0 bg-surface-hover">
+      {isEditing && (
+        <p className="flex items-center gap-1.5 text-xs font-bold text-ink-display">
+          <Pencil className="w-3.5 h-3.5 text-accent-ink" /> แก้ไขรายการ
+        </p>
+      )}
       <EntryTypeToggle
         value={formType}
-        onChange={handleTypeChange}
+        onChange={pickType}
         className="relative flex p-0.5 rounded-none border bg-canvas border-line"
         btnClass="relative flex-1 py-1.5 text-xs font-bold rounded-none transition-all"
         idleClass="text-slate-400"
@@ -91,7 +122,7 @@ export default function DailyForm({
         <div className="flex-3">
           <CategorySelect
             value={selectedCatId}
-            onChange={(val) => setValue('categoryId', val, { shouldValidate: true })}
+            onChange={pickCategory}
             categories={categories}
             cashflowGroups={cashflowGroups}
             type={formType}
@@ -112,7 +143,7 @@ export default function DailyForm({
         )}
       </div>
 
-      {formType === 'savings' && <InvestFields idPrefix="daily" {...investProps} onEnter={submit} />}
+      {formType === 'savings' && <InvestFields idPrefix="daily" {...investProps} heldUnits={heldUnits} onEnter={submit} />}
 
       <div className="flex gap-2 items-start">
         <div className="flex-2">
@@ -132,11 +163,11 @@ export default function DailyForm({
       </div>
 
       <div className="flex gap-2">
-        <button type="button" onClick={clearEntry} disabled={isProcessing}
+        <button type="button" onClick={isEditing ? onCancelEdit : clearEntry} disabled={isProcessing}
           className="px-3 py-2.5 rounded-none font-bold text-xs flex items-center justify-center transition-colors disabled:opacity-50 border bg-surface-elevated/60 hover:bg-gray-750 text-slate-300 border-line-strong"
-          title="ล้างข้อมูลที่กำลังพิมพ์"
+          title={isEditing ? 'กลับไปเพิ่มรายการใหม่ ไม่บันทึกที่แก้' : 'ล้างข้อมูลที่กำลังพิมพ์'}
         >
-          ล้าง
+          {isEditing ? 'ยกเลิก' : 'ล้าง'}
         </button>
         <button type="submit" disabled={isProcessing}
           className={`flex-1 py-2.5 rounded-none font-bold text-xs flex items-center justify-center gap-2 transition-colors disabled:opacity-50 shadow-xs border ${
@@ -145,7 +176,7 @@ export default function DailyForm({
               : 'bg-emerald-500 hover:bg-emerald-400 border-emerald-600 text-canvas'
           }`}
         >
-          {isProcessing ? <><Zap className="w-5 h-5 animate-pulse" /> กำลังบันทึก...</> : <><CheckCircle className="w-5 h-5" /> บันทึก (Enter)</>}
+          {isProcessing ? <><Zap className="w-5 h-5 animate-pulse" /> กำลังบันทึก...</> : <><CheckCircle className="w-5 h-5" /> {isEditing ? 'บันทึกการแก้ไข' : 'บันทึก'} (Enter)</>}
         </button>
       </div>
       <FieldError id="daily-submit-err" message={submitError} />

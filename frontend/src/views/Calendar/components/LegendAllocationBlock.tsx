@@ -317,7 +317,7 @@ function LegendSection({ section, collapsed, onToggleCollapsed, basisLabel, togg
                   aria-pressed={!row.excluded}
                   onClick={() => (row.ids ? setCategoriesHidden(row.ids, !row.excluded) : toggleCategory(row.id!))}
                   title={`${row.name} (${row.groupName}) · ${row.excluded ? 'กดเพื่อแสดงในปฏิทิน' : 'กดเพื่อซ่อนจากปฏิทิน'}`}
-                  className={`flex items-center gap-2 w-full py-[3px] text-left cursor-pointer hover:bg-surface-hover ${row.excluded ? 'opacity-35' : ''}`}
+                  className={`group/row flex items-center gap-2 w-full py-[3px] text-left cursor-pointer hover:bg-surface-hover ${row.excluded ? 'opacity-35' : ''}`}
                 >
                   <RowBody row={row} />
                 </button>
@@ -367,6 +367,10 @@ function RowBody({ row }: { row: AllocCatItem }) {
       {/* the ring keeps a dark (slate) category colour visible on the dark panel */}
       <i aria-hidden="true" className="w-2 h-2 shrink-0 ring-1 ring-line-strong" style={{ backgroundColor: row.color }} />
       <span data-cat-name className={`flex-1 min-w-0 truncate text-[12px] font-semibold text-ink-body ${row.excluded ? 'line-through' : ''}`}>{row.name}</span>
+      {/* what a click does: the eye shows on hover, and stays (crossed) on a hidden row */}
+      {row.id && (row.excluded
+        ? <EyeOff className="w-3.5 h-3.5 shrink-0 text-ink-muted" />
+        : <Eye className="w-3.5 h-3.5 shrink-0 text-ink-muted opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100" />)}
       <span className="shrink-0 text-[12px] tabular-nums tracking-tight text-ink-display">{formatBaht(row.amount)}</span>
     </>
   );

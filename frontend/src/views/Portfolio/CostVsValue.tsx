@@ -1,19 +1,19 @@
 import { memo, useMemo, useState } from 'react';
-import { Bar as BarChart, Line } from 'react-chartjs-2';
+import { Line } from 'react-chartjs-2';
 import type { ChartOptions } from 'chart.js';
 import '@/utils/chartSetup';
 import { Portfolio } from '@/types';
 import { tc } from '@/constants/theme';
-import { formatThaiDateShort, formatBaht } from '@/utils/formatters';
+import { formatThaiDateShort, formatBaht, formatBahtShort } from '@/utils/formatters';
 import { AnalysisTabHeader } from '@/views/Dashboard/components/SummaryCards/Strategic/SummaryStrategic';
-import { buildInvestedSeries, withLivePoint } from './portfolioCharts';
+import { buildValueSeries, CHART_RANGES, ChartRange, gainChange, sliceRange } from './portfolioCharts';
+import { formatSignedPct, plColor } from './portfolioHelpers';
 import useToday from '@/hooks/useToday';
 
 const baht = (n: number) => `${formatBaht(n)}`;
 const signedBaht = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${formatBaht(Math.abs(n))}`;
-// กำไร = เขียว, ขาดทุน = เหลือง (ไม่ใช้แดง) ตามหลักเดียวกับตัวเลขกำไร/ขาดทุนในหน้านี้
-const gainText = (n: number) => (n > 0 ? 'text-income' : n < 0 ? 'text-warn' : 'text-ink-display');
-const gainBar = (n: number) => (n >= 0 ? 'bg-income' : 'bg-warn');
+// สีเดียวกับตัวเลขกำไร/ขาดทุนทั้งหน้า (plColor): กำไร = เขียว, ขาดทุนหรือเท่าทุน = ขาวนวล
+const gainBar = (n: number) => (n > 0 ? 'bg-income' : 'bg-ink-soft');
 
 interface BarProps { label: string; value: number | null; max: number; barClass: string; textClass?: string }
 
@@ -31,97 +31,56 @@ function Bar({ label, value, max, barClass, textClass = 'text-ink-body' }: BarPr
 }
 
 const TABS = [
-  { id: 'bars', label: 'ต้นทุนเทียบมูลค่า' },
-  { id: 'gain', label: 'กำไร/ขาดทุน' },
-  { id: 'invested', label: 'เงินลงทุนสะสม' },
   { id: 'history', label: 'มูลค่าตามเวลา' },
+  { id: 'assets', label: 'รายสินทรัพย์' },
 ] as const;
 type TabId = typeof TABS[number]['id'];
 
 const axisTick = { color: tc('ink-muted'), font: { size: 11 } };
-const moneyTick = (v: string | number) => `${formatBaht(Number(v))}`;
-const BASE = { responsive: true, maintainAspectRatio: false } as const;
-
-/** กำไร/ขาดทุนรายสินทรัพย์ (บาท) แท่งแนวนอน — เฉพาะตัวที่มีราคา */
-function GainChart({ rows }: { rows: { name: string; cost: number; value: number | null }[] }) {
-  const priced = rows.filter(r => r.value != null).map(r => ({ name: r.name, gain: r.value! - r.cost }));
-  const data = {
-    labels: priced.map(r => r.name),
-    datasets: [{ data: priced.map(r => r.gain), backgroundColor: priced.map(r => tc(r.gain >= 0 ? 'income' : 'warn')) }],
-  };
-  const options: ChartOptions<'bar'> = {
-    ...BASE,
-    indexAxis: 'y',
-    plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => signedBaht(Number(c.raw)) } } },
-    scales: {
-      x: { ticks: { ...axisTick, callback: moneyTick }, grid: { color: tc('line') } },
-      y: { ticks: axisTick, grid: { display: false } },
-    },
-  };
-  if (priced.length === 0) return <p className="m-auto text-xs text-ink-muted">ยังไม่มีสินทรัพย์ที่มีราคา</p>;
-  return (
-    <div className="relative flex-1" style={{ minHeight: Math.max(160, priced.length * 44) }} role="img" aria-label={`กำไรขาดทุนรายสินทรัพย์ ${priced.map(r => `${r.name} ${signedBaht(r.gain)}`).join(' ')}`}>
-      <BarChart data={data} options={options} />
-    </div>
-  );
-}
-
-/** เงินลงทุนสุทธิสะสม (ซื้อ − ขาย) ตามวันที่ซื้อขาย เป็นขั้นบันได */
-function InvestedChart({ assets }: { assets: Portfolio['assets'] }) {
-  const series = useMemo(() => buildInvestedSeries(assets), [assets]);
-  if (series.length === 0) return <p className="m-auto text-xs text-ink-muted">ยังไม่มีรายการซื้อขาย</p>;
-  const data = {
-    labels: series.map(p => formatThaiDateShort(p.date)),
-    datasets: [{
-      data: series.map(p => p.invested),
-      borderColor: tc('accent-ink'),
-      backgroundColor: tc('accent', 0.12),
-      borderWidth: 2,
-      stepped: true as const,
-      fill: true,
-      pointRadius: series.length > 24 ? 0 : 3,
-    }],
-  };
-  const options: ChartOptions<'line'> = {
-    ...BASE,
-    plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => formatBaht(Number(c.raw)) } } },
-    scales: {
-      x: { ticks: { ...axisTick, maxTicksLimit: 8 }, grid: { display: false } },
-      y: { ticks: { ...axisTick, callback: moneyTick }, grid: { color: tc('line') } },
-    },
-  };
-  return (
-    <div className="relative flex-1 min-h-[200px]" role="img" aria-label={`เงินลงทุนสะสม ล่าสุด ${formatBaht(series[series.length - 1].invested)}`}>
-      <Line data={data} options={options} />
-    </div>
-  );
-}
+const moneyTick = (v: string | number) => formatBahtShort(Number(v));
 
 const dayNum = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 86_400_000;
 const dayIso = (n: number) => new Date(Math.round(n) * 86_400_000).toISOString().slice(0, 10);
+/** แกน X เป็นจำนวนวันจริง: ช่วงห่างบนแกน = ช่วงห่างของวัน */
+const dayAxis: NonNullable<ChartOptions<'line'>['scales']>['x'] = { type: 'linear', ticks: { ...axisTick, maxTicksLimit: 8, precision: 0, includeBounds: false, callback: v => formatThaiDateShort(dayIso(Number(v))) }, grid: { display: false } };
+
+const LegendKey = ({ label, dashed = false }: { label: string; dashed?: boolean }) => (
+  <span className="flex items-center gap-1.5">
+    <svg width="18" height="2" aria-hidden="true"><line x1="0" y1="1" x2="18" y2="1" stroke={tc(dashed ? 'ink-muted' : 'ink-display')} strokeWidth="2" strokeDasharray={dashed ? '4 3' : undefined} /></svg>
+    {label}
+  </span>
+);
 
 /**
- * มูลค่าพอร์ตเทียบต้นทุนตามเวลา จากที่ระบบจดไว้วันละครั้ง (ตอนเปิดแอป/ดึงราคา/กรอกราคา) + จุดของวันนี้จากตัวเลขสด
+ * มูลค่าพอร์ตเทียบเงินลงทุนสุทธิตามเวลา จากที่ระบบจดไว้วันละครั้ง (ตอนเปิดแอป/ดึงราคา/กรอกราคา) + จุดของวันนี้จากตัวเลขสด
  * แกน X เป็นจำนวนวันจริง (ไม่ใช่ลำดับจุด) วันที่ไม่ได้เปิดแอปจะเป็นช่วงห่างบนแกน ไม่ถูกบีบให้ชิดกัน
  */
-function HistoryChart({ portfolio }: { portfolio: Portfolio }) {
+function HistoryChart({ portfolio, range, onRange }: { portfolio: Portfolio; range: ChartRange; onRange: (r: ChartRange) => void }) {
   const today = useToday();
-  const series = useMemo(() => withLivePoint(portfolio.history, portfolio.totals, today), [portfolio.history, portfolio.totals, today]);
-  if (series.length < 2) {
+  const full = useMemo(() => buildValueSeries(portfolio, today), [portfolio, today]);
+  const sliced = sliceRange(full, range, today);
+  const active: ChartRange = sliced ? range : 'all';
+  const series = sliced ?? full;
+  const recorded = series.filter(p => p.value != null).length;
+  if (recorded < 2) {
     return (
       <p className="m-auto max-w-sm text-center text-xs text-ink-muted">
-        ระบบจดมูลค่าพอร์ตวันละครั้งเมื่อเปิดแอปหรือดึงราคา กราฟจะขึ้นเมื่อมีข้อมูลอย่างน้อย 2 วัน (ตอนนี้มี {series.length} วัน)
+        ระบบจดมูลค่าพอร์ตวันละครั้งเมื่อเปิดแอปหรือดึงราคา กราฟจะขึ้นเมื่อมีข้อมูลอย่างน้อย 2 วัน (ตอนนี้มี {recorded} วัน)
       </p>
     );
   }
   const data = {
     datasets: [
-      { label: 'มูลค่า', data: series.map(p => ({ x: dayNum(p.date), y: p.marketValue })), borderColor: tc('accent-ink'), backgroundColor: tc('accent', 0.12), borderWidth: 2, pointRadius: series.length > 24 ? 0 : 3, fill: true },
-      { label: 'ต้นทุน', data: series.map(p => ({ x: dayNum(p.date), y: p.cost })), borderColor: tc('ink-muted'), borderDash: [4, 4], borderWidth: 1.5, pointRadius: 0, stepped: true as const },
+      {
+        label: 'มูลค่า', data: series.map(p => ({ x: dayNum(p.date), y: p.value })), borderColor: tc('ink-display'), backgroundColor: tc('ink-display'),
+        borderWidth: 2, pointRadius: recorded > 24 ? 0 : 3, spanGaps: true, fill: { target: 1, above: tc('income', 0.16), below: tc('ink-soft', 0.1) },
+      },
+      { label: 'เงินลงทุน', data: series.map(p => ({ x: dayNum(p.date), y: p.invested })), borderColor: tc('ink-muted'), backgroundColor: tc('ink-muted'), borderDash: [4, 4], borderWidth: 1.5, pointRadius: 0, stepped: true as const },
     ],
   };
   const options: ChartOptions<'line'> = {
-    ...BASE,
+    responsive: true,
+    maintainAspectRatio: false,
     interaction: { mode: 'index', intersect: false },
     plugins: {
       legend: { display: false },
@@ -135,31 +94,62 @@ function HistoryChart({ portfolio }: { portfolio: Portfolio }) {
       },
     },
     scales: {
-      x: { type: 'linear', ticks: { ...axisTick, maxTicksLimit: 8, precision: 0, callback: v => formatThaiDateShort(dayIso(Number(v))) }, grid: { display: false } },
-      y: { ticks: { ...axisTick, callback: moneyTick }, grid: { color: tc('line') } },
+      x: { ...dayAxis, min: dayNum(series[0].date), max: dayNum(today) },
+      y: { ticks: { ...axisTick, maxTicksLimit: 6, callback: moneyTick }, grid: { color: tc('line') } },
     },
   };
   const last = series[series.length - 1];
+  const change = gainChange(series);
   return (
-    <div className="relative flex-1 min-h-[200px]" role="img" aria-label={`มูลค่าพอร์ตตามเวลา ล่าสุด ${formatBaht(last.marketValue)} ต้นทุน ${formatBaht(last.cost)}`}>
-      <Line data={data} options={options} />
-    </div>
+    <>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-[12px] text-ink-body">
+          {change != null && (
+            <>
+              กำไร/ขาดทุนเปลี่ยนไป <span className={`font-bold tabular-nums ${plColor(change)}`}>{signedBaht(change)}</span>
+              <span className="text-[11px] text-ink-muted"> ตั้งแต่ {formatThaiDateShort(series[0].date)}</span>
+            </>
+          )}
+        </p>
+        <div role="group" aria-label="ช่วงเวลาของกราฟ" className="flex shrink-0 border border-line">
+          {CHART_RANGES.map(r => {
+            const available = sliceRange(full, r.id, today) != null;
+            return (
+              <button
+                key={r.id}
+                type="button"
+                aria-pressed={active === r.id}
+                disabled={!available}
+                title={available ? undefined : `ยังมีประวัติไม่ถึง ${r.label}`}
+                onClick={() => onRange(r.id)}
+                className={`px-2 py-1 text-[11px] font-bold disabled:opacity-40 ${active === r.id ? 'bg-surface-elevated text-ink-display' : 'text-ink-muted enabled:hover:text-ink-display'}`}
+              >
+                {r.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div className="flex items-center gap-4 text-[11px] text-ink-body">
+        <LegendKey label="มูลค่าพอร์ต" />
+        <LegendKey label="เงินลงทุนสุทธิ (ซื้อ − ขาย)" dashed />
+      </div>
+      <div className="relative flex-1 min-h-[200px]" role="img" aria-label={`มูลค่าพอร์ตตามเวลา ล่าสุด ${formatBaht(last.value ?? 0)} เงินลงทุนสุทธิ ${formatBaht(last.invested)}`}>
+        <Line data={data} options={options} />
+      </div>
+    </>
   );
 }
 
 const SUBTITLE: Record<TabId, string> = {
-  bars: 'แท่งเทา = เงินที่ลงไป · แท่งสี = มูลค่าตอนนี้ (เขียว = กำไร, เหลือง = ขาดทุน)',
-  gain: 'กำไรหรือขาดทุนของแต่ละสินทรัพย์ที่ยังถืออยู่ เทียบกับเงินที่ลงไป',
-  invested: 'เงินลงทุนสุทธิ (ซื้อ − ขาย) สะสมตามวันที่ซื้อขาย — ดูเส้นมูลค่าได้ที่แท็บ "มูลค่าตามเวลา"',
-  history: 'เส้นแดง = มูลค่าพอร์ต · เส้นประเทา = ต้นทุน (สินทรัพย์ที่มีราคา) — เริ่มสะสมวันละจุดตั้งแต่เปิดใช้ฟีเจอร์นี้ ย้อนหลังก่อนหน้านั้นไม่มีข้อมูล',
+  history: 'ช่องว่างระหว่างสองเส้น = กำไร/ขาดทุน รวมที่ขายแล้ว (เขียว = กำไร) ไม่นับเงินที่ซื้อเพิ่ม/ขายออก',
+  assets: 'แท่งเทา = เงินที่ลงไป · แท่งสี = มูลค่าตอนนี้ (เขียว = กำไร, ขาว = ขาดทุนหรือเท่าทุน)',
 };
 
-/**
- * ลงเงินไปเท่าไร เทียบกับตอนนี้มีค่าเท่าไร — สลับดูเป็นแท่งเทียบ / กำไรขาดทุน / เงินลงทุนสะสม
- * "มูลค่าตามเวลา" มีเฉพาะช่วงที่ระบบจดไว้เอง (ไม่มีราคาย้อนหลังก่อนหน้านั้น)
- */
+/** ลงเงินไปเท่าไร เทียบกับตอนนี้มีค่าเท่าไร — ทั้งพอร์ตตามเวลา / แยกรายสินทรัพย์ */
 const CostVsValue = memo(function CostVsValue({ portfolio }: { portfolio: Portfolio }) {
-  const [tab, setTab] = useState<TabId>('bars');
+  const [tab, setTab] = useState<TabId>('history');
+  const [range, setRange] = useState<ChartRange>('all'); // อยู่ที่นี่ สลับแท็บแล้วช่วงที่เลือกไม่หาย
   const rows = useMemo(
     () => portfolio.assets
       .filter(a => a.units > 0)
@@ -174,36 +164,38 @@ const CostVsValue = memo(function CostVsValue({ portfolio }: { portfolio: Portfo
   return (
     <div className="flex flex-col h-full min-h-[240px]">
       <AnalysisTabHeader activeTab={tab} tabs={TABS} onChange={setTab} />
-      <div className="flex flex-col gap-3 p-5 flex-1 min-h-0">
-        <div>
-          <h2 className="text-[13px] font-bold text-ink-display">ลงเงินไปเท่าไร ตอนนี้มีค่าเท่าไร</h2>
-          <p className="text-[11px] text-ink-muted mt-0.5">{SUBTITLE[tab]}</p>
-        </div>
-        {tab === 'gain' && <GainChart rows={rows} />}
-        {tab === 'invested' && <InvestedChart assets={portfolio.assets} />}
-        {tab === 'history' && <HistoryChart portfolio={portfolio} />}
-        {tab === 'bars' && (
-          <div className="flex flex-col gap-4 overflow-y-auto">
-            {rows.map(r => {
-              const gain = r.value == null ? 0 : r.value - r.cost;
-              const pct = r.value == null || r.cost <= 0 ? null : (gain / r.cost) * 100;
-              return (
-                <div key={r.id} className="flex flex-col gap-1">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <span className="text-[13px] font-bold text-ink-display truncate">{r.name}</span>
-                    {r.value != null && (
-                      <span className={`text-[12px] font-bold font-mono tabular-nums ${gainText(gain)}`}>
-                        {signedBaht(gain)}{pct != null && ` (${pct > 0 ? '+' : ''}${pct.toFixed(1)}%)`}
-                      </span>
-                    )}
-                  </div>
-                  <Bar label="ลงไป" value={r.cost} max={max} barClass="bg-ink-muted" />
-                  <Bar label="ตอนนี้" value={r.value} max={max} barClass={gainBar(gain)} textClass="text-ink-display font-bold" />
-                </div>
-              );
-            })}
+      <div className="flex flex-col p-5 flex-1 min-h-0">
+        <h2 className="text-[13px] font-bold text-ink-display">ลงเงินไปเท่าไร ตอนนี้มีค่าเท่าไร</h2>
+        {/* สองแท็บซ้อนช่องเดียวกัน: กราฟเป็นตัวกำหนดความสูง รายสินทรัพย์ลอยทับและเลื่อนในตัวเองเมื่อมีหลายตัว ความสูงจึงไม่เด้งตอนสลับ */}
+        <div className="relative flex-1 min-h-[280px] mt-0.5 flex flex-col">
+          <div className={`flex-1 flex flex-col gap-3 ${tab === 'history' ? '' : 'invisible'}`}>
+            <p className="text-[11px] text-ink-muted">{SUBTITLE.history}</p>
+            <HistoryChart portfolio={portfolio} range={range} onRange={setRange} />
           </div>
-        )}
+          <div className={`absolute inset-0 flex flex-col gap-3 ${tab === 'assets' ? '' : 'invisible'}`}>
+            <p className="text-[11px] text-ink-muted">{SUBTITLE.assets}</p>
+            <div className="flex-1 min-h-0 flex flex-col gap-4 overflow-y-auto">
+              {rows.map(r => {
+                const gain = r.value == null ? 0 : r.value - r.cost;
+                const pct = r.value == null || r.cost <= 0 ? null : (gain / r.cost) * 100;
+                return (
+                  <div key={r.id} className="flex flex-col gap-1">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="text-[13px] font-bold text-ink-display truncate">{r.name}</span>
+                      {r.value != null && (
+                        <span className={`text-[12px] font-bold font-mono tabular-nums ${plColor(gain)}`}>
+                          {signedBaht(gain)}{pct != null && ` (${formatSignedPct(pct, 1)})`}
+                        </span>
+                      )}
+                    </div>
+                    <Bar label="ลงไป" value={r.cost} max={max} barClass="bg-ink-muted" />
+                    <Bar label="ตอนนี้" value={r.value} max={max} barClass={gainBar(gain)} textClass="text-ink-display font-bold" />
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );

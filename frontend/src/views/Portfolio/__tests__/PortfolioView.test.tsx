@@ -103,6 +103,19 @@ describe('PortfolioView hide-inactive filter', () => {
     const label = [...container!.querySelectorAll('label')].find(l => l.textContent!.includes('ซ่อนที่ไม่ได้ถืออยู่'))!;
     expect(label.textContent).toContain('(2)');
   });
+
+  it('hides them and remembers it for the next visit', () => {
+    localStorage.clear();
+    const names = () => [...container!.querySelectorAll('tbody tr')].map(r => r.querySelector('.truncate')!.textContent);
+    mount({ portfolio: portfolioOf([alpha(), delta()]) });
+    expect(names()).toEqual(['Alpha', 'Delta']);
+    act(() => container!.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
+    expect(names()).toEqual(['Alpha']);
+    act(() => root!.unmount()); container!.remove();
+    mount({ portfolio: portfolioOf([alpha(), delta()]) });
+    expect(names()).toEqual(['Alpha']);
+    localStorage.clear();
+  });
 });
 
 describe('PortfolioView footer total', () => {
@@ -112,7 +125,7 @@ describe('PortfolioView footer total', () => {
     expect(c[0].textContent).toBe('รวมทั้งพอร์ต (เฉพาะสินทรัพย์ที่มีราคา)');
     expect(c[0].getAttribute('colspan')).toBe('5');
     expect(c[1].textContent).toBe('400.00');
-    expect(c[2].textContent).toBe('+20.00+5.41%'); // 20 / 370
+    expect(c[2].textContent).toBe('+20.00+5.41% ของต้นทุนที่ถืออยู่'); // 20 / 370
     expect(c[2].classList.contains('text-income')).toBe(true);
     expect(c[3].textContent).toBe('+25.00');
     expect(c[3].classList.contains('text-income')).toBe(true);
@@ -120,13 +133,13 @@ describe('PortfolioView footer total', () => {
 
   it('exactly break-even with a cost basis: 0.00% with no plus', () => {
     mount({ portfolio: portfolioOf([alpha()], { unrealized: 0, cost: 100 }) });
-    expect(footerCells()[2].textContent).toBe('0.000.00%');
+    expect(footerCells()[2].textContent).toBe('0.000.00% ของต้นทุนที่ถืออยู่');
   });
 
   it('a loss has no plus and uses the soft grey', () => {
     mount({ portfolio: portfolioOf([alpha()], { unrealized: -40, realized: -5, cost: 200 }) });
     const c = footerCells();
-    expect(c[2].textContent).toBe('−40.00-20.00%');
+    expect(c[2].textContent).toBe('−40.00−20.00% ของต้นทุนที่ถืออยู่');
     expect(c[2].classList.contains('text-ink-soft')).toBe(true);
     expect(c[3].textContent).toBe('−5.00');
     expect(c[3].classList.contains('text-ink-soft')).toBe(true);

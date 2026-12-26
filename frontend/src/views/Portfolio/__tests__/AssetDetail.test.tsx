@@ -10,13 +10,14 @@ import { mkAsset, trade } from './fixtures';
 import type { PortfolioAsset } from '@/types';
 
 let setPrice: AnyMock;
+const onEdit = vi.fn();
 let root: Root | null = null;
 let container: HTMLElement | null = null;
 const mount = (asset: PortfolioAsset, unit = 'หุ้น') => {
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
-  act(() => root!.render(<AssetDetail asset={asset} unit={unit} onSetPrice={setPrice as never} />));
+  act(() => root!.render(<AssetDetail asset={asset} unit={unit} onSetPrice={setPrice as never} onEdit={onEdit} />));
 };
 const tile = (label: string) => [...container!.querySelectorAll('.bg-canvas')].find(d => d.firstElementChild?.textContent === label) as HTMLElement;
 const tileValue = (label: string) => tile(label).children[1];
@@ -34,78 +35,30 @@ afterEach(() => {
 });
 
 describe('AssetDetail tiles', () => {
-  it('held cost with its average per unit', () => {
+  it('held cost', () => {
     mount(mkAsset('a', { units: 4, cost: 4000, avgCostPerUnit: 1000 }), 'หุ้น');
     expect(tileValue('ต้นทุนที่ถืออยู่').textContent).toBe('4,000.00');
-    expect(tileSub('ต้นทุนที่ถืออยู่')).toBe('เฉลี่ย 1,000.00 / หุ้น');
   });
 
-  it('nothing held: a dash instead of a stale cost, and no average line', () => {
+  it('nothing held: a dash instead of a stale cost', () => {
     mount(mkAsset('a', { units: 0, cost: 4000, avgCostPerUnit: null }));
     expect(tileValue('ต้นทุนที่ถืออยู่').textContent).toBe('–');
-    expect(tileSub('ต้นทุนที่ถืออยู่')).toBeUndefined();
+    expect(tileSub('ต้นทุนที่ถืออยู่')).toBe('ไม่ได้ถืออยู่');
   });
 
-  it('market value with the unit price, or a dash and "no price yet"', () => {
-    mount(mkAsset('a', { marketValue: 5500, price: 1375 }), 'หุ้น');
-    expect(tileValue('มูลค่าตอนนี้').textContent).toBe('5,500.00');
-    expect(tileSub('มูลค่าตอนนี้')).toBe('1,375.00 / หุ้น');
+  it('leaves out what the table row already says', () => {
+    mount(mkAsset('a', { marketValue: 5500, price: 1375, unrealized: 1500, unrealizedPct: 37.5 }));
+    expect([...container!.querySelectorAll('.grid > .bg-canvas')].map(t => t.firstElementChild!.textContent)).toEqual(['ต้นทุนที่ถืออยู่', 'ซื้อทั้งหมด', 'ขายทั้งหมด', 'ถือมาแล้ว']);
+  });
+
+  it('everything sold: proceeds, number of sells and units; a dash before the first sale', () => {
+    mount(mkAsset('a', { trades: [trade('t1', '2026-01-01', 'buy', 2, 1000), trade('t2', '2026-02-01', 'sell', 1, 750), trade('t3', '2026-03-01', 'sell', 0.5, 600)] }));
+    expect(tileValue('ขายทั้งหมด').textContent).toBe('1,350.00');
+    expect(tileSub('ขายทั้งหมด')).toBe('2 ครั้ง · 1.5 หุ้น');
     act(() => root!.unmount()); container!.remove();
-    mount(mkAsset('b', { marketValue: null, price: null }));
-    expect(tileValue('มูลค่าตอนนี้').textContent).toBe('–');
-    expect(tileSub('มูลค่าตอนนี้')).toBe('ยังไม่มีราคา');
-  });
-
-  it('unrealised gain is signed, green and carries its percentage of cost', () => {
-    mount(mkAsset('a', { unrealized: 1500, unrealizedPct: 37.5 }));
-    const v = tileValue('กำไร/ขาดทุน (ยังไม่ขาย)');
-    expect(v.textContent).toBe('+1,500.00');
-    expect(v.classList.contains('text-income')).toBe(true);
-    expect(tileSub('กำไร/ขาดทุน (ยังไม่ขาย)')).toBe('+37.50% ของต้นทุน');
-  });
-
-  it('unrealised loss: minus from the formatter, grey, percentage without plus', () => {
-    mount(mkAsset('a', { unrealized: -200, unrealizedPct: -5 }));
-    const v = tileValue('กำไร/ขาดทุน (ยังไม่ขาย)');
-    expect(v.textContent).toBe('−200.00');
-    expect(v.classList.contains('text-ink-soft')).toBe(true);
-    expect(tileSub('กำไร/ขาดทุน (ยังไม่ขาย)')).toBe('-5.00% ของต้นทุน');
-  });
-
-  it('unrealised exactly zero: no plus anywhere', () => {
-    mount(mkAsset('a', { unrealized: 0, unrealizedPct: 0 }));
-    expect(tileValue('กำไร/ขาดทุน (ยังไม่ขาย)').textContent).toBe('0.00');
-    expect(tileSub('กำไร/ขาดทุน (ยังไม่ขาย)')).toBe('0.00% ของต้นทุน');
-    expect(tileValue('กำไร/ขาดทุน (ยังไม่ขาย)').classList.contains('text-ink-display')).toBe(true);
-  });
-
-  it('realised exactly zero after a sell: 0.00 without a plus', () => {
-    mount(mkAsset('a', { realized: 0, trades: [trade('t1', '2026-01-01', 'buy', 1, 100), trade('t2', '2026-02-01', 'sell', 1, 100)] }));
-    expect(tileValue('กำไร/ขาดทุน (ขายแล้ว)').textContent).toBe('0.00');
-  });
-
-  it('unrealised unknown: a dash and no percentage line', () => {
-    mount(mkAsset('a', { unrealized: null, unrealizedPct: null }));
-    expect(tileValue('กำไร/ขาดทุน (ยังไม่ขาย)').textContent).toBe('–');
-    expect(tileSub('กำไร/ขาดทุน (ยังไม่ขาย)')).toBeUndefined();
-  });
-
-  it('realised after selling: signed profit plus the number of sells and proceeds', () => {
-    mount(mkAsset('a', {
-      realized: 250,
-      trades: [trade('t1', '2026-01-01', 'buy', 2, 1000), trade('t2', '2026-02-01', 'sell', 1, 750), trade('t3', '2026-03-01', 'sell', 1, 600)],
-    }));
-    const v = tileValue('กำไร/ขาดทุน (ขายแล้ว)');
-    expect(v.textContent).toBe('+250.00');
-    expect(v.classList.contains('text-income')).toBe(true);
-    expect(tileSub('กำไร/ขาดทุน (ขายแล้ว)')).toBe('ขาย 2 ครั้ง · ได้เงิน 1,350.00');
-  });
-
-  it('a sold-at-a-loss position shows no plus and the soft grey', () => {
-    mount(mkAsset('a', { realized: -50, trades: [trade('t1', '2026-01-01', 'buy', 1, 100), trade('t2', '2026-02-01', 'sell', 1, 50)] }));
-    const v = tileValue('กำไร/ขาดทุน (ขายแล้ว)');
-    expect(v.textContent).toBe('−50.00');
-    expect(v.classList.contains('text-ink-soft')).toBe(true);
+    mount(mkAsset('b', { trades: [trade('t1', '2026-01-01', 'buy', 2, 1000)] }));
+    expect(tileValue('ขายทั้งหมด').textContent).toBe('–');
+    expect(tileSub('ขายทั้งหมด')).toBe('ยังไม่เคยขาย');
   });
 
   it('everything bought: total, number of buys and units', () => {
@@ -119,6 +72,12 @@ describe('AssetDetail tiles', () => {
     expect(tileValue('ซื้อทั้งหมด').textContent).toBe('0.00');
     expect(tileValue('ถือมาแล้ว').textContent).toBe('–');
     expect(tileSub('ถือมาแล้ว')).toBeUndefined();
+  });
+
+  it('sold out: the holding time stops at the last sale', () => {
+    mount(mkAsset('a', { units: 0, trades: [trade('t1', '2025-10-03', 'buy', 1, 100), trade('t2', '2025-10-21', 'sell', 1, 90)] }));
+    expect(tileValue('ถือมาแล้ว').textContent).toBe('18 วัน');
+    expect(tileSub('ถือมาแล้ว')).toBe('3 ต.ค. 25 – 21 ต.ค. 25');
   });
 
 });
@@ -165,7 +124,7 @@ describe('AssetDetail trade history', () => {
   it('follows a changed trade list for the same asset', () => {
     mount(traded());
     const more = { ...traded(), trades: [...traded().trades, trade('t9', '2026-04-01', 'buy', 1, 50, 'ใหม่')] };
-    act(() => root!.render(<AssetDetail asset={more} unit="หุ้น" onSetPrice={setPrice as never} />));
+    act(() => root!.render(<AssetDetail asset={more} unit="หุ้น" onSetPrice={setPrice as never} onEdit={onEdit} />));
     const rows = bodyRows();
     expect(rows).toHaveLength(4);
     expect(rowCells(rows[0])[7]).toBe('ใหม่');
@@ -219,7 +178,7 @@ describe('AssetDetail manual price', () => {
 
   it('submits for the right asset after the asset prop changes', async () => {
     mount(mkAsset('a1'));
-    act(() => root!.render(<AssetDetail asset={mkAsset('a2')} unit="หุ้น" onSetPrice={setPrice as never} />));
+    act(() => root!.render(<AssetDetail asset={mkAsset('a2')} unit="หุ้น" onSetPrice={setPrice as never} onEdit={onEdit} />));
     type(q('input#price-a2'), '10');
     click(saveBtn());
     await flush();
@@ -229,7 +188,7 @@ describe('AssetDetail manual price', () => {
   it('a number typed before the asset changed is saved for the new asset, not the old one', async () => {
     mount(mkAsset('a1'));
     type(q('input#price-a1'), '10');
-    act(() => root!.render(<AssetDetail asset={mkAsset('a2')} unit="หุ้น" onSetPrice={setPrice as never} />));
+    act(() => root!.render(<AssetDetail asset={mkAsset('a2')} unit="หุ้น" onSetPrice={setPrice as never} onEdit={onEdit} />));
     click(saveBtn());
     await flush();
     expect(setPrice).toHaveBeenCalledWith('a2', 10);
@@ -239,7 +198,7 @@ describe('AssetDetail manual price', () => {
     mount(mkAsset('a1'));
     type(priceInput(), '10');
     const next = vi.fn(async () => true);
-    act(() => root!.render(<AssetDetail asset={mkAsset('a1')} unit="หุ้น" onSetPrice={next as never} />));
+    act(() => root!.render(<AssetDetail asset={mkAsset('a1')} unit="หุ้น" onSetPrice={next as never} onEdit={onEdit} />));
     click(saveBtn());
     await flush();
     expect(next).toHaveBeenCalledWith('a1', 10);

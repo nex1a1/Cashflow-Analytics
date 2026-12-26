@@ -4,19 +4,19 @@ import { formatBaht } from '@/utils/formatters';
 import CostVsValue from './CostVsValue';
 import AllocationPanel from './AllocationPanel';
 import { buildInvestedSeries } from './portfolioCharts';
-import { describeHolding, MIN_ANNUAL_DAYS, plColor, portfolioAnnualReturn } from './portfolioHelpers';
+import { describeHolding, formatSignedPct, MIN_ANNUAL_DAYS, plColor, portfolioAnnualReturn } from './portfolioHelpers';
 import useToday from '@/hooks/useToday';
 
 const plMoney = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${formatBaht(Math.abs(n))}`;
-const plPct = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(2)}%`;
 
-const Row = ({ label, value, valueClass = 'text-ink-display', sub, small = false }: { label: string; value: string; valueClass?: string; sub?: string; small?: boolean }) => (
-  <div className={`flex items-baseline justify-between gap-3 py-2 border-t border-line first:border-t-0 ${small ? 'pl-3' : ''}`}>
+const Row = ({ label, value, valueClass = 'text-ink-display', sub, note, small = false }: { label: string; value: string; valueClass?: string; sub?: string; note?: string; small?: boolean }) => (
+  <div className={`flex items-baseline justify-between gap-x-3 gap-y-0.5 py-2 border-t border-line first:border-t-0 ${small ? 'pl-3' : ''} ${note ? 'flex-wrap' : ''}`}>
     <dt className={`text-ink-body ${small ? 'text-[11px]' : 'text-[12px]'}`}>{label}</dt>
     <dd className="text-right">
       <span className={`font-bold tabular-nums ${small ? 'text-[12px]' : 'text-[14px]'} ${valueClass}`}>{value}</span>
       {sub && <span className={`ml-2 text-[11px] tabular-nums ${valueClass}`}>{sub}</span>}
     </dd>
+    {note && <dd className="w-full text-right text-[11px] tabular-nums text-ink-muted">{note}</dd>}
   </div>
 );
 
@@ -43,14 +43,13 @@ const PortfolioSummary = memo(function PortfolioSummary({ portfolio }: { portfol
             </p>
           </div>
           <dl className="flex flex-col">
-            <Row label="กำไร/ขาดทุนรวม" value={plMoney(totalPl)} valueClass={plColor(totalPl)} sub={totalPct == null ? undefined : plPct(totalPct)} />
+            <Row label="กำไร/ขาดทุนรวม" value={plMoney(totalPl)} valueClass={plColor(totalPl)} sub={totalPct == null ? undefined : formatSignedPct(totalPct)} note={totalPct == null ? undefined : `% เทียบเงินที่ซื้อทั้งหมด ${formatBaht(totals.bought)}`} />
             <Row small label="ยังไม่ขาย" value={plMoney(totals.unrealized)} valueClass={plColor(totals.unrealized)} />
             <Row small label="ขายแล้ว" value={plMoney(totals.realized)} valueClass={plColor(totals.realized)} />
-            <Row small label="% คิดจากเงินที่ซื้อทั้งหมด" value={`${formatBaht(totals.bought)}`} valueClass="text-ink-soft" />
             {annual.days > 0 && (
               annual.rate == null
                 ? <Row label="ผลตอบแทนเฉลี่ยต่อปี" value="–" valueClass="text-ink-muted" sub={annual.days < MIN_ANNUAL_DAYS ? 'ถือยังไม่ถึง 1 ปี' : undefined} />
-                : <Row label="ผลตอบแทนเฉลี่ยต่อปี" value={plPct(annual.rate * 100)} valueClass={plColor(annual.rate)} />
+                : <Row label="ผลตอบแทนเฉลี่ยต่อปี" value={formatSignedPct(annual.rate * 100)} valueClass={plColor(annual.rate)} />
             )}
           </dl>
           {generalSavings !== 0 && (

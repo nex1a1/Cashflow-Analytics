@@ -1,12 +1,13 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
-import { X, ChevronLeft, ChevronRight, Calendar, ChevronDown, Tag, ArrowDownWideNarrow } from 'lucide-react';
+import { AlertTriangle, X, ChevronLeft, ChevronRight, Calendar, ChevronDown, Tag, ArrowDownWideNarrow } from 'lucide-react';
 import { hexToRgb, THAI_MONTHS, getThaiDayInfo, formatBaht } from '../../../utils/formatters';
-import DailyForm from './DailyForm';
+import DailyForm, { DailyFormValues } from './DailyForm';
 import DayNoteField from './DayNoteField';
 import QuickSuggest from './QuickSuggest';
 import RecurringSection from '../../shared/RecurringSection';
 import { RecurringRow } from '@/utils/recurring';
 import TransactionList from './TransactionList';
+import { rowCategory, rowType } from './dayRows';
 import DatePicker from '../../ui/DatePicker';
 import { Category, CashflowGroup, DayNote, DayType, FrequentItem, TransactionDisplay } from '../../../types';
 import { resolveDefaultDayTypeId } from '@/views/Calendar/utils/calendarPeriodHelpers';
@@ -15,7 +16,12 @@ import DayTypeSelect from '@/components/shared/DayTypeSelect';
 import { signedTradeAmount } from '@/views/Portfolio/portfolioHelpers';
 
 import { tc, readable } from '@/constants/theme';
+import { STORAGE_KEYS } from '@/constants/storageKeys';
+import { suggestionKey } from '@/components/shared/QuickSuggest';
+import { useConfirmTimeout } from '@/hooks/useConfirmTimeout';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
+import useToday from '@/hooks/useToday';
+
 export interface DayDetailModalProps {
   dateStr: string;
   transactions?: TransactionDisplay[];
@@ -36,6 +42,14 @@ export interface DayDetailModalProps {
 }
 
 const NO_NOTE: DayNote = { text: '', icon: '' };
+const PILL = 'text-[11px] font-bold px-2 py-0.5 rounded-pill border flex items-center gap-1';
+/** Something typed that would be lost (type and category alone are not) */
+const hasEntry = (v?: DailyFormValues) => !!v && (!!v.description?.trim() || Number(v.amount) > 0 || Number(v.units) > 0);
+const PLAN_TONE = 'bg-transparent text-ink-body border-line-strong';
+
+/** What the form holds, as one comparable string (an empty amount is NaN or '' depending on whether it was touched) */
+const formSnapshot = (v: DailyFormValues) =>
+  JSON.stringify([v.type, v.categoryId, v.description?.trim() || '', Number(v.amount) || 0, v.allocation_type ?? null, v.assetId || '', v.side ?? 'buy', Number(v.units) || 0]);
 
 export default function DayDetailModal({ 
   dateStr, 
@@ -61,10 +75,40 @@ export default function DayDetailModal({
     setActiveDateStr(dateStr);
   }, [dateStr]);
 
+  const isPlan = activeDateStr > useToday();
+
+  // Editing swaps the form's content for the row's; whatever was being typed waits in `draft` and comes back after.
+  const [editing, setEditing] = useState<{ tx: TransactionDisplay; values: DailyFormValues } | null>(null);
+  const [draft, setDraft] = useState<DailyFormValues | undefined>();
+  const formMethodsRef = useRef<any>(null);
+  // Leaving unsaved input takes the same action twice; the first one only warns (Esc must reach our own handler)
+  const { confirming: warnUnsaved, trigger: confirmLeave, cancel: cancelLeave } = useConfirmTimeout(4000, { escCancels: false });
+
+  const hasUnsaved = () => {
+    const v = formMethodsRef.current?.watch() as DailyFormValues | undefined;
+    if (!v) return false;
+    if (editing) return formSnapshot(v) !== formSnapshot(editing.values) || hasEntry(draft);
+    return hasEntry(v);
+  };
+  const editChanged = () => {
+    const v = formMethodsRef.current?.watch() as DailyFormValues | undefined;
+    return !!editing && !!v && formSnapshot(v) !== formSnapshot(editing.values);
+  };
+  const guard = (unsaved: boolean, action: () => void) => {
+    if (unsaved) confirmLeave(action);
+    else { cancelLeave(); action(); }
+  };
+  const stopEditing = () => { cancelLeave(); setEditing(null); };
+  const requestClose = () => guard(hasUnsaved(), onClose);
+
+  // The typed draft follows to the new day; an edit belongs to its own day, so it ends here
   const handleDateChange = (newDateStr: string) => {
     if (!newDateStr || newDateStr === activeDateStr) return;
-    setActiveDateStr(newDateStr);
-    onDateChange?.(newDateStr);
+    guard(editChanged(), () => {
+      setEditing(null);
+      setActiveDateStr(newDateStr);
+      onDateChange?.(newDateStr);
+    });
   };
 
   const handleStepDay = (step: -1 | 1) => {
@@ -92,17 +136,24 @@ export default function DayDetailModal({
   const [isSaving, setIsSaving]               = useState(false);
   const [suggCatFilter, setSuggCatFilter]     = useState('ALL');
   const [currentFormType, setCurrentFormType] = useState('expense');
-  const [sortBy, setSortBy] = useState<'category' | 'amount'>('category');
-
-  const formMethodsRef = useRef<any>(null);
+  const [sortBy, setSortByState] = useState<'category' | 'amount'>(() => {
+    try { return localStorage.getItem(STORAGE_KEYS.DAY_SORT) === 'amount' ? 'amount' : 'category'; } catch { return 'category'; }
+  });
+  const setSortBy = (v: 'category' | 'amount') => {
+    setSortByState(v);
+    try { localStorage.setItem(STORAGE_KEYS.DAY_SORT, v); } catch { /* not saved: fine */ }
+  };
 
   useEffect(() => {
     const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key !== 'Escape') return;
+      // one layer at a time: an open edit goes first, then the modal
+      if (editing) guard(editChanged(), stopEditing);
+      else requestClose();
     };
     window.addEventListener('keydown', handleEsc);
     return () => window.removeEventListener('keydown', handleEsc);
-  }, [onClose]);
+  });
 
   const groupMap = useMemo(() => {
     return cashflowGroups.reduce<Record<string, CashflowGroup>>((acc, g) => {
@@ -122,18 +173,18 @@ export default function DayDetailModal({
 
   const dayTx = useMemo(() => {
     const txIds = new Set(transactions.map(t => t.id));
-    const pendingItems = localItems.filter(i => !txIds.has(i.id));
+    const pendingItems = localItems.filter(i => !txIds.has(i.id) && i.date === activeDateStr);
     const combined = [...transactions.filter(t => t.date === activeDateStr), ...pendingItems];
     
     // Sankey-Style Logic Sorting
     return combined.sort((a, b) => {
-      const catA = (a.category_id && catMap[a.category_id]) || (a.category && catMap[a.category]);
-      const catB = (b.category_id && catMap[b.category_id]) || (b.category && catMap[b.category]);
+      const catA = rowCategory(a, catMap);
+      const catB = rowCategory(b, catMap);
 
       // 1. Sort by Type (Income -> Expense -> Savings)
       const typeOrder: Record<string, number> = { income: 0, expense: 1, savings: 2 };
-      const typeA = (catA?.type && typeOrder[catA.type]) ?? 9;
-      const typeB = (catB?.type && typeOrder[catB.type]) ?? 9;
+      const typeA = typeOrder[rowType(a, catMap)];
+      const typeB = typeOrder[rowType(b, catMap)];
       if (typeA !== typeB) return typeA - typeB;
 
       // 2. Sort by Group order_index
@@ -159,22 +210,15 @@ export default function DayDetailModal({
   // รายการประจำนับแถวที่ระบบโหลดไว้แล้ว + ที่เพิ่งกดบันทึก (ยังรอ API) ว่า "ลงแล้ว"
   const knownRows = useMemo<RecurringRow[]>(() => [...transactions, ...localItems], [transactions, localItems]);
 
-  const expenses   = dayTx.filter(t => {
-    const cat = (t.category_id && catMap[t.category_id]) || (t.category && catMap[t.category]);
-    return cat?.type === 'expense';
-  });
-  const income     = dayTx.filter(t => {
-    const cat = (t.category_id && catMap[t.category_id]) || (t.category && catMap[t.category]);
-    return cat?.type === 'income';
-  });
-  const savings    = dayTx.filter(t => {
-    const cat = (t.category_id && catMap[t.category_id]) || (t.category && catMap[t.category]);
-    return cat?.type === 'savings';
-  });
+  const expenses   = dayTx.filter(t => rowType(t, catMap) === 'expense');
+  const income     = dayTx.filter(t => rowType(t, catMap) === 'income');
+  const savings    = dayTx.filter(t => rowType(t, catMap) === 'savings');
+  /** Suggestions already on this day are dimmed in the list */
+  const recordedKeys = new Set(dayTx.map(t => suggestionKey(rowCategory(t, catMap)?.id ?? t.category_id ?? '', t.description)));
   const totalExp   = expenses.reduce((s, t) => s + (Number.parseFloat(String(t.amount)) || 0), 0);
   const totalInc   = income.reduce((s, t) => s + (Number.parseFloat(String(t.amount)) || 0), 0);
   const netSavings = savings.reduce((s, t) => s + (Number.parseFloat(String(t.amount)) || 0), 0); // ขาย = ลบ
-  const net        = totalInc - totalExp - netSavings;
+  const net        = totalInc - totalExp; // money invested is still money left, same as the Calendar
 
   const applySuggestion = (s: any) => {
     if (formMethodsRef.current) {
@@ -189,15 +233,38 @@ export default function DayDetailModal({
     }
   };
 
+  const startEdit = (tx: TransactionDisplay) => {
+    if (editing?.tx.id === tx.id || isSaving) return;
+    guard(editChanged(), () => {
+      if (!editing) setDraft({ ...formMethodsRef.current?.watch() });
+      const cat = rowCategory(tx, catMap);
+      const amount = Number.parseFloat(String(tx.amount)) || 0;
+      setEditing({
+        tx,
+        values: {
+          type: rowType(tx, catMap),
+          categoryId: cat?.id || '',
+          description: tx.description || '',
+          amount: Math.abs(amount),
+          allocation_type: tx.allocation_type ?? cat?.allocation_type ?? null,
+          assetId: tx.asset_id || '',
+          side: amount < 0 ? 'sell' : 'buy',
+          units: tx.units ? String(tx.units) : '',
+        },
+      });
+    });
+  };
+
   const handleSave = async (data: any) => {
     setIsSaving(true);
+    cancelLeave();
 
     const catObj = catMap[data.categoryId];
     const targetCatName = catObj?.name || 'อื่นๆ';
     const isSav = data.type === 'savings';
     const newItem = {
-      id: crypto.randomUUID(),
-      date: activeDateStr, 
+      id: editing?.tx.id ?? crypto.randomUUID(), // the API saves by id, so the same id updates the row
+      date: editing?.tx.date ?? activeDateStr,
       category: targetCatName,
       category_id: data.categoryId, 
       description: data.description || targetCatName, 
@@ -210,10 +277,11 @@ export default function DayDetailModal({
       created_at: new Date().toISOString()
     };
 
-    setLocalItems(prev => [...prev, { ...newItem, _catObj: catObj }]);
+    if (!editing) setLocalItems(prev => [...prev, { ...newItem, _catObj: catObj }]);
 
     try {
       await onSave(newItem);
+      if (editing) setEditing(null);
       setLocalItems(prev => prev.filter(i => i.id !== newItem.id));
       return true;
     } catch (err: any) {
@@ -228,6 +296,7 @@ export default function DayDetailModal({
 
   // Confirmation happens in the row's ConfirmDeleteButton
   const handleDelete = (id: string) => {
+    if (editing?.tx.id === id) stopEditing(); // saving the edit would bring the deleted row back
     if (localItems.some(i => i.id === id)) return setLocalItems(prev => prev.filter(i => i.id !== id));
     return onDelete(id);
   };
@@ -248,13 +317,14 @@ export default function DayDetailModal({
         style={{ borderTop: `4px solid ${tc('accent')}`, borderRadius: 0 }}
       >
 
-        <button onClick={onClose} className={tokens.closeBtn} title="ปิด">
+        <button type="button" onClick={requestClose} className={tokens.closeBtn} title="ปิด" aria-label="ปิด">
           <X className="w-4 h-4" />
         </button>
 
         {/* The day side keeps the ~700px its header row needs; every pixel past that goes to the suggestions */}
         <div className={`flex flex-col w-full md:w-[700px] md:max-w-[62%] md:shrink-0 border-b md:border-b-0 md:border-r ${tokens.border} h-[55vh] md:h-full min-h-0 bg-surface-hover`}>
-          <div className={`flex items-start justify-between gap-3 px-5 py-3.5 border-b ${tokens.border} shrink-0 pr-12 md:pr-5`}>
+          <div className={`px-5 py-3.5 border-b ${tokens.border} shrink-0 pr-12 md:pr-5`}>
+            <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               {/* Header Date Navigation Bar */}
               <div className="flex items-center gap-1.5 flex-wrap">
@@ -342,42 +412,11 @@ export default function DayDetailModal({
                   </span>
                 )}
               </div>
-
-              {/* Day Financial HUD Summary */}
-              <div className="flex items-center gap-2 mt-2 flex-wrap tabular-nums tracking-tight">
-                {totalInc > 0 && (
-                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-pill bg-emerald-950/40 text-emerald-400 border border-emerald-800/40 flex items-center gap-1">
-                    <span className="text-[11px] font-medium opacity-80">รับ</span> +{formatBaht(totalInc)}
-                  </span>
-                )}
-                {totalExp > 0 && (
-                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-pill bg-expense/10 text-expense border border-expense/40 flex items-center gap-1">
-                    <span className="text-[11px] font-medium opacity-80">จ่าย</span> −{formatBaht(totalExp)}
-                  </span>
-                )}
-                {netSavings !== 0 && (
-                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-pill bg-savings/10 text-savings border border-savings/30 flex items-center gap-1">
-                    <span className="text-[11px] font-medium opacity-80">ลงทุน/ออม</span> {netSavings > 0 ? '' : '−'}{formatBaht(Math.abs(netSavings))}
-                  </span>
-                )}
-                {dayTx.length > 0 && (
-                  <span className={`text-[11px] font-bold px-2 py-0.5 rounded-pill border flex items-center gap-1 ${
-                    net >= 0 
-                      ? 'bg-amber-950/30 text-amber-300 border-amber-800/40' 
-                      : 'bg-danger/10 text-danger border-danger/30'
-                  }`}>
-                    <span className="text-[11px] font-medium opacity-80">สุทธิ</span>
-                    {net >= 0 ? `+${formatBaht(net)}` : `−${formatBaht(Math.abs(net))}`}
-                  </span>
-                )}
-                <DayNoteField key={activeDateStr} dateStr={activeDateStr} note={dayNotes[activeDateStr] ?? NO_NOTE} onSave={handleDayNoteChange} />
-              </div>
             </div>
 
             {/* Sort Controls */}
             {dayTx.length > 0 && (
               <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
-                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mr-0.5 select-none">เรียงตาม</span>
                 <div className="relative grid grid-cols-2 p-0.5 rounded-pill border border-line-strong bg-surface">
                   <span aria-hidden className="m-slide absolute inset-y-0.5 left-0.5 w-[calc((100%-4px)/2)] rounded-pill bg-accent/15"
                     style={{ translate: sortBy === 'amount' ? '100% 0' : '0 0' }} />
@@ -388,7 +427,7 @@ export default function DayDetailModal({
                     aria-label="เรียงตามหมวดหมู่"
                     aria-pressed={sortBy === 'category'}
                     className={`relative flex items-center justify-center gap-1 px-1.5 py-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
-                      sortBy === 'category' ? 'text-expense' : 'text-slate-400 hover:text-slate-200'
+                      sortBy === 'category' ? 'text-accent-ink' : 'text-slate-400 hover:text-slate-200'
                     }`}
                   >
                     <Tag className="w-3 h-3 shrink-0" />
@@ -401,7 +440,7 @@ export default function DayDetailModal({
                     aria-label="เรียงตามจำนวนเงิน"
                     aria-pressed={sortBy === 'amount'}
                     className={`relative flex items-center justify-center gap-1 px-1.5 py-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
-                      sortBy === 'amount' ? 'text-expense' : 'text-slate-400 hover:text-slate-200'
+                      sortBy === 'amount' ? 'text-accent-ink' : 'text-slate-400 hover:text-slate-200'
                     }`}
                   >
                     <ArrowDownWideNarrow className="w-3 h-3 shrink-0" />
@@ -410,6 +449,37 @@ export default function DayDetailModal({
                 </div>
               </div>
             )}
+            </div>
+
+            {/* Day Financial HUD Summary */}
+            <div className="flex items-center gap-2 mt-2 flex-wrap tabular-nums tracking-tight">
+              {isPlan && (
+                <span title="วันที่ยังไม่ถึง ยอดของวันนี้ยังเป็นแผน" className={`${PILL} ${PLAN_TONE}`}>แผน</span>
+              )}
+              {totalInc > 0 && (
+                <span className={`${PILL} ${isPlan ? PLAN_TONE : 'bg-emerald-950/40 text-emerald-400 border-emerald-800/40'}`}>
+                  <span className="font-medium">รับ</span> +{formatBaht(totalInc)}
+                </span>
+              )}
+              {totalExp > 0 && (
+                <span className={`${PILL} ${isPlan ? PLAN_TONE : 'bg-expense/10 text-expense border-expense/40'}`}>
+                  <span className="font-medium">จ่าย</span> −{formatBaht(totalExp)}
+                </span>
+              )}
+              {netSavings !== 0 && (
+                <span className={`${PILL} ${isPlan ? PLAN_TONE : 'bg-savings/10 text-savings border-savings/30'}`}>
+                  <span className="font-medium">ลงทุน/ออม</span> {netSavings > 0 ? '' : '−'}{formatBaht(Math.abs(netSavings))}
+                </span>
+              )}
+              {/* without both sides it would only repeat รับ or จ่าย */}
+              {totalInc > 0 && totalExp > 0 && (
+                <span className={`${PILL} ${isPlan ? PLAN_TONE : net >= 0 ? 'bg-income/10 text-income border-income/30' : 'bg-danger/10 text-danger border-danger/30'}`}>
+                  <span className="font-medium">คงเหลือ</span>
+                  {net >= 0 ? `+${formatBaht(net)}` : `−${formatBaht(Math.abs(net))}`}
+                </span>
+              )}
+              <DayNoteField key={activeDateStr} dateStr={activeDateStr} note={dayNotes[activeDateStr] ?? NO_NOTE} onSave={handleDayNoteChange} />
+            </div>
           </div>
 
           <TransactionList
@@ -418,10 +488,23 @@ export default function DayDetailModal({
             catMap={catMap}
             handleDelete={handleDelete}
             sortBy={sortBy}
+            onEdit={startEdit}
+            editingId={editing?.tx.id}
           />
 
+          {warnUnsaved && (
+            <p role="alert" className="shrink-0 flex items-center gap-1.5 px-4 py-2 border-t border-line text-xs font-bold text-warn">
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+              {editing ? 'ยังไม่ได้บันทึกที่แก้ ทำซ้ำอีกครั้งเพื่อทิ้ง' : 'มีรายการที่พิมพ์ค้างอยู่ กดปิดอีกครั้งเพื่อทิ้ง'}
+            </p>
+          )}
+
+          {/* Not keyed by day: what is being typed follows along when stepping to another day */}
           <DailyForm
-            key={activeDateStr}
+            key={editing?.tx.id ?? 'new'}
+            initial={editing?.values ?? draft}
+            isEditing={!!editing}
+            onCancelEdit={stopEditing}
             onSubmitItem={handleSave}
             categories={categories}
             cashflowGroups={cashflowGroups}
@@ -444,6 +527,8 @@ export default function DayDetailModal({
           onApplySuggestion={applySuggestion}
           isProcessing={isSaving}
           frequentItems={frequentItems}
+          compact
+          recordedKeys={recordedKeys}
           headerSlot={<RecurringSection targetDate={activeDateStr} localRows={knownRows} catMap={catMap} onApply={applySuggestion} />}
         />
 

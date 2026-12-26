@@ -1,7 +1,7 @@
 import React from 'react';
 import { DAY_OF_WEEK_LABELS } from '../utils/calendarPeriodHelpers';
 
-// โครงเดียวกับหน้าจริง (ซ้าย: หัว → ตาราง → สรุป · ขวา: รายการหมวดหมู่) เพื่อให้ตอนข้อมูลมาไม่มีอะไรกระโดด
+// โครงเดียวกับหน้าจริง (ซ้าย: หัว → ตาราง · ขวา: รายการหมวดหมู่) เพื่อให้ตอนข้อมูลมาไม่มีอะไรกระโดด
 export default function CalendarSkeleton(): React.ReactElement {
   const block = 'bg-surface-elevated rounded-none animate-pulse';
 
@@ -9,10 +9,10 @@ export default function CalendarSkeleton(): React.ReactElement {
     <div className="grid grid-cols-[minmax(0,1fr)_290px] items-start gap-3.5 w-full">
       <div className="flex flex-col space-y-3.5 min-w-0">
         {/* Header skeleton */}
-        <div className="bg-surface rounded-none border border-line p-4">
-          <div className="flex items-center gap-4">
-            <div className={`h-7 w-56 ${block}`} />
-          </div>
+        <div className="bg-surface rounded-none border border-line px-4 py-2 min-h-[42px] flex items-center gap-4">
+          <div className={`h-5 w-40 ${block}`} />
+          <div className={`h-4 w-56 ${block}`} />
+          <div className={`ml-auto h-4 w-48 ${block}`} />
         </div>
 
         {/* Grid skeleton */}
@@ -26,7 +26,7 @@ export default function CalendarSkeleton(): React.ReactElement {
           </div>
           <div className="grid grid-cols-7 gap-px bg-line">
             {Array.from({ length: 35 }).map((_, i) => (
-              <div key={i} className="min-h-[166px] flex flex-col bg-canvas">
+              <div key={i} className="min-h-[154px] flex flex-col bg-canvas">
                 <div className="flex items-center justify-between px-2 py-1.5 border-b border-line/30">
                   <div className={`h-5 w-5 ${block}`} />
                   <div className={`h-[23px] w-16 ${block}`} />
@@ -39,14 +39,6 @@ export default function CalendarSkeleton(): React.ReactElement {
               </div>
             ))}
           </div>
-        </div>
-
-        {/* Footer skeleton */}
-        <div className="bg-surface rounded-none border border-line p-3 px-4 flex gap-2.5 items-center">
-          <div className={`h-4 w-10 ${block}`} />
-          <div className={`h-5 w-20 ${block}`} />
-          <div className={`h-5 w-20 ${block}`} />
-          <div className={`ml-auto h-5 w-14 ${block}`} />
         </div>
       </div>
 

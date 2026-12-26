@@ -11,8 +11,8 @@ const PLAN_HATCH = 'repeating-linear-gradient(135deg, rgb(255 255 255 / 0.09) 0 
 
 /**
  * One category as a dense ranked row. The neutral wash behind it is its amount
- * against the biggest category (the Top Transactions idiom), ending in a 2px tip
- * of the category colour so the row links to its segment in the strip above.
+ * against the biggest category, underlined by a 2px bar of the category colour so
+ * the row links to its segment in the strip above without crossing the name.
  */
 export const CatItem = React.memo<CatItemProps>(({ cat, idx, isHovered, onHover, maxAmount }) => {
   const plan = planOf(cat);
@@ -36,7 +36,7 @@ export const CatItem = React.memo<CatItemProps>(({ cat, idx, isHovered, onHover,
           {planPct > 0 && <div className="h-full shrink-0" style={{ width: `${(planPct / washPct) * 100}%`, backgroundImage: PLAN_HATCH }} />}
         </div>
         {washPct > 0 && (
-          <div className="absolute inset-y-0 w-[2px]" style={{ left: `calc(${washPct}% - 2px)`, backgroundColor: cat.color }} />
+          <div className="absolute bottom-0 left-0 h-[2px]" style={{ width: `${washPct}%`, backgroundColor: cat.color }} />
         )}
       </div>
 

@@ -228,6 +228,7 @@ export const ensureCalendarNoteIcon = (database: Database.Database = db): void =
 /**
  * แท็บนับวัน: วันสำคัญ / วันหมดอายุ / วันต่ออายุ (idempotent, รันทุกครั้งที่เปิดระบบ — DB เดิมที่ verified แล้วก็ได้ตารางนี้)
  * date = วันตั้งต้น (ISO); repeat 'monthly' / 'yearly' หมุนไปรอบถัดไปฝั่ง frontend — เก็บแค่วันตั้งต้น ไม่เขียนทับ
+ * every_months = งานที่ต้องทำทุก N เดือน (repeat เป็น 'none'): date คือวันที่ทำครั้งล่าสุด ครบกำหนด = date + N เดือน และเลยกำหนดได้จนกว่าจะกดทำแล้ว
  */
 export const ensureCountdownSchema = (database: Database.Database = db): void => {
   database.exec(`
@@ -240,14 +241,19 @@ export const ensureCountdownSchema = (database: Database.Database = db): void =>
       color TEXT,
       note TEXT,
       pinned INTEGER NOT NULL DEFAULT 0 CHECK(pinned IN (0, 1)),
+      every_months INTEGER CHECK(every_months BETWEEN 1 AND 120),
       created_at TEXT DEFAULT CURRENT_TIMESTAMP
     ) STRICT;
   `);
-  // ตารางที่สร้างก่อนมีสีต่อรายการ
+  // ตารางที่สร้างก่อนมีสีต่อรายการ / รอบทุก N เดือน
   const cols = (database.prepare('PRAGMA table_info(countdown_events)').all() as { name: string }[]).map(c => c.name);
   if (!cols.includes('color')) {
     database.exec('ALTER TABLE countdown_events ADD COLUMN color TEXT');
     log.info('schema', 'เพิ่มคอลัมน์ color ในตารางนับวัน (countdown_events) เรียบร้อย');
+  }
+  if (!cols.includes('every_months')) {
+    database.exec('ALTER TABLE countdown_events ADD COLUMN every_months INTEGER CHECK(every_months BETWEEN 1 AND 120)');
+    log.info('schema', 'เพิ่มคอลัมน์ every_months ในตารางนับวัน (countdown_events) เรียบร้อย');
   }
 };
 
@@ -274,6 +280,7 @@ export const ensureInvestmentSchema = (): void => {
         price REAL NOT NULL,
         fetched_at TEXT NOT NULL,
         source TEXT NOT NULL,
+        market_at TEXT,
         FOREIGN KEY (asset_id) REFERENCES assets(id) ON DELETE CASCADE
       ) STRICT;
 
@@ -285,6 +292,13 @@ export const ensureInvestmentSchema = (): void => {
         recorded_at TEXT NOT NULL
       ) STRICT;
     `);
+
+    // เวลาของราคาตามแหล่งข้อมูล (fetched_at = เวลาที่เราดึง) — DB เดิมยังไม่มี
+    const cacheCols = (db.prepare('PRAGMA table_info(price_cache)').all() as { name: string }[]).map(c => c.name);
+    if (!cacheCols.includes('market_at')) {
+      db.exec('ALTER TABLE price_cache ADD COLUMN market_at TEXT');
+      log.info('schema', 'เพิ่มคอลัมน์ market_at ในตารางราคา (price_cache) เรียบร้อย');
+    }
 
     const cols = new Set((db.prepare('PRAGMA table_info(transactions)').all() as { name: string }[]).map(c => c.name));
     if (cols.size === 0) return; // DB ใหม่ — ตาราง transactions จะถูกสร้างพร้อมคอลัมน์ครบใน initSchema

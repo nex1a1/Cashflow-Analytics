@@ -67,8 +67,8 @@ const fn = () => vi.fn();
 const dataFns = [
   'setCashflowGroups', 'refreshData', 'setImportPreview', 'handleSaveTransaction', 'handleUpdateTransaction', 'handleDeleteTransaction',
   'handleDeleteAllData', 'handleSaveBatch', 'handleFileUpload', 'confirmImport', 'handleCategoryChange', 'handleDeleteCategory',
-  'handleAddCategory', 'handleMoveCategory', 'handleDayTypeChange', 'handleDayNoteChange', 'handleDayTypeConfigChange', 'handleAddDayType',
-  'handleDeleteDayType', 'handleMoveDayType', 'handleUpdateCashflowGroup', 'handleAddCashflowGroup', 'handleDeleteCashflowGroup', 'handleMoveCashflowGroup',
+  'handleAddCategory', 'handleReorderCategories', 'handleDayTypeChange', 'handleDayNoteChange', 'handleDayTypeConfigChange', 'handleAddDayType',
+  'handleDeleteDayType', 'handleReorderDayTypes', 'handleUpdateCashflowGroup', 'handleAddCashflowGroup', 'handleDeleteCashflowGroup', 'handleReorderCashflowGroups',
 ];
 const uiFns = [
   'setActiveTab', 'setShowAddModal', 'setShowExportModal', 'setShowImportGuide', 'setAddForm', 'handleOpenAddModal', 'setHideFixedExpenses',

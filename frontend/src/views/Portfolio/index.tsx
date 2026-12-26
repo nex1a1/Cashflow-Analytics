@@ -6,9 +6,10 @@ import { formatMoney } from '@/utils/formatters';
 import PortfolioSummary from './PortfolioSummary';
 import AssetRow from './AssetRow';
 import AssetsModal from './AssetsModal';
-import { AssetSort, AssetSortKey, describePriceAge, plColor, sortAssets } from './portfolioHelpers';
+import { AssetSort, AssetSortKey, describePriceAge, formatSignedPct, plColor, sortAssets } from './portfolioHelpers';
 import { assetColorMap, buildAllocation } from './portfolioCharts';
 import { tc } from '@/constants/theme';
+import { STORAGE_KEYS } from '@/constants/storageKeys';
 
 const TH = 'px-3 py-2 text-[11px] font-bold text-ink-muted text-right first:text-left first:sticky first:left-0 first:z-2 first:bg-canvas';
 const CELL = 'px-3 py-2.5 text-right font-mono tabular-nums text-[13px]';
@@ -28,10 +29,17 @@ const COLUMNS: { label: string; sort?: AssetSortKey }[] = [
 const PortfolioView = memo(function PortfolioView() {
   const { portfolio, isRefreshing, priceStatus, failedPrices, refreshPrices, setManualPrice } = usePortfolio();
   const { handleOpenTradeModal } = useAppUI();
-  const [manageOpen, setManageOpen] = useState(false);
-  const closeManage = useCallback(() => setManageOpen(false), []);
+  const [manage, setManage] = useState<{ id?: string } | null>(null); // หน้าจัดการสินทรัพย์: null = ปิด, ไม่มี id = เพิ่มใหม่
+  const closeManage = useCallback(() => setManage(null), []);
+  const editAsset = useCallback((id: string) => setManage({ id }), []);
   const [sort, setSort] = useState<AssetSort>({ key: 'value', dir: 'desc' });
-  const [hideInactive, setHideInactive] = useState(false);
+  const [hideInactive, setHideInactive] = useState(() => {
+    try { return localStorage.getItem(STORAGE_KEYS.PORTFOLIO_HIDE_INACTIVE) === '1'; } catch { return false; }
+  });
+  const changeHideInactive = (on: boolean) => {
+    setHideInactive(on);
+    try { localStorage.setItem(STORAGE_KEYS.PORTFOLIO_HIDE_INACTIVE, on ? '1' : '0'); } catch { /* not saved: fine */ }
+  };
   const toggleSort = useCallback((key: AssetSortKey) => {
     setSort(prev => (prev.key === key ? { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: key === 'name' ? 'asc' : 'desc' }));
   }, []);
@@ -52,7 +60,7 @@ const PortfolioView = memo(function PortfolioView() {
     return <p className="py-20 text-center text-sm text-ink-muted">กำลังโหลดพอร์ต…</p>;
   }
 
-  const age = describePriceAge(portfolio.totals.oldestPriceAt);
+  const age = describePriceAge(portfolio.totals.oldestPriceAt, undefined, portfolio.totals.oldestCheckedAt);
   const offline = priceStatus === 'offline' || priceStatus === 'partial';
   const failedNames = portfolio.assets.filter(a => failedPrices[a.id]).map(a => a.name);
   const { totals } = portfolio;
@@ -72,7 +80,7 @@ const PortfolioView = memo(function PortfolioView() {
           )}
           <button
             type="button"
-            onClick={() => setManageOpen(true)}
+            onClick={() => setManage({})}
             className="flex items-center gap-2 px-3 py-2 text-[11px] font-bold border border-line bg-surface text-ink-soft hover:text-ink-display hover:bg-surface-hover"
           >
             <Gem className="w-4 h-4" /> จัดการสินทรัพย์
@@ -105,10 +113,10 @@ const PortfolioView = memo(function PortfolioView() {
         <div className="flex flex-col items-center gap-3 py-24 border border-line bg-surface text-center">
           <PiggyBank className="w-12 h-12 text-ink-muted" />
           <p className="text-lg font-bold text-ink-display">ยังไม่มีสินทรัพย์ลงทุน</p>
-          <p className="text-sm text-ink-body max-w-md">เพิ่มสินทรัพย์ (ทอง หุ้น คริปโต ฯลฯ) แล้วบันทึกซื้อ/ขายที่หน้าฐานข้อมูลบัญชี ในหมวดลงทุน/ออม</p>
+          <p className="text-sm text-ink-body max-w-md">เพิ่มสินทรัพย์ (ทอง หุ้น คริปโต ฯลฯ) แล้วกดปุ่ม “ซื้อ” ท้ายแถวเพื่อบันทึกรายการแรก</p>
           <button
             type="button"
-            onClick={() => setManageOpen(true)}
+            onClick={() => setManage({})}
             className="flex items-center gap-2 px-4 py-2 text-xs font-bold border border-accent/50 bg-accent/10 hover:bg-accent hover:text-on-accent text-accent-ink"
           >
             <Gem className="w-4 h-4" /> เพิ่มสินทรัพย์
@@ -119,7 +127,7 @@ const PortfolioView = memo(function PortfolioView() {
           <PortfolioSummary portfolio={portfolio} />
           {inactiveCount > 0 && (
             <label className="self-end flex items-center gap-2 text-[11px] font-bold text-ink-body cursor-pointer select-none">
-              <input type="checkbox" checked={hideInactive} onChange={e => setHideInactive(e.target.checked)} className="accent-accent" />
+              <input type="checkbox" checked={hideInactive} onChange={e => changeHideInactive(e.target.checked)} className="accent-accent" />
               ซ่อนที่ไม่ได้ถืออยู่ ({inactiveCount})
             </label>
           )}
@@ -156,6 +164,7 @@ const PortfolioView = memo(function PortfolioView() {
                     asset={a}
                     onSetPrice={setManualPrice}
                     onTrade={handleOpenTradeModal}
+                    onEdit={editAsset}
                     color={tc(colors[a.id])}
                     weight={weights[a.id] ?? null}
                     priceError={failedPrices[a.id]}
@@ -168,7 +177,7 @@ const PortfolioView = memo(function PortfolioView() {
                   <td className={`${CELL} font-bold text-ink-display`}>{formatMoney(totals.marketValue)}</td>
                   <td className={`${CELL} ${plColor(totals.unrealized)}`}>
                     {totals.unrealized > 0 ? '+' : ''}{formatMoney(totals.unrealized)}
-                    {totals.cost > 0 && <div className="text-[11px]">{totals.unrealized > 0 ? '+' : ''}{((totals.unrealized / totals.cost) * 100).toFixed(2)}%</div>}
+                    {totals.cost > 0 && <div className="text-[11px]">{formatSignedPct((totals.unrealized / totals.cost) * 100)} <span className="font-sans text-ink-muted">ของต้นทุนที่ถืออยู่</span></div>}
                   </td>
                   <td className={`${CELL} ${plColor(totals.realized)}`}>{totals.realized === 0 ? '–' : `${totals.realized > 0 ? '+' : ''}${formatMoney(totals.realized)}`}</td>
                   <td />
@@ -179,7 +188,7 @@ const PortfolioView = memo(function PortfolioView() {
         </>
       )}
 
-      {manageOpen && <AssetsModal onClose={closeManage} />}
+      {manage && <AssetsModal onClose={closeManage} initialId={manage.id} />}
     </div>
   );
 });

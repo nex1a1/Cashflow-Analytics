@@ -9,6 +9,18 @@ interface AccentStyle {
 }
 
 const ACCENT: Record<string, AccentStyle> = {
+  neutral: {
+    header: 'bg-surface border-line',
+    title: 'text-ink-display',
+    glow: '',
+    btn: 'bg-canvas hover:bg-surface-hover text-ink-body hover:text-ink-display border border-line'
+  },
+  danger: {
+    header: 'bg-surface border-line',
+    title: 'text-danger',
+    glow: 'border-t-2 border-t-danger',
+    btn: ''
+  },
   emerald: {
     header: 'bg-surface border-line',
     title: 'text-income',

@@ -10,16 +10,21 @@ export interface CountdownEvent {
   date: string;
   repeat: CountdownRepeat;
   icon: string | null;
-  /** user-picked #RRGGBB for the icon box and row stripe; null = neutral */
+  /** user-picked #RRGGBB for the icon box and the timeline; null = neutral */
   color: string | null;
   note: string | null;
   pinned: boolean;
+  /**
+   * a job due every N months after `date`, the last time it was done (repeat is 'none'). Unlike a repeating event it
+   * never rolls on by itself: past its due date it stays overdue until it is marked done. null for every other kind
+   */
+  everyMonths: number | null;
 }
 
 export interface CountdownStatus {
   /** the date being counted to: the anchor, or the next round of a repeating event (today counts as "next") */
   target: string;
-  /** days from today to target: > 0 upcoming, 0 today, < 0 already passed (only a non-repeating event can be < 0) */
+  /** days from today to target: > 0 upcoming, 0 today, < 0 already passed (a one-off event, or an overdue every-N-months job) */
   days: number;
   /** which round target is for a repeating event (anchor = 0, so a 3rd anniversary is 3); null for 'none' */
   round: number | null;
@@ -42,8 +47,14 @@ export const addMonthsClamped = (anchor: string, n: number): string => {
   return `${ny}-${pad(nm)}-${pad(Math.min(d, daysInMonth(ny, nm)))}`;
 };
 
+type Schedule = Pick<CountdownEvent, 'date' | 'repeat' | 'everyMonths'>;
+
 /** where the event stands on `today` */
-export const countdownStatus = (e: Pick<CountdownEvent, 'date' | 'repeat'>, today: string): CountdownStatus => {
+export const countdownStatus = (e: Schedule, today: string): CountdownStatus => {
+  if (e.everyMonths) {
+    const target = addMonthsClamped(e.date, e.everyMonths);
+    return { target, days: daysBetween(today, target), round: null };
+  }
   if (e.repeat === 'none' || e.date >= today) {
     return { target: e.date, days: daysBetween(today, e.date), round: e.repeat === 'none' ? null : 0 };
   }
@@ -68,40 +79,45 @@ export const spanBetween = (a: string, b: string): { years: number; months: numb
   return { years: Math.floor(months / 12), months: months % 12, days };
 };
 
-/** "1 ปี 2 เดือน 5 วัน" — parts that are zero are left out; same day gives "" */
-export const formatSpan = (a: string, b: string): string => {
-  const { years, months, days } = spanBetween(a, b);
-  return [years && `${years} ปี`, months && `${months} เดือน`, days && `${days} วัน`].filter(Boolean).join(' ');
+/** "7 ปี 2 เดือน" beside a day count too big to picture: whole months only, "" when under three months apart */
+export const roughSpan = (a: string, b: string): string => {
+  const { years, months } = spanBetween(a, b);
+  if (!years && months < 3) return '';
+  return [years && `${years} ปี`, months && `${months} เดือน`].filter(Boolean).join(' ');
 };
 
 export interface CountdownRow { event: CountdownEvent; status: CountdownStatus }
 
+/** a job past its due date: a problem to act on, unlike a one-off day that simply went by */
+export const isOverdue = ({ event, status }: CountdownRow) => !!event.everyMonths && status.days < 0;
+
+/** how far ahead the timeline runs; anything later is listed apart */
+export const HORIZON_DAYS = 365;
+
 /**
- * Upcoming (today first, then the nearest) and past (most recent first) lists, plus the featured event:
- * the nearest pinned one if any is pinned, else the nearest upcoming, else the most recent past.
+ * Every event in exactly one list: pinned ones first whatever their state, then overdue jobs (longest overdue first),
+ * the next year and beyond it (nearest first), and past days (most recent first).
  */
 export const groupCountdowns = (events: CountdownEvent[], today: string) => {
-  const rows = events.map(event => ({ event, status: countdownStatus(event, today) }));
-  const upcoming = rows.filter(r => r.status.days >= 0).sort((x, y) => x.status.days - y.status.days || x.event.title.localeCompare(y.event.title, 'th'));
-  const past = rows.filter(r => r.status.days < 0).sort((x, y) => y.status.days - x.status.days || x.event.title.localeCompare(y.event.title, 'th'));
-  const pinned = [...upcoming, ...past].find(r => r.event.pinned);
-  return { upcoming, past, featured: pinned ?? upcoming[0] ?? past[0] ?? null };
+  const byDays = (sign: 1 | -1) => (x: CountdownRow, y: CountdownRow) =>
+    sign * (x.status.days - y.status.days) || x.event.title.localeCompare(y.event.title, 'th');
+  const all = events.map((event): CountdownRow => ({ event, status: countdownStatus(event, today) }));
+  const rows = all.filter(r => !r.event.pinned);
+  return {
+    pinned: all.filter(r => r.event.pinned).sort(byDays(1)),
+    overdue: rows.filter(isOverdue).sort(byDays(1)),
+    soon: rows.filter(r => r.status.days >= 0 && r.status.days <= HORIZON_DAYS).sort(byDays(1)),
+    far: rows.filter(r => r.status.days > HORIZON_DAYS).sort(byDays(1)),
+    past: rows.filter(r => r.status.days < 0 && !isOverdue(r)).sort(byDays(-1)),
+  };
 };
+export type CountdownGroups = ReturnType<typeof groupCountdowns>;
 
 /**
- * How far through the current round a repeating event is (0 just after the previous round, 1 on the day).
- * null when there is no previous round to measure from: a one-off event, or a series whose anchor is still ahead.
+ * every date the event lands on from today up to `horizon` days ahead (monthly events land several times; an
+ * every-N-months job only once, since the round after that depends on when it gets done)
  */
-export const cycleProgress = (e: Pick<CountdownEvent, 'date' | 'repeat'>, today: string): number | null => {
-  const { target, days, round } = countdownStatus(e, today);
-  if (e.repeat === 'none' || !round) return null;
-  const prev = addMonthsClamped(e.date, (round - 1) * (e.repeat === 'yearly' ? 12 : 1));
-  const length = daysBetween(prev, target);
-  return length > 0 ? 1 - days / length : 1;
-};
-
-/** every date the event lands on from today up to `horizon` days ahead (monthly events land several times) */
-export const occurrencesWithin = (e: Pick<CountdownEvent, 'date' | 'repeat'>, today: string, horizon: number): string[] => {
+export const occurrencesWithin = (e: Schedule, today: string, horizon: number): string[] => {
   const first = countdownStatus(e, today);
   if (first.days < 0 || first.days > horizon) return [];
   if (e.repeat === 'none') return [first.target];

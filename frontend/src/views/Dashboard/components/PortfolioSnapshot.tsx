@@ -30,7 +30,7 @@ const PortfolioSnapshot = memo(function PortfolioSnapshot() {
   if (!portfolio || portfolio.assets.length === 0) return null;
 
   const { totals } = portfolio;
-  const age = describePriceAge(totals.oldestPriceAt);
+  const age = describePriceAge(totals.oldestPriceAt, undefined, totals.oldestCheckedAt);
   const degraded = priceStatus === 'offline' || priceStatus === 'partial' || !!age?.stale;
   const pct = totals.cost > 0 ? (totals.unrealized / totals.cost) * 100 : null;
   const gain = totals.unrealized > 0;

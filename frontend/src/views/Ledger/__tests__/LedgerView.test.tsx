@@ -70,9 +70,8 @@ const mount = (over: Partial<LedgerViewProps> = {}) => {
 };
 const btn = (text: string) => byText('button', text)!;
 const text = () => container!.textContent!;
-const filterToggle = () => [...document.querySelectorAll('button')].find(b => b.textContent!.startsWith('ตัวกรอง'))!;
 
-beforeEach(() => Object.values(fn).forEach(f => f.mockClear()));
+beforeEach(() => { localStorage.clear(); Object.values(fn).forEach(f => f.mockClear()); });
 afterEach(() => {
   if (root) act(() => root!.unmount());
   container?.remove();
@@ -112,7 +111,7 @@ describe('LedgerView — list view', () => {
     mount({ displayTransactions: many, transactions: many });
     // sorted by date one day is never split → one page of 120
     expect(text()).toContain('หน้า 1 • แสดง 120 จาก 120 รายการ');
-    click(container!.querySelector('th[title="เรียงตามจำนวนเงิน"]')); // sort by amount → pages of 50
+    click(container!.querySelector('button[title="เรียงตามจำนวนเงิน"]')); // sort by amount → pages of 50
     expect(text()).toContain('แสดง 50 จาก 120 รายการ');
     expect(text()).toContain('/3');
     expect(text()).toContain('รายจ่ายหน้านี้฿500.00');
@@ -130,19 +129,16 @@ describe('LedgerView — table (horizontal) view', () => {
     mount({ displayTransactions: [tx('lunch', 'c-food', 300, '2026-01-06')], transactions: data });
     toTable();
     expect(q('tfoot')!.textContent).toContain('1,000.00'); // both food rows, though the list shows one
+    expect(text()).toContain('29,000.00'); // and the summary above it is the whole period again
   });
 
-  it('a table filter narrows the table and lights the button; clearing restores it', () => {
+  it('a table filter narrows the table; clearing restores it', () => {
     mount({ transactions: [...data, { ...tx('fun', 'c-food', 40, '2026-01-06'), allocation_type: 'want' } as TransactionDisplay, { ...tx('need', 'c-food', 60, '2026-01-06'), allocation_type: 'need' } as TransactionDisplay] });
     toTable();
-    click(filterToggle());
-    expect(filterToggle().className).not.toContain('border-warn!');
     click(btn('Need'));
     expect(q('tfoot')!.textContent).toContain('60.00');
     expect(q('tfoot')!.textContent).not.toContain('1,100.00');
-    expect(filterToggle().className).toContain('border-warn!');
-    expect(text()).toContain('1 ตัวกรองทำงานอยู่');
-    click(byText('button', 'ล้างตัวกรอง'));
+    click(byText('button', 'ล้างทั้งหมด'));
     expect(q('tfoot')!.textContent).toContain('1,100.00');
   });
 

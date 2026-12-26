@@ -74,14 +74,19 @@ describe('SummaryVitals — income, expense, money left', () => {
     expect(t).toContain('30,000.00'); // รายรับรวม
     expect(t).toContain('20,000.00'); // รายจ่ายรวม
     expect(t).toContain('10,000.00'); // เงินเหลือสุทธิ
-    expect(t).toContain('เฉลี่ย ฿1,000.00 / วัน'); // 30,000 / 30
-    expect(t).toContain('เฉลี่ย ฿666.67 / วัน'); // 20,000 / 30
+    expect(t).toContain('เฉลี่ย ฿1,000/วัน'); // 30,000 / 30
+    expect(t).toContain('เฉลี่ย ฿667/วัน'); // 20,000 / 30
   });
 
-  it('per-day averages divide by the days that have passed, not the whole month', () => {
-    show({ elapsedDays: 6 }); // day 6 of the current month
-    expect(text()).toContain('เฉลี่ย ฿5,000.00 / วัน'); // 30,000 / 6
-    expect(text()).not.toContain('เฉลี่ย ฿1,000.00 / วัน');
+  it('mid-period: income spreads over the whole period, expense uses the spent-so-far average, plan gets its own line', () => {
+    show({
+      elapsedDays: 6, dailyAvg: 500,
+      vitals: { income: 30_000, expense: 20_000, savings: 3_000, net: 10_000, savingsRate: 33.3, planned: { income: 0, expense: 0, savings: 0 }, ahead: { income: 0, expense: 17_000 } },
+    });
+    expect(text()).toContain('เฉลี่ย ฿1,000/วัน'); // 30,000 / 30, not / 6
+    expect(text()).toContain('เฉลี่ย ฿500/วัน'); // not 20,000 / 6
+    expect(text()).toContain('จ่ายแล้ว ฿3,000.00 · แผน ฿17,000.00');
+    expect(text()).not.toContain('รับแล้ว');
   });
 
   it('"ใช้ไป" and "เหลือ" add up to 100%, and "ใช้ไป" turns danger only past 100%', () => {
@@ -276,28 +281,22 @@ describe('SummaryStrategic — rule cards', () => {
     expect(t).toContain('3 รายการ');
   });
 
-  it('food: share of expense as the headline, against the 25% rule, with the worded status in the details', () => {
+  it('food: share of expense as the headline, against the 25% rule', () => {
     show();
     expect(card('ค่าอาหาร').textContent).toContain('15.0%');
     expect(card('ค่าอาหาร').textContent).toContain('< 25% ของรายจ่าย');
-    expect(openDetails('ค่าอาหาร').textContent).toContain('สมดุลดี');
     remount({ foodPercentage: 22 }); // past 80% of 25%
     expect(nearBadges()).toBe(1);
-    expect(openDetails('ค่าอาหาร').textContent).toContain('ปานกลาง');
     remount({ foodPercentage: 30 });
-    expect(openDetails('ค่าอาหาร').textContent).toContain('สัดส่วนสูง');
     expect(overBadges()).toBe(1);
   });
 
-  it('food: daily average and work vs holiday on the card; the peak day in the details; empty details when nothing was spent on food', () => {
+  it('food: daily average, work vs holiday, share of income and the peak day, all on the card', () => {
     show();
     const t = card('ค่าอาหาร').textContent!;
-    expect(t).toContain('฿100.00');
-    expect(t).toContain('ทำงาน ฿150.00');
-    expect(t).toContain('หยุด ฿100.00');
-    expect(openDetails('ค่าอาหาร').textContent).toContain('฿450.00'); // peak
+    for (const s of ['฿100.00', 'ทำงาน ฿150.00', 'หยุด ฿100.00', '10.0% ของรายรับ', 'วันที่จ่ายมากสุด ฿450.00']) expect(t).toContain(s);
     remount({ foodTotal: 0, foodDailyAvg: 0, foodPercentage: 0 });
-    expect(openDetails('ค่าอาหาร').textContent).toContain('ไม่มีข้อมูลค่าอาหารในช่วงนี้');
+    expect(card('ค่าอาหาร').textContent).toContain('ไม่มีข้อมูลค่าอาหารในช่วงนี้');
   });
 
   it('daily expense: the average per day without rent, rent-inclusive on its own line; no rent → one figure', () => {
@@ -306,6 +305,10 @@ describe('SummaryStrategic — rule cards', () => {
     expect(t).toContain('฿466.67');
     expect(t).toContain('ไม่รวมค่าที่พัก');
     expect(t).toContain('รวมค่าที่พักแล้ว฿666.67/วัน');
+    remount({ livingDailyAvg: 666.67 }); // rent is in the period but not due yet
+    t = card('รายจ่ายเฉลี่ย/วัน').textContent!;
+    expect(t).toContain('ค่าที่พักยังไม่ถึงกำหนดจ่าย');
+    expect(t).not.toContain('รวมค่าที่พักแล้ว');
     remount({ rentTotal: 0, livingDailyAvg: 666.67 });
     t = card('รายจ่ายเฉลี่ย/วัน').textContent!;
     expect(t).toContain('฿666.67');

@@ -1,39 +1,42 @@
 import { useState, useCallback, useMemo, ReactNode } from 'react';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, Pencil } from 'lucide-react';
 import { PortfolioAsset } from '@/types';
 import FieldError from '@/components/shared/FieldError';
 import { formatMoney, formatThaiDateShort } from '@/utils/formatters';
-import { describeHolding, describePriceAge, formatUnits, plColor, summarizeTrades } from './portfolioHelpers';
+import { describeHolding, describePriceAge, formatUnits, holdingSpan, plColor, summarizeTrades } from './portfolioHelpers';
 import useToday from '@/hooks/useToday';
 
 interface AssetDetailProps {
   asset: PortfolioAsset;
   unit: string;
   onSetPrice: (id: string, price: number) => Promise<boolean>;
+  /** เปิดหน้าจัดการสินทรัพย์ที่ตัวนี้ */
+  onEdit: (id: string) => void;
 }
 
 const signed = (n: number) => `${n > 0 ? '+' : ''}${formatMoney(n)}`;
 const TH = 'py-1.5 pr-3 text-[11px] font-bold text-ink-muted bg-canvas sticky top-0';
 
-function Tile({ label, value, sub, valueClass = 'text-ink-display' }: { label: string; value: ReactNode; sub?: ReactNode; valueClass?: string }) {
+function Tile({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
   return (
     <div className="bg-canvas px-3 py-2.5 flex flex-col gap-0.5 min-w-0">
       <span className="text-[11px] font-bold text-ink-muted">{label}</span>
-      <span className={`font-mono tabular-nums text-[15px] font-bold ${valueClass}`}>{value}</span>
+      <span className="font-mono tabular-nums text-[15px] font-bold text-ink-display">{value}</span>
       {sub && <span className="text-[11px] text-ink-muted truncate">{sub}</span>}
     </div>
   );
 }
 
-export default function AssetDetail({ asset, unit, onSetPrice }: AssetDetailProps) {
+export default function AssetDetail({ asset, unit, onSetPrice, onEdit }: AssetDetailProps) {
   const [priceInput, setPriceInput] = useState('');
   const today = useToday();
   const [priceError, setPriceError] = useState<string | null>(null);
   const sum = useMemo(() => summarizeTrades(asset.trades), [asset.trades]);
   const history = useMemo(() => [...sum.rows].reverse(), [sum.rows]);
-  const age = describePriceAge(asset.priceAt);
+  const age = describePriceAge(asset.priceAt, undefined, asset.priceCheckedAt);
   const held = asset.units > 0;
-  const firstDate = sum.rows[0]?.date;
+  const span = holdingSpan(sum.rows);
+  const soldOn = held ? null : span?.to ?? sum.rows.at(-1)?.date ?? null; // ขายหมดแล้ว = นับถึงวันที่ขาย ไม่ใช่ถึงวันนี้
 
   const submitPrice = useCallback(async () => {
     const n = Number(priceInput.replace(/,/g, ''));
@@ -57,28 +60,12 @@ export default function AssetDetail({ asset, unit, onSetPrice }: AssetDetailProp
         </p>
       )}
 
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-px bg-line border border-line">
+      {/* เฉพาะที่แถวในตารางไม่ได้บอก — มูลค่า ราคา ต้นทุนเฉลี่ย และกำไร/ขาดทุนอยู่ในแถวแล้ว */}
+      <div className="grid grid-cols-4 gap-px bg-line border border-line">
         <Tile
           label="ต้นทุนที่ถืออยู่"
           value={held ? formatMoney(asset.cost) : '–'}
-          sub={asset.avgCostPerUnit != null ? `เฉลี่ย ${formatMoney(asset.avgCostPerUnit)} / ${unit}` : undefined}
-        />
-        <Tile
-          label="มูลค่าตอนนี้"
-          value={asset.marketValue == null ? '–' : formatMoney(asset.marketValue)}
-          sub={asset.price == null ? 'ยังไม่มีราคา' : `${formatMoney(asset.price)} / ${unit}`}
-        />
-        <Tile
-          label="กำไร/ขาดทุน (ยังไม่ขาย)"
-          value={asset.unrealized == null ? '–' : signed(asset.unrealized)}
-          valueClass={plColor(asset.unrealized)}
-          sub={asset.unrealizedPct != null ? `${asset.unrealizedPct > 0 ? '+' : ''}${asset.unrealizedPct.toFixed(2)}% ของต้นทุน` : undefined}
-        />
-        <Tile
-          label="กำไร/ขาดทุน (ขายแล้ว)"
-          value={sum.sellCount === 0 ? '–' : signed(asset.realized)}
-          valueClass={plColor(asset.realized)}
-          sub={sum.sellCount === 0 ? 'ยังไม่เคยขาย' : `ขาย ${sum.sellCount} ครั้ง · ได้เงิน ${formatMoney(sum.soldAmount)}`}
+          sub={held ? undefined : 'ไม่ได้ถืออยู่'}
         />
         <Tile
           label="ซื้อทั้งหมด"
@@ -86,9 +73,14 @@ export default function AssetDetail({ asset, unit, onSetPrice }: AssetDetailProp
           sub={`${sum.buyCount} ครั้ง · ${formatUnits(sum.boughtUnits)} ${unit}`}
         />
         <Tile
+          label="ขายทั้งหมด"
+          value={sum.sellCount === 0 ? '–' : formatMoney(sum.soldAmount)}
+          sub={sum.sellCount === 0 ? 'ยังไม่เคยขาย' : `${sum.sellCount} ครั้ง · ${formatUnits(sum.soldUnits)} ${unit}`}
+        />
+        <Tile
           label="ถือมาแล้ว"
-          value={firstDate ? describeHolding(firstDate, today) : '–'}
-          sub={firstDate ? `ซื้อครั้งแรก ${formatThaiDateShort(firstDate)}` : undefined}
+          value={span ? describeHolding(span.from, soldOn ?? today) : '–'}
+          sub={span ? (soldOn ? `${formatThaiDateShort(span.from)} – ${formatThaiDateShort(soldOn)}` : `ซื้อครั้งแรก ${formatThaiDateShort(span.from)}`) : undefined}
         />
       </div>
 
@@ -96,7 +88,7 @@ export default function AssetDetail({ asset, unit, onSetPrice }: AssetDetailProp
         <div className="flex-1 min-w-0">
           <h3 className="text-[11px] font-bold text-ink-muted mb-1">ประวัติซื้อขาย ({asset.trades.length})</h3>
           {asset.trades.length === 0 ? (
-            <p className="text-[11px] text-ink-muted">ยังไม่มีรายการ — บันทึกที่หน้าฐานข้อมูลบัญชี เลือกหมวดลงทุน/ออมแล้วเลือกสินทรัพย์นี้</p>
+            <p className="text-[11px] text-ink-muted">ยังไม่มีรายการ — กดปุ่ม “ซื้อ” ท้ายแถวของสินทรัพย์นี้เพื่อบันทึกรายการแรก</p>
           ) : (
             <div className="max-h-[320px] overflow-y-auto border border-line">
               <table className="w-full text-[11px]">
@@ -162,6 +154,13 @@ export default function AssetDetail({ asset, unit, onSetPrice }: AssetDetailProp
               : 'ประเภทนี้ไม่มีแหล่งราคาอัตโนมัติ — กรอกราคาเองเมื่ออยากอัปเดตมูลค่า'}
           </p>
           {age && <p className={`text-[11px] ${age.stale ? 'text-warn' : 'text-ink-muted'}`}>{age.label}</p>}
+          <button
+            type="button"
+            onClick={() => onEdit(asset.id)}
+            className="mt-2 self-start flex items-center gap-2 px-3 py-1.5 text-[11px] font-bold border border-line text-ink-soft hover:text-ink-display hover:bg-surface-hover"
+          >
+            <Pencil className="w-3.5 h-3.5" /> แก้ไขสินทรัพย์
+          </button>
         </div>
       </div>
     </div>

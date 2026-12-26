@@ -1,9 +1,13 @@
-// Force Demo Mode BEFORE requiring any modules
-process.env.USE_DEMO_DB = 'true';
-
+import './forceDemoDb'; // must stay the first import
+import path from 'node:path';
 import db from '../config/db';
 import { initSchema } from '../models/schema';
 import crypto from 'node:crypto';
+
+// This script clears the database it opens, so it refuses anything but the demo file
+if (path.basename(db.name) !== 'cashflow_demo.db') {
+    throw new Error(`seed:demo stopped: ${db.name} is not cashflow_demo.db`);
+}
 
 console.log('Starting Mockup Database Generation...');
 

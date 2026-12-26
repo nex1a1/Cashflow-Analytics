@@ -9,6 +9,8 @@ interface VictoryCardProps {
   dailyLeft: number;
   elapsedDays: number;
   periodDays: number;
+  /** The whole period is still to come. */
+  notStarted?: boolean;
   dailyIncome: number;
   dailySavings: number;
   habitPulse?: HabitPulse;
@@ -32,6 +34,7 @@ export const StrategicVictoryCard = memo(({
   dailyLeft,
   elapsedDays,
   periodDays,
+  notStarted = false,
   dailyIncome,
   dailySavings,
   habitPulse,
@@ -61,7 +64,7 @@ export const StrategicVictoryCard = memo(({
         {!showSkeleton && (
           <div className="text-[11px] text-ink-muted leading-tight">
             {isPositive ? 'เหลือสุทธิ/วัน' : 'ติดลบสุทธิ/วัน'}
-            <span className="block mt-0.5">รอบ {periodDays} วัน · ผ่านไป {elapsedDays} วัน</span>
+            <span className="block mt-0.5">รอบ {periodDays} วัน · {notStarted ? 'ยังไม่เริ่ม ตัวเลขจากแผน' : `ผ่านไป ${elapsedDays} วัน`}</span>
             <span className="flex items-center gap-1 mt-1">
               <ArrowDownToLine size={12} className="shrink-0 text-income" /> รับ <span className="tabular-nums text-income">{formatBaht(dailyIncome)}</span>/วัน
             </span>

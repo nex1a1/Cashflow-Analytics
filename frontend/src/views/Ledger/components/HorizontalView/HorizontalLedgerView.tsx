@@ -19,13 +19,7 @@ import { tc, FONT_MONO, readable } from '@/constants/theme';
 const parseYearMonth = (dateStr: string) => {
   if (!dateStr) return { year: 0, monthIdx: 0 };
   const dateObj = parseDateStrToObj(dateStr);
-  let year = dateObj.getFullYear();
-  const monthIdx = dateObj.getMonth();
-
-  if (year > 0 && year < 2500) {
-    year += 543;
-  }
-  return { year, monthIdx };
+  return { year: dateObj.getFullYear(), monthIdx: dateObj.getMonth() };
 };
 
 /** below this width per category column the header name no longer fits: icon-only headers */
@@ -58,6 +52,8 @@ interface HorizontalLedgerViewProps {
   period?: string;
   filterOptions?: HeatmapEngineOptions;
   clearFilters?: () => void;
+  /** turns on rent / water / power / internet, which the table leaves out by default */
+  showFixedCosts?: () => void;
   isFilterActive?: boolean;
 }
 
@@ -74,6 +70,7 @@ export default function HorizontalLedgerView({
   period,
   filterOptions = {},
   clearFilters,
+  showFixedCosts,
   isFilterActive = false
 }: HorizontalLedgerViewProps) {
   // UI State
@@ -90,6 +87,7 @@ export default function HorizontalLedgerView({
   // ─── 1. Engine: Pure Data Logic ───
   const {
     expenseTransactions,
+    hiddenFixedTotal,
     activeCategories,
     sortedDates,
     cellMap,
@@ -196,6 +194,15 @@ export default function HorizontalLedgerView({
   const denseAvail = tableWidth - DATE_COL.dense - TOTAL_COL.dense;
   const denseScale = needSum > 0 && needSum < denseAvail ? denseAvail / needSum : 1;
 
+  // A scroll box would stop the header sticking to the page, so the table is one only when the columns
+  // really don't fit; then it gets its own height and the header sticks inside it.
+  const fits = !dense || needSum <= denseAvail;
+
+  const planned = expenseTransactions.reduce((sum, t) => (t.date > today ? sum + (Number(t.amount) || 0) : sum), 0);
+  const hasNote = hiddenFixedTotal > 0 || planned > 0;
+  const NOTE_H = 28;
+  const footBottom = hasNote ? NOTE_H : 0;
+
   const sinceCycleStart = cycleMode ? runningTotals(sortedDates, dailyTotal, groupOf) : null;
 
   // ─── 3. Styles ───
@@ -223,6 +230,11 @@ export default function HorizontalLedgerView({
             ล้างตัวกรองตาราง
           </button>
         )}
+        {hiddenFixedTotal > 0 && (
+          <button type="button" onClick={showFixedCosts} className="mt-3 text-xs font-bold text-accent-ink hover:underline underline-offset-2 cursor-pointer">
+            แสดงค่าหอ/น้ำ/ไฟ/เน็ต {formatBaht(hiddenFixedTotal)}
+          </button>
+        )}
       </div>
     );
   }
@@ -237,7 +249,7 @@ export default function HorizontalLedgerView({
       <HeatmapTooltip tooltip={hover && !pinned.some(t => t.key === hover.key) ? hover.data : null} />
 
       {/* ── Table ── */}
-      <div ref={scrollRef} className="w-full" style={{ overflowX: 'auto' }}>
+      <div ref={scrollRef} className="w-full" style={fits ? undefined : { overflow: 'auto', maxHeight: 'calc(100vh - 6rem)' }}>
         <table
           onMouseLeave={handleCellLeave}
           className="heatmap-table"
@@ -325,7 +337,7 @@ export default function HorizontalLedgerView({
                             fontFamily: FONT_MONO,
                             letterSpacing: '0.05em',
                           }}>
-                            {isNewYear ? 'YEAR' : cycleMode ? 'รอบ' : 'MONTH'}
+                            {isNewYear ? 'ขึ้นปีใหม่' : cycleMode ? 'รอบ' : 'เดือน'}
                           </span>
                           <span style={{
                             fontSize: '12px',
@@ -369,7 +381,7 @@ export default function HorizontalLedgerView({
           <tfoot>
             <tr>
               <td style={{
-                position: 'sticky', bottom: 0, left: 0, zIndex: 50,
+                position: 'sticky', bottom: footBottom, left: 0, zIndex: 50,
                 background: bgFoot,
                 borderTop: `1.5px solid ${border2}`,
                 borderRight: `1px solid ${border}`,
@@ -385,7 +397,7 @@ export default function HorizontalLedgerView({
                 <td key={cat.id} 
                   className={`heatmap-footer-cell col-idx-${idx}`}
                   style={{
-                    position: 'sticky', bottom: 0, zIndex: 40,
+                    position: 'sticky', bottom: footBottom, zIndex: 40,
                     background: bgFoot,
                     borderTop: `1.5px solid ${border2}`,
                     borderRight: `1px solid ${border}`,
@@ -431,7 +443,7 @@ export default function HorizontalLedgerView({
               ))}
 
               <td style={{
-                position: 'sticky', bottom: 0, right: 0, zIndex: 50,
+                position: 'sticky', bottom: footBottom, right: 0, zIndex: 50,
                 background: bgFoot,
                 borderTop: `1.5px solid ${border2}`,
                 borderLeft: `1px solid ${border}`,
@@ -457,6 +469,25 @@ export default function HorizontalLedgerView({
                 </div>
               </td>
             </tr>
+            {hasNote && (
+              <tr>
+                <td colSpan={activeCategories.length + 2} data-total-note
+                  style={{ position: 'sticky', bottom: 0, zIndex: 40, height: NOTE_H, background: bgFoot, padding: '0 6px', textAlign: 'right' }}
+                  className="text-[11px] tabular-nums text-ink-body">
+                  {/* sticky: stays in view when the columns scroll sideways */}
+                  <span className="sticky right-1.5 inline-block">
+                  {planned > 0 && <span title="แผน = รายการที่ลงล่วงหน้า ยังไม่ถึงวันที่ แต่นับในยอดนี้แล้ว">ในยอดนี้เป็นแผน {formatBaht(planned)}</span>}
+                  {planned > 0 && hiddenFixedTotal > 0 && ' · '}
+                  {hiddenFixedTotal > 0 && (
+                    <>
+                      ไม่รวมค่าหอ/น้ำ/ไฟ/เน็ต {formatBaht(hiddenFixedTotal)} · รวมทั้งหมด {formatBaht(grandTotal + hiddenFixedTotal)}{' '}
+                      <button type="button" onClick={showFixedCosts} className="ml-1 font-bold text-accent-ink hover:underline underline-offset-2 cursor-pointer">แสดงด้วย</button>
+                    </>
+                  )}
+                  </span>
+                </td>
+              </tr>
+            )}
           </tfoot>
         </table>
       </div>

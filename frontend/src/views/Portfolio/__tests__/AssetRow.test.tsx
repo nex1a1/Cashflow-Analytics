@@ -18,7 +18,7 @@ const mount = (asset: PortfolioAsset, props: { weight?: number | null; priceErro
   root = createRoot(container);
   act(() => root!.render(
     <table><tbody>
-      <AssetRow asset={asset} onSetPrice={setPrice} onTrade={onTrade} color={props.color ?? '#112233'} weight={props.weight === undefined ? null : props.weight} priceError={props.priceError} />
+      <AssetRow asset={asset} onSetPrice={setPrice} onTrade={onTrade} onEdit={vi.fn()} color={props.color ?? '#112233'} weight={props.weight === undefined ? null : props.weight} priceError={props.priceError} />
     </tbody></table>,
   ));
 };
@@ -90,7 +90,7 @@ describe('AssetRow profit and loss', () => {
 
   it('unrealised loss: no plus, no red - a soft grey', () => {
     mount(mkAsset('a', { unrealized: -300, unrealizedPct: -3 }));
-    expect(cellText(6)).toBe('−300.00-3.00%');
+    expect(cellText(6)).toBe('−300.00−3.00%');
     expect(cells()[6].classList.contains('text-ink-soft')).toBe(true);
     expect(cells()[6].classList.contains('text-expense')).toBe(false);
   });

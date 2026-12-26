@@ -33,6 +33,25 @@ describe('BatchAddModal — opening', () => {
     expect(document.activeElement).toBe(amountInput());
   });
 
+  it('opened from the portfolio: the title names the trade and only that asset\'s rows are suggested, following the form', async () => {
+    const buy = { id: 't1', date: '2026-01-05', side: 'buy', units: 1, amount: 300, pricePerUnit: 300, description: 'ซื้อกองทุน' };
+    h.portfolio = { assets: [{ ...asset, trades: [buy] }] };
+    const other = { categoryId: 'c-save', categoryName: 'ออมทอง', description: 'ของตัวอื่น', amount: 50, allocation_type: 'savings' as const, count: 9, lastDate: '2026-01-01' };
+    await mount({ isOpen: false, frequentItems: [other] });
+    await update({ isOpen: true, defaultType: 'savings', defaultAssetId: 'a1', defaultSide: 'buy' });
+    const rows = () => [...document.querySelectorAll('.sugg-item .truncate.min-w-0')].map(e => e.textContent);
+    expect(q('[role="dialog"]')!.getAttribute('aria-label')).toBe('บันทึกซื้อ กองทุนทดสอบ');
+    expect(rows()).toEqual(['ซื้อกองทุน']);
+    click(byText('[role="group"][aria-label="ซื้อหรือขาย"] button', 'ขาย')!);
+    await flushAll();
+    expect(q('[role="dialog"] h3')!.textContent).toContain('บันทึกขาย กองทุนทดสอบ');
+    expect(document.body.textContent).toContain('ยังไม่เคยบันทึกขาย กองทุนทดสอบ');
+    await update({ isOpen: false });
+    await update({ isOpen: true, defaultAssetId: undefined });
+    expect(q('[role="dialog"]')!.getAttribute('aria-label')).toBe('สรุปค่าใช้จ่ายประจำวัน');
+    expect(rows()).toEqual(['ของตัวอื่น']);
+  });
+
 });
 
 describe('BatchAddModal — adding to the cart', () => {

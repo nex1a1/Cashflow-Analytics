@@ -156,11 +156,12 @@ export function renderMoMBadge(currentAdjustedExpense: number, prevAdjustedExpen
   );
 }
 
+// Sticky cells: backgrounds stay opaque so columns scrolled under them never show through.
 // ─── Shared summary-cell background helper ─────────────────────────────────────
 
 export function getSummaryCellBg(isExcluded: boolean, isColHover: boolean, isRowHovered: boolean): string {
-  if (isExcluded) return 'text-neutral-700 bg-canvas opacity-25 select-none line-through';
+  if (isExcluded) return 'text-ink-muted bg-canvas select-none line-through';
   if (isColHover) return 'bg-surface-hover';
-  if (isRowHovered) return 'bg-surface-hover/80';
+  if (isRowHovered) return 'bg-surface-hover';
   return 'bg-canvas group-hover:bg-surface-hover';
 }

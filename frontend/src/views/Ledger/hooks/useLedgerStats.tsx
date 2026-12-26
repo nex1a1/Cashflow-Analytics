@@ -28,6 +28,8 @@ interface LedgerStatsProps {
   advancedFilterGroup?: string;
   setAdvancedFilterGroup?: (groupId: string) => void;
   allDatesInPeriod?: string[];
+  /** ISO today: the daily average counts the days up to it, as the Calendar does */
+  today?: string;
   filterPeriod?: string;
 }
 
@@ -214,6 +216,7 @@ export function useLedgerStats({
   advancedFilterGroup,
   setAdvancedFilterGroup,
   allDatesInPeriod = [],
+  today,
   filterPeriod = ''
 }: LedgerStatsProps) {
   const catTypeMap = useMemo(() => buildCatTypeMap(categories), [categories]);
@@ -276,13 +279,15 @@ export function useLedgerStats({
     return months.size;
   }, [displayTransactions, filterPeriod]);
 
-  const periodDays = Math.max(1, allDatesInPeriod?.length || 1);
+  const daysSoFar = allDatesInPeriod.length === 0 ? 1 : allDatesInPeriod.filter(d => !today || d <= today).length;
 
-  const getSubValue = (total: number) => {
+  /** `planned` = the part of `total` dated after today, left out of the daily average like the days it falls on. */
+  const getSubValue = (total: number, planned = 0) => {
     if (uniqueMonths > 1) {
       return `เฉลี่ย ${formatBaht(total / uniqueMonths)} / เดือน`;
     }
-    return `เฉลี่ย ${formatBaht(total / periodDays)} / วัน`;
+    if (daysSoFar === 0) return ''; // the period hasn't started
+    return `เฉลี่ย ${formatBaht((total - planned) / daysSoFar)} / วัน`;
   };
 
   const renderCard = (g: CashflowGroup) => (

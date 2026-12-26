@@ -13,6 +13,7 @@ import CategoryGlyph from '@/components/shared/CategoryGlyph';
 
 import { tc, readable } from '@/constants/theme';
 import { PanelTitle } from './panelParts';
+import { ChartFilterBadge } from './ChartFilterBadge';
 
 // --- Helpers ---
 const getSmartDate = (dateStr: string | undefined, todayIso: string) => {
@@ -302,6 +303,7 @@ export default function TopTransactions() {
               {showBills ? 'รวมรายการประจำ' : `ซ่อนรายการประจำ ${billCount}`}
             </button>
           )}
+          <ChartFilterBadge />
         </div>
 
         {/* Real-time sum & Pareto indicator pill */}

@@ -10,7 +10,8 @@ import { RecurringItem, RecurringRow } from '@/utils/recurring';
 import { Category, CashflowGroup, DayType, FrequentItem, AllocationType, TransactionPayload } from '../../../types';
 import { tc } from '@/constants/theme';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
-import { signedTradeAmount } from '@/views/Portfolio/portfolioHelpers';
+import { usePortfolio } from '@/context/PortfolioContext';
+import { signedTradeAmount, tradeSuggestions } from '@/views/Portfolio/portfolioHelpers';
 import { bahtToSatang, satangToBaht, formatMoney } from '@/utils/formatters';
 
 export interface PendingBatchItem {
@@ -64,6 +65,9 @@ export default function BatchAddModal({
   const [suggCatFilter, setSuggCatFilter] = useState('ALL');
   const [currentFormType, setCurrentFormType] = useState(defaultType || 'expense');
   const [formDate, setFormDate] = useState(defaultDate || '');
+  const [trade, setTrade] = useState<{ assetId: string; side: 'buy' | 'sell' }>({ assetId: '', side: 'buy' });
+  const handleTradeChange = useCallback((assetId: string, side: 'buy' | 'sell') => setTrade({ assetId, side }), []);
+  const { portfolio } = usePortfolio();
 
   const formMethodsRef = useRef<ExternalFormControls | null>(null);
   const prevIsOpen = useRef(false);
@@ -123,6 +127,15 @@ export default function BatchAddModal({
   const resolvedDefaultCatId = defaultCategory
     ? (categories.find(c => c.id === defaultCategory || c.name === defaultCategory)?.id || defaultExpenseCatId)
     : defaultExpenseCatId;
+
+  // เปิดจากปุ่มซื้อ/ขายในหน้าพอร์ต: หัวข้อและรายการแนะนำตามสินทรัพย์ที่เลือกอยู่ในฟอร์ม (เปลี่ยนตัวหรือฝั่งแล้วเปลี่ยนตาม)
+  const tradeAsset = defaultAssetId && currentFormType === 'savings' ? portfolio?.assets.find(a => a.id === trade.assetId) : undefined;
+  const tradeLabel = tradeAsset && `${trade.side === 'sell' ? 'ขาย' : 'ซื้อ'} ${tradeAsset.name}`;
+  const title = tradeLabel ? `บันทึก${tradeLabel}` : 'สรุปค่าใช้จ่ายประจำวัน';
+  const suggestions = useMemo(
+    () => (tradeAsset ? tradeSuggestions(tradeAsset, trade.side, frequentItems, resolvedDefaultCatId) : frequentItems),
+    [tradeAsset, trade.side, frequentItems, resolvedDefaultCatId],
+  );
 
   const groupMap = useMemo(() => {
     return cashflowGroups.reduce<Record<string, CashflowGroup>>((acc, g) => {
@@ -318,7 +331,7 @@ export default function BatchAddModal({
 
   return (
     <div className="fixed inset-0 bg-black/80 z-100 flex items-center justify-center p-3 sm:p-6">
-      <div ref={trapRef} role="dialog" aria-modal="true" aria-label="สรุปค่าใช้จ่ายประจำวัน" tabIndex={-1} 
+      <div ref={trapRef} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} 
         className={`rounded-none shadow-2xl shadow-black/80 flex flex-col w-full max-w-[1460px] h-[82vh] min-h-[540px] max-h-[820px] overflow-hidden border ${tokens.surface}`}
         style={{ borderTop: `4px solid ${tc('accent')}`, borderRadius: 0 }}
       >
@@ -326,7 +339,7 @@ export default function BatchAddModal({
         {/* Modal Header */}
         <div className={`px-5 py-4 border-b flex justify-between items-center shrink-0 ${tokens.headerFooter}`}>
           <h3 className="text-base font-bold flex items-center gap-2 text-slate-100">
-            <CalendarPlus className="w-5 h-5 text-accent-ink" /> สรุปค่าใช้จ่ายประจำวัน
+            <CalendarPlus className="w-5 h-5 text-accent-ink" /> {title}
           </h3>
           <button 
             type="button" 
@@ -368,9 +381,11 @@ export default function BatchAddModal({
             externalFormSetter={(methods) => { formMethodsRef.current = methods; }}
             onTypeChange={setCurrentFormType}
             onDateChange={setFormDate}
+            onTradeChange={handleTradeChange}
             dayTypes={dayTypes}
             dayTypeConfig={dayTypeConfig}
             editingItem={editingItem}
+            cart={pendingItems}
             onCancelEdit={handleCancelEdit}
           />
 
@@ -383,8 +398,9 @@ export default function BatchAddModal({
             setSuggCatFilter={setSuggCatFilter}
             onApplySuggestion={applyAddFormSuggestion}
             isProcessing={isProcessing}
-            frequentItems={frequentItems}
-            headerSlot={recurringSlot}
+            frequentItems={suggestions}
+            emptyText={tradeLabel && `ยังไม่เคยบันทึก${tradeLabel}`}
+            headerSlot={tradeAsset ? undefined : recurringSlot}
           />
 
           <CartList

@@ -6,7 +6,7 @@ import React, { memo, useMemo, useState } from 'react';
 import { useDashboardContext } from '../../context/DashboardContext';
 import CategoryGlyph from '@/components/shared/CategoryGlyph';
 import { buildCategoryTrends, CategoryTrend } from '@/utils/categoryTrendHelpers';
-import { formatAmount, THAI_MONTHS_SHORT } from '@/utils/formatters';
+import { formatBahtShort, THAI_MONTHS_SHORT } from '@/utils/formatters';
 import { isCyclePeriod, monthKeyOf, stripCycle } from '@/utils/payCycle';
 import useToday from '@/hooks/useToday';
 import { Category } from '@/types';
@@ -15,7 +15,7 @@ import { tc } from '@/constants/theme';
 const W = 100;
 const H = 40;
 // analytics.monthlyCatMap is already in Baht (transactions are converted on fetch)
-const baht = (v: number) => formatAmount(Math.round(v));
+const baht = (v: number) => formatBahtShort(Math.round(v));
 const periodTick = (key: string, cycle: boolean) =>
   `${cycle ? 'รอบ ' : ''}${THAI_MONTHS_SHORT[Number(key.slice(5, 7)) - 1]} ${key.slice(2, 4)}`;
 const unitOf = (cycle: boolean) => (cycle ? 'รอบ' : 'เดือน');
@@ -33,9 +33,9 @@ function ChangeBadge({ trend, cycle }: { trend: CategoryTrend; cycle: boolean })
     else if (pctChange <= -5) cls = 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20';
 
     if (comparisonType === 'avg') {
-      title = `เทียบกับค่าเฉลี่ยรวมทั้งช่วง (${baht(periodAvg)} ฿/${unitOf(cycle)})`;
+      title = `เทียบกับค่าเฉลี่ยรวมทั้งช่วง (${baht(periodAvg)}/${unitOf(cycle)})`;
     } else if (priorKey) {
-      title = `เทียบกับช่วงก่อนหน้า (${periodTick(priorKey, cycle)}: ${baht(priorAmount ?? 0)} ฿)`;
+      title = `เทียบกับช่วงก่อนหน้า (${periodTick(priorKey, cycle)}: ${baht(priorAmount ?? 0)})`;
     }
   } else {
     title = comparisonType === 'mom' ? 'ช่วงก่อนหน้าไม่มียอดใช้จ่าย' : 'หมวดใหม่';
@@ -130,7 +130,7 @@ function MiniLine({ trend, color, hoveredIdx, onHover }: MiniLineProps) {
           }}
         >
           <div className="rounded-none bg-surface border border-line-strong shadow-2xl py-0.5 px-1.5 text-[11px] font-mono text-neutral-200 flex items-center gap-1">
-            <span className="font-bold text-white">{baht(series[hoveredIdx])} ฿</span>
+            <span className="font-bold text-white">{baht(series[hoveredIdx])}</span>
           </div>
         </div>
       )}
@@ -169,7 +169,7 @@ const CategoryTrendCard = memo(({ trend, cat, cycle }: CategoryTrendCardProps) =
             <span className="font-bold text-white flex items-center gap-1.5 min-w-0 truncate">
               <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: color }} />
               <span className="text-slate-300 font-mono">{periodTick(keys[hoveredIdx], cycle)}:</span>
-              <span className="text-white font-bold">{baht(series[hoveredIdx])} ฿</span>
+              <span className="text-white font-bold">{baht(series[hoveredIdx])}</span>
               {hasPartial && hoveredIdx === n - 1 && (
                 <span className="text-amber-400 text-[11px] font-sans font-medium shrink-0">(ยังไม่จบ)</span>
               )}
@@ -182,13 +182,13 @@ const CategoryTrendCard = memo(({ trend, cat, cycle }: CategoryTrendCardProps) =
           <>
             <span
               className="text-neutral-100 font-bold group-hover:text-white"
-              title={`เฉลี่ยต่อ${unitOf(cycle)}ตลอดช่วงที่เลือก (${baht(trend.periodAvg)} ฿)`}
+              title={`เฉลี่ยต่อ${unitOf(cycle)}ตลอดช่วงที่เลือก (${baht(trend.periodAvg)})`}
             >
-              {baht(trend.periodAvg)} ฿<span className="text-slate-500 font-normal">/{unitOf(cycle)}</span>
+              {baht(trend.periodAvg)}<span className="text-slate-500 font-normal">/{unitOf(cycle)}</span>
             </span>
             <span
               className="text-slate-500 group-hover:text-slate-400 cursor-help"
-              title={trend.latestKey ? `ยอด${unitOf(cycle)}ล่าสุด (${periodTick(trend.latestKey, cycle)}): ${baht(trend.latestAmount)} ฿` : undefined}
+              title={trend.latestKey ? `ยอด${unitOf(cycle)}ล่าสุด (${periodTick(trend.latestKey, cycle)}): ${baht(trend.latestAmount)}` : undefined}
             >
               ล่าสุด {baht(trend.latestAmount)}
             </span>

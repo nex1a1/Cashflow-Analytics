@@ -1,114 +1,67 @@
-import { memo, useMemo } from 'react';
+import { memo, useMemo, type ReactNode } from 'react';
 import Dropdown from '@/components/shared/Dropdown';
-import { ChevronUp, ChevronDown, AlertTriangle } from 'lucide-react';
 import ConfirmDeleteButton from '@/components/shared/ConfirmDeleteButton';
-import DebouncedInput from './DebouncedInput';
 import IconPicker from '@/components/shared/IconPicker';
-import { Category, CashflowGroup } from '../../../types';
+import { categoryRenameWarning } from '@/utils/nameLinks';
+import NameInput from './NameInput';
+import type { Category, CashflowGroup } from '@/types';
 
 export interface CategoryRowProps {
   cat: Category;
   isNew?: boolean;
-  isIncome?: boolean;
-  placeholder?: string;
-  onMove: (id: string, dir: string) => void;
+  /** drag handle; none for a category waiting for a group */
+  grip?: ReactNode;
+  /** transactions using it, all time; undefined = not known yet */
+  count?: number;
+  /** groups of the same type */
+  groups: CashflowGroup[];
   onChange: (id: string, field: string, value: any) => unknown;
   onDelete: (id: string) => void;
-  filteredGroups?: CashflowGroup[];
-  cashflowGroups?: CashflowGroup[];
-  isFirst?: boolean;
-  isLast?: boolean;
 }
 
-const CategoryRow = memo(({
-  cat,
-  isNew,
-  isIncome,
-  placeholder,
-  onMove,
-  onChange,
-  onDelete,
-  filteredGroups = [],
-  cashflowGroups = [],
-  isFirst,
-  isLast
-}: CategoryRowProps) => {
-  const focusBorder = isIncome 
-    ? 'focus:border-emerald-500/70' 
-    : 'focus:border-accent/70';
-
-  const accentFocus = `${focusBorder} focus:shadow-none focus:ring-0`;
-
-  const group = cashflowGroups.find(g => g.id === cat.cashflowGroup);
-  const groupColor = group?.color || '#334155';
-
-  const currentGroupValid = !cat.cashflowGroup || filteredGroups.some(g => g.id === cat.cashflowGroup);
-
-  const inputCls = `px-2 py-[3px] border outline-hidden font-semibold text-[13px] leading-[27px] flex-1 min-w-0 rounded-sm bg-canvas border-line ${accentFocus} text-ink-display placeholder-ink-muted`;
-
-  const selectTheme = !currentGroupValid
-    ? 'border-warn/50 bg-warn/10 text-warn focus:border-warn'
-    : `bg-canvas border-line text-ink-display ${focusBorder}`;
-  const selectCls = `w-40 ${selectTheme}`;
-  const groupOptions = useMemo(
-    () => filteredGroups.map(g => ({ value: g.id, label: g.name, color: g.color })),
-    [filteredGroups],
+const CategoryRow = memo(({ cat, isNew, grip, count, groups, onChange, onDelete }: CategoryRowProps) => {
+  const group = groups.find(g => g.id === cat.cashflowGroup);
+  const others = useMemo(
+    () => groups.filter(g => g.id !== cat.cashflowGroup).map(g => ({ value: g.id, label: g.name, color: g.color })),
+    [groups, cat.cashflowGroup],
   );
 
   return (
-    <div data-flip-id={cat.id}
-      style={{ borderLeftColor: groupColor, borderLeftWidth: '1px' }}
-      className="flex flex-nowrap items-center gap-1.5 px-2 py-1.5 border-b last:border-0 group/cat border-line hover:bg-surface-hover/30"
-    >
-      <div className="flex flex-col items-center shrink-0 opacity-0 group-hover/cat:opacity-100 focus-within:opacity-100 text-ink-muted">
-        <button
-          type="button"
-          onClick={() => onMove(cat.id, 'UP')}
-          aria-label={`เลื่อน ${cat.name} ขึ้น`}
-          disabled={isFirst}
-          className="p-0.5 rounded-sm disabled:opacity-20 disabled:cursor-default hover:text-ink-display hover:bg-surface-elevated"
-        >
-          <ChevronUp className="w-4 h-4" />
-        </button>
-        <button
-          type="button"
-          onClick={() => onMove(cat.id, 'DOWN')}
-          aria-label={`เลื่อน ${cat.name} ลง`}
-          disabled={isLast}
-          className="p-0.5 rounded-sm disabled:opacity-20 disabled:cursor-default hover:text-ink-display hover:bg-surface-elevated"
-        >
-          <ChevronDown className="w-4 h-4" />
-        </button>
-      </div>
-
-      <IconPicker icon={cat.icon} color={cat.color} onChange={v => onChange(cat.id, 'icon', v)} />
-
-      <DebouncedInput
-        requiredMessage="ต้องมีชื่อหมวดหมู่"
-        isNew={isNew}
+    <div className="flex items-start gap-1.5 pl-1 pr-2 py-[3px] group/cat hover:bg-surface-hover/40">
+      {grip}
+      <IconPicker icon={cat.icon} color={cat.color} label={cat.name} onChange={v => onChange(cat.id, 'icon', v)} compact />
+      <NameInput
         value={cat.name || ''}
-        onDebouncedChange={val => onChange(cat.id, 'name', val)}
-        className={inputCls}
-        placeholder={placeholder ?? (isIncome ? 'ชื่อรายรับ' : 'ชื่อรายจ่าย')}
+        label={`ชื่อหมวดหมู่ ${cat.name}`}
+        requiredMessage="ต้องมีชื่อหมวดหมู่"
+        placeholder="ชื่อหมวดหมู่"
+        isNew={isNew}
+        warn={next => categoryRenameWarning(cat.name, next, group?.name ?? '')}
+        onSave={v => onChange(cat.id, 'name', v)}
+        className="font-semibold"
       />
-
-      <div className="relative shrink-0">
+      {others.length > 0 && (
+        // a category without a group always shows it; the others on hover or when tabbed to
         <Dropdown
-          value={cat.cashflowGroup || ''}
-          options={groupOptions}
+          value=""
+          options={others}
           onChange={v => onChange(cat.id, 'cashflowGroup', v)}
-          placeholder="-- กลุ่ม --"
-          className={selectCls}
-          title={!currentGroupValid ? 'กลุ่มนี้ไม่ตรงกับประเภทของหมวดหมู่' : undefined}
-          aria-label="กลุ่มของหมวดหมู่"
+          placeholder={group ? 'ย้ายกลุ่ม' : 'เลือกกลุ่ม'}
+          aria-label={`ย้าย ${cat.name} ไปกลุ่มอื่น`}
+          className={`w-[92px] h-7 shrink-0 bg-canvas border-line text-ink-display ${group ? 'opacity-0 group-hover/cat:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100' : ''}`}
         />
-        {!currentGroupValid && (
-          <AlertTriangle className="w-4 h-4 text-warn absolute -top-1 -right-1 pointer-events-none" />
-        )}
-      </div>
-
-      {/* no colour picker: a category's colour is a shade of its group's (utils/categoryColors.ts) */}
-      <ConfirmDeleteButton onConfirm={() => onDelete(cat.id)} tooltip="ลบหมวดหมู่" itemLabel={cat.name} />
+      )}
+      <span className="w-12 h-7 shrink-0 flex items-center justify-end text-[11px] tabular-nums text-ink-muted" title={count ? `ใช้อยู่ ${count.toLocaleString()} รายการ (นับทุกเดือน)` : undefined}>
+        {count === undefined ? '' : count.toLocaleString()}
+      </span>
+      <span className="h-7 flex items-center">
+        <ConfirmDeleteButton
+          onConfirm={() => onDelete(cat.id)}
+          disabled={!!count}
+          tooltip={count ? `ลบไม่ได้ มี ${count.toLocaleString()} รายการใช้หมวดนี้` : 'ลบหมวดหมู่'}
+          itemLabel={cat.name}
+        />
+      </span>
     </div>
   );
 });

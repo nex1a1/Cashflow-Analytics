@@ -25,6 +25,8 @@ export function useFlipList(ref: RefObject<HTMLElement | null>, { exit = false }
     const tops = new Map<string, number>();
     const els = new Map<string, { el: HTMLElement; top: number; left: number; width: number }>();
     list.querySelectorAll<HTMLElement>('[data-flip-id]').forEach(el => {
+      const outer = el.parentElement?.closest('[data-flip-id]');
+      if (outer && list.contains(outer)) return; // a row of a list nested in one of our rows: that list animates it
       const id = el.dataset.flipId!;
       const rect = el.getBoundingClientRect();
       const seen = rect.top - base; // includes any running slide's offset

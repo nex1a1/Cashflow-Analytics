@@ -6,7 +6,7 @@ import { StrategicFoodCard } from './StrategicFoodCard';
 import { StrategicDailyExpenseCard } from './StrategicDailyExpenseCard';
 import { StrategicVictoryCard } from './StrategicVictoryCard';
 import { SummaryForecasting } from '../Forecasting/SummaryForecasting';
-import { gradeBudget, PILL } from '../helpers';
+import { gradeBudget, NEUTRAL_PILL, PILL } from '../helpers';
 import { DisabledHint } from '../../panelParts';
 import type { SummaryAnalytics } from '../types';
 
@@ -83,10 +83,10 @@ export const AnalysisTabHeader = <T extends string = AnalysisTabId>({
                 onClick={() => !isDisabled && onChange(tab.id)}
                 className={`px-3 py-1.5 text-[11px] font-semibold border-b-2 -mb-px transition-none focus:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-white ${
                   isDisabled
-                    ? 'opacity-40 cursor-not-allowed text-neutral-600 border-b-transparent hover:text-neutral-600'
+                    ? 'cursor-not-allowed text-ink-muted border-b-transparent'
                     : isActive
                     ? 'text-neutral-100 border-b-accent-ink'
-                    : 'text-neutral-500 border-b-transparent hover:text-neutral-300'
+                    : 'text-ink-body border-b-transparent hover:text-ink-display'
                 }`}
               >
                 {tab.label}
@@ -128,7 +128,7 @@ export const SummaryStrategic = memo(({ analytics, showSkeleton }: SummaryStrate
     dailyAvg, livingDailyAvg, foodPercentage, foodTotal, foodDailyAvg, foodAhead, foodPctOfIncome,
     foodWorkdayAvg, foodHolidayAvg, dailyWorkdayAvg, dailyHolidayAvg, maxFoodDayAmount,
     wantTotal, needTotal, topWantCategories, billNeed, billWant, habitNeedSoFar, habitWantSoFar, habitPulse,
-    rentPercentage, rentTotal, rentSub, datesInPeriod, elapsedDays,
+    rentPercentage, rentTotal, rentSub, datesInPeriod, elapsedDays, notStarted,
     subscriptionTotal, subscriptionPctOfIncome, subscriptionPercentage,
     subscriptionCount, topSubscriptionServices
   } = analytics;
@@ -163,7 +163,11 @@ export const SummaryStrategic = memo(({ analytics, showSkeleton }: SummaryStrate
     netCashflow,
   });
   // Shown on every tab: it is the verdict for the period, not a detail of the overview.
-  const gradePill = !showSkeleton && (
+  const gradePill = !showSkeleton && (notStarted ? (
+    <span className="pr-2 text-[11px]">
+      <span className={`${PILL} px-2 ${NEUTRAL_PILL}`} title="ให้เกรดเมื่อช่วงนี้เริ่มแล้ว">ยังไม่เริ่ม · ตัวเลขจากแผน</span>
+    </span>
+  ) : (
     <span className="flex items-center gap-2 pr-2 text-[11px] text-ink-muted">
       {breaches.length > 0 && <span className="hidden md:inline">เกินเกณฑ์ [ {breaches.join(' · ')} ]</span>}
       <span
@@ -173,7 +177,7 @@ export const SummaryStrategic = memo(({ analytics, showSkeleton }: SummaryStrate
         เกรด {grade.g} · {grade.label}
       </span>
     </span>
-  );
+  ));
 
   const tabItems: AnalysisTabItem[] = [
     { id: 'strategic', label: 'ภาพรวมการใช้จ่าย' },
@@ -245,6 +249,7 @@ export const SummaryStrategic = memo(({ analytics, showSkeleton }: SummaryStrate
                 dailyWorkdayAvg={dailyWorkdayAvg}
                 dailyHolidayAvg={dailyHolidayAvg}
                 elapsedDays={days}
+                notStarted={notStarted}
                 showSkeleton={showSkeleton}
               />
             </div>
@@ -253,6 +258,7 @@ export const SummaryStrategic = memo(({ analytics, showSkeleton }: SummaryStrate
             <StrategicVictoryCard
               dailyLeft={dailyIncome - dailyNeed - dailyWant}
               elapsedDays={days}
+              notStarted={notStarted}
               periodDays={periodDays}
               dailyIncome={dailyIncome}
               dailySavings={totalSavings / periodDays}

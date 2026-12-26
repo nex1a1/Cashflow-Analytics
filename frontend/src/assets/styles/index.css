@@ -506,8 +506,8 @@ h1, h2, h3, h4, h5, h6 {
 /* ────────────────────────────────────────────────────────── */
 /* PURE CSS HEATMAP HOVER SYSTEM (Ultra-Performance)           */
 /* ────────────────────────────────────────────────────────── */
+/* no overflow here: it would stop the header and total rows sticking to the page */
 .heatmap-table {
-  overflow: hidden;
   position: relative;
 }
 
@@ -690,6 +690,12 @@ h1, h2, h3, h4, h5, h6 {
 :root :focus-visible:not([class*="focus-visible:ring"]):not([class*="focus:ring"]):not([tabindex="-1"]) {
   outline: 2px solid rgb(var(--accent-ink));
   outline-offset: 1px;
+}
+
+/* Text fields focus on every click and usually colour their own border too, so the ring is a 1px line laid over that border. */
+:root :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea):focus-visible:not([class*="focus-visible:ring"]):not([class*="focus:ring"]):not([tabindex="-1"]) {
+  outline-width: 1px;
+  outline-offset: -1px;
 }
 
 /* Heatmap cells sit in an overflow-hidden table: draw the focus ring inside the cell. */

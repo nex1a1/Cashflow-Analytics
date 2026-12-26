@@ -3,13 +3,14 @@ import { Pencil, Plus, Minus, TrendingUp, ChevronLeft, ChevronRight, ChevronFirs
 import EditableInput from '../../../../components/ui/EditableInput';
 import AmountEditableInput from './AmountEditableInput';
 import ConfirmDeleteButton from '@/components/shared/ConfirmDeleteButton';
-import { getThaiDayInfo, formatThaiDateShort, formatBaht } from '../../../../utils/formatters';
+import { getThaiDayInfo, formatThaiDateShort, formatThaiDayMonth, formatBaht } from '../../../../utils/formatters';
 import { TransactionDisplay, Category, CashflowGroup } from '../../../../types';
 import CategorySelect from '../../../../components/shared/CategorySelect';
 import AllocationSelect, { SegmentedToggle } from '@/components/shared/AllocationSelect';
 import { usePortfolio } from '@/context/PortfolioContext';
 import { readable, TOKENS } from '@/constants/theme';
 import { useFlipList } from '@/hooks/useFlipList';
+import useToday from '@/hooks/useToday';
 import { applyDateMove, DateMove } from '@/utils/moveDate';
 import MoveDateEditor from './MoveDateEditor';
 
@@ -58,20 +59,19 @@ interface SortHeaderProps {
 const SortHeader: React.FC<SortHeaderProps> = ({ label, sortKey, className = '', align = 'left', sortConfig, handleSort }) => {
   const isActive = sortConfig.key === sortKey;
   return (
-    <th
-      className={`px-4 py-3 font-bold cursor-pointer select-none group text-${align} ${className} ${
-        `text-ink-body hover:text-ink-display ${isActive ? 'text-accent-ink bg-surface/60' : 'hover:bg-surface-elevated/30'}`
-      }`}
-      onClick={() => handleSort(sortKey)}
-      title={`เรียงตาม${label}`}
-    >
-      <div className={`inline-flex items-center gap-1.5 text-xs uppercase tracking-wide ${align === 'right' ? 'flex-row-reverse' : ''}`}>
+    <th className={`p-0 ${className}`} aria-sort={isActive ? (sortConfig.direction === 'asc' ? 'ascending' : 'descending') : undefined}>
+      <button
+        type="button"
+        onClick={() => handleSort(sortKey)}
+        title={`เรียงตาม${label}`}
+        className={`w-full px-4 py-2.5 inline-flex items-center gap-1.5 text-xs font-bold cursor-pointer select-none hover:bg-surface-hover hover:text-ink-display ${isActive ? 'text-ink-display' : 'text-ink-body'} ${align === 'right' ? 'flex-row-reverse' : ''}`}
+      >
         {label}
-        <span className={`flex flex-col text-[11px] leading-[0.55] ${isActive ? 'opacity-100' : 'opacity-30 group-hover:opacity-70'}`}>
-          <span className={isActive && sortConfig.direction === 'asc' ? ('text-accent-ink') : ''}>▲</span>
-          <span className={isActive && sortConfig.direction === 'desc' ? ('text-accent-ink') : ''}>▼</span>
+        <span aria-hidden className="flex flex-col text-[11px] leading-[0.55] text-ink-muted">
+          <span className={isActive && sortConfig.direction === 'asc' ? 'text-accent-ink' : ''}>▲</span>
+          <span className={isActive && sortConfig.direction === 'desc' ? 'text-accent-ink' : ''}>▼</span>
         </span>
-      </div>
+      </button>
     </th>
   );
 };
@@ -105,6 +105,7 @@ export default function LedgerTable({
 }: LedgerTableProps) {
   const [pageInput, setPageInput] = useState(String(currentPage));
   const { portfolio } = usePortfolio();
+  const today = useToday();
   const assetNames = useMemo(
     () => Object.fromEntries((portfolio?.assets ?? []).map(a => [a.id, a.name])) as Record<string, string>,
     [portfolio],
@@ -351,11 +352,10 @@ export default function LedgerTable({
 
   return (
     <div className="flex flex-col w-full">
-      {/* Same pager above the table, so changing page needs no scroll to the bottom */}
-      {totalPages > 1 && <div className="flex justify-center py-2 border-b bg-surface border-line/60">{pager}</div>}
-      <div className="overflow-auto no-scrollbar relative" style={{ scrollbarWidth: 'thin' }}>
+      {/* no overflow here: a scroll box would stop the header row sticking to the page */}
+      <div className="relative">
         <table className="w-full text-left text-sm border-collapse whitespace-nowrap min-w-[780px] bg-canvas">
-          <thead className="sticky top-0 z-20 border-b bg-surface border-line/65">
+          <thead className="sticky top-0 z-40 bg-surface shadow-[0_1px_0_rgb(var(--line-strong))]">
             <tr>
               <SortHeader 
                 label="วันเดือนปี" 
@@ -365,8 +365,8 @@ export default function LedgerTable({
                 handleSort={handleSort}
               />
               <SortHeader label="หมวดหมู่" sortKey="category" className="w-[230px]" sortConfig={sortConfig} handleSort={handleSort} />
-              <th className="px-3 py-3 font-bold w-[107px] text-center text-[11px] font-black uppercase tracking-widest text-ink-body">ALLOCATION</th>
-              <th className="px-4 py-3 font-bold text-[11px] font-black uppercase tracking-widest text-ink-body">รายละเอียด</th>
+              <th className="px-3 py-2.5 font-bold w-[107px] text-center text-xs text-ink-body">ประเภท</th>
+              <th className="px-4 py-2.5 font-bold text-xs text-ink-body">รายละเอียด</th>
               <SortHeader label="จำนวนเงิน" sortKey="amount" className="w-[140px]" align="right" sortConfig={sortConfig} handleSort={handleSort} />
               <th className="sticky right-0 z-30 bg-surface border-l border-line/60 w-12 text-center" />
             </tr>
@@ -431,19 +431,20 @@ export default function LedgerTable({
                               {formatThaiDateShort(item.date)}
                             </span>
                           )}
+                          {item.date > today && <span className="text-[11px] text-ink-muted" title="ลงล่วงหน้า ยังไม่ถึงวันที่">แผน</span>}
                         </div>
                         <AddRowButtons date={item.date} onAdd={handleOpenAddModal} />
                       </div>
                     ) : (
                       <div className="flex items-center justify-between gap-1.5 w-full">
                         <div className="flex items-center gap-2 min-w-0">
-                          <div className="w-7 h-5 flex items-center justify-center shrink-0">
-                            {dateTrigger(item,
-                              <span className="text-ink-muted group-hover/date:text-(--day-ink) text-xs font-mono select-none font-bold px-1">
-                                ↳
-                              </span>
-                            )}
-                          </div>
+                          {/* same day as the row above: its date again, quieter, under the first one */}
+                          <span className="w-7 shrink-0" />
+                          {dateTrigger(item,
+                            <span className="text-xs tabular-nums text-ink-muted group-hover/date:text-(--day-ink) font-mono tracking-tight">
+                              {formatThaiDayMonth(item.date)}
+                            </span>
+                          )}
                         </div>
                         <AddRowButtons date={item.date} onAdd={handleOpenAddModal} />
                       </div>
@@ -487,7 +488,7 @@ export default function LedgerTable({
                   
                   <td className="px-3 py-1 group/input relative align-middle">
                     <Pencil className="w-3 h-3 absolute left-5 top-1/2 -translate-y-1/2 opacity-0 group-hover/input:opacity-50 pointer-events-none z-10 text-ink-muted" />
-                    <EditableInput initialValue={item.description} onSave={val => handleUpdateTransaction(item.id, 'description', val)} className="w-full bg-transparent border border-transparent outline-hidden focus:ring-1 rounded-none py-0 leading-6 px-2 pl-7 text-xs font-semibold text-ink-display hover:bg-surface hover:border-line-strong focus:border-accent-ink focus:bg-surface" placeholder="รายละเอียด..." />
+                    <EditableInput initialValue={item.description} onSave={val => handleUpdateTransaction(item.id, 'description', val)} className="w-full border tint-border [--tint-border-color:transparent] hover:[--tint-border-color:rgb(var(--line-strong))] focus:[--tint-border-color:rgb(var(--accent-ink))] outline-hidden py-0 leading-6 px-2 pl-7 text-xs font-semibold text-ink-display" placeholder="รายละเอียด..." />
                   </td>
                   
                   <td className="px-3 py-1 relative align-middle">

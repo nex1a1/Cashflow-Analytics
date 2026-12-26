@@ -214,6 +214,7 @@ describe('formatters utility', () => {
 
     it('says in Thai what it compares with; an unknown code is shown as is, PoP by default', () => {
       expect(d(12, 10).text).toBe('↑ 20.0% เทียบเดือนก่อน');
+      expect(calculatePeriodDelta({ current: 12, prev: 10, hasPriorData: true, periodLabel: 'CoC' }).text).toBe('↑ 20.0% เทียบรอบก่อน');
       expect(d(12, 10, 'income', 'QoQ').text).toBe('↑ 20.0% เทียบไตรมาสก่อน');
       expect(d(12, 10, 'income', 'HoH').text).toBe('↑ 20.0% เทียบครึ่งปีก่อน');
       expect(d(12, 10, 'income', 'YoY').text).toBe('↑ 20.0% เทียบปีก่อน');
@@ -234,11 +235,11 @@ describe('formatters utility', () => {
       expect(d(10006, 10000)).toMatchObject({ isFlat: false, arrow: '↑', formattedPct: '0.1%' });
     });
 
-    it('a negative previous total compares against its size; a huge change is capped at >999%', () => {
+    it('a negative previous total compares against its size; past ten times it shows the difference in baht', () => {
       expect(d(500, -1000, 'net')).toMatchObject({ diff: 1500, formattedPct: '150.0%', arrow: '↑', isGood: true });
-      expect(d(20000, 10).formattedPct).toBe('>999%');
+      expect(d(20000, 10).formattedPct).toBe('฿19,990');
       expect(d(10009, 1000).formattedPct).toBe('900.9%');
-      expect(d(1100, 100).formattedPct).toBe('>999%'); // exactly +1000%
+      expect(d(1100, 100).formattedPct).toBe('฿1,000'); // exactly +1000%
     });
 
     it('the tooltip writes the previous total and the signed change in baht', () => {

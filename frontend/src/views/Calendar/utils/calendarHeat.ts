@@ -6,6 +6,12 @@ import { tc } from '@/constants/theme';
  */
 export const CALENDAR_HEAT_STEPS = [300, 1000, 3000] as const;
 
+/** The steps as short labels (level 1 → 4), so a legend says the amounts without a hover. */
+export const CALENDAR_HEAT_LABELS = [
+  `<฿${CALENDAR_HEAT_STEPS[0].toLocaleString('en-US')}`,
+  ...CALENDAR_HEAT_STEPS.map(s => `฿${s.toLocaleString('en-US')}+`),
+];
+
 /** 0 = ไม่มีรายจ่าย · 1 = ปกติ · 2 = กลาง (warn) · 3 = สูง (expense) · 4 = พีค (expense เต็ม + แถบบน) */
 export const getCalendarHeatLevel = (exp: number): number => {
   if (!exp || exp <= 0) return 0;

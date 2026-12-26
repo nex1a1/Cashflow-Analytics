@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useEffect } from 'react';
-import { Star, Search, X, Check, Repeat, Clock } from 'lucide-react';
+import { Star, Search, X, Check, Repeat, Clock, SlidersHorizontal } from 'lucide-react';
 import { formatAmount, formatMoney, hexToRgb } from '../../utils/formatters';
 import { TransactionDisplay, Category, CashflowGroup, FrequentItem } from '../../types';
 import CategoryGlyph from './CategoryGlyph';
@@ -26,6 +26,12 @@ export interface QuickSuggestProps {
   defaultLimit?: number;
   /** แถวใต้หัวข้อ (ปุ่มรายการประจำ) — แผงของมันลอยทับรายการ ไม่ดันเนื้อหา */
   headerSlot?: React.ReactNode;
+  /** ข้อความเมื่อไม่มีรายการให้แนะนำเลย (ไม่ใช่เพราะตัวกรอง) */
+  emptyText?: string;
+  /** Day modal: filters folded behind a กรอง button, amounts in plain ink */
+  compact?: boolean;
+  /** suggestionKey()s of rows already logged on the day: shown muted with ลงแล้ว, still clickable */
+  recordedKeys?: Set<string>;
 }
 
 export interface SuggestionGroup extends FrequentItem {
@@ -35,11 +41,15 @@ export interface SuggestionGroup extends FrequentItem {
   variants: FrequentItem[];
 }
 
+/** Same item whatever its price */
+export const suggestionKey = (categoryId: string, description?: string | null) =>
+  `${categoryId}|${(description || '').trim().toLowerCase()}`;
+
 /** Merge rows that differ only by price, keeping the order given (the first row of a group leads it). */
 export function groupSuggestions(items: FrequentItem[]): SuggestionGroup[] {
   const byKey = new Map<string, SuggestionGroup>();
   for (const it of items) {
-    const key = `${it.categoryId}|${(it.description || '').trim().toLowerCase()}`;
+    const key = suggestionKey(it.categoryId, it.description);
     const g = byKey.get(key);
     if (g) {
       g.totalCount += it.count;
@@ -75,7 +85,10 @@ function QuickSuggest({
   className = "",
   cashflowGroups = [],
   defaultLimit = 10,
-  headerSlot
+  headerSlot,
+  emptyText,
+  compact = false,
+  recordedKeys
 }: QuickSuggestProps) {
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -110,6 +123,8 @@ function QuickSuggest({
   const [allocationFilter, setAllocationFilter] = useState('ALL');
   const [sortBy, setSortBy] = useState<SortBy>('frequent');
   const [showAll, setShowAll] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const showFilters = !compact || filtersOpen;
 
   // A new form type (income / expense / savings) starts everything over
   useEffect(() => {
@@ -128,6 +143,7 @@ function QuickSuggest({
   };
 
   const hasFilter = selectedGroup !== null || selectedCatIds.length > 0 || allocationFilter !== 'ALL';
+  const filterCount = (selectedCatIds.length || (selectedGroup !== null ? 1 : 0)) + (allocationFilter !== 'ALL' ? 1 : 0);
   const handleResetAll = () => {
     setSelectedGroup(null);
     setSelectedCatIds([]);
@@ -206,8 +222,9 @@ function QuickSuggest({
     }
 
     sourceItems.sort((a, b) => {
-      const byDate = new Date(b.lastDate).getTime() - new Date(a.lastDate).getTime();
-      if (sortBy === 'recent') return byDate;
+      const byDate = b.lastDate < a.lastDate ? -1 : b.lastDate > a.lastDate ? 1 : 0;
+      // ล่าสุด = the last one logged, not the latest date: rows dated months ahead must not sit on top
+      if (sortBy === 'recent') return (b.lastAdded ?? 0) - (a.lastAdded ?? 0) || byDate;
       return b.count !== a.count ? b.count - a.count : byDate;
     });
 
@@ -265,7 +282,7 @@ function QuickSuggest({
                 type="button"
                 onClick={() => setSortBy(val)}
                 aria-pressed={sortBy === val}
-                title={val === 'frequent' ? 'เรียงตามที่ใช้บ่อย' : 'เรียงตามที่ใช้ล่าสุด'}
+                title={val === 'frequent' ? 'เรียงตามที่ใช้บ่อย' : 'เรียงตามที่บันทึกล่าสุด'}
                 className={`relative flex items-center justify-center gap-1 px-2 py-0.5 text-[11px] font-bold transition-colors cursor-pointer ${
                   sortBy === val ? 'text-accent-ink' : 'text-slate-400 hover:text-slate-200'
                 }`}
@@ -275,10 +292,23 @@ function QuickSuggest({
               </button>
             ))}
           </div>
+
+          {compact && (
+            <button
+              type="button"
+              onClick={() => setFiltersOpen(o => !o)}
+              aria-expanded={filtersOpen}
+              title={filtersOpen ? 'ซ่อนตัวกรอง' : 'กรองตามกลุ่ม หมวด และ NEED / WANT'}
+              className={`${chipBase} shrink-0 ${filterCount > 0 ? 'border-accent-ink bg-accent/20 text-ink-display' : filtersOpen ? 'border-line-strong bg-surface-elevated text-ink-display' : chipIdle}`}
+            >
+              <SlidersHorizontal className="w-3 h-3" />
+              กรอง{filterCount > 0 && ` (${filterCount})`}
+            </button>
+          )}
         </div>
 
         {/* Groups (and NEED / WANT for expenses): one click filters, the list shows the result at once */}
-        <div role="group" aria-label="กรองตามกลุ่ม" className="flex flex-wrap items-center gap-1">
+        {showFilters && <div role="group" aria-label="กรองตามกลุ่ม" className="flex flex-wrap items-center gap-1">
           {activeGroups.map(g => {
             const on = String(selectedGroup) === String(g.id);
             return (
@@ -318,10 +348,10 @@ function QuickSuggest({
               ล้างตัวกรอง
             </button>
           )}
-        </div>
+        </div>}
 
         {/* Categories of the open group, several at a time */}
-        {groupCategories.length > 0 && (
+        {showFilters && groupCategories.length > 0 && (
           <div role="group" aria-label="หมวดในกลุ่ม" className="m-reveal flex flex-wrap gap-1 pl-2 border-l border-line">
             {groupCategories.map(c => {
               const on = selectedCatIds.some(id => String(id) === String(c.id));
@@ -350,7 +380,7 @@ function QuickSuggest({
       <div className="@container flex-1 min-h-0 overflow-y-auto custom-scrollbar">
         {quickSuggestions.length === 0 ? (
           <p key={listKey} className="m-fade-in text-xs text-center py-10 text-slate-500 font-medium">
-            ไม่พบคำแนะนำที่ตรงกับตัวกรอง
+            {(frequentItems.length === 0 && emptyText) || 'ไม่พบคำแนะนำที่ตรงกับตัวกรอง'}
           </p>
         ) : (
           // keyed by the filters: picking / removing a group, category or option re-mounts the list,
@@ -370,6 +400,7 @@ function QuickSuggest({
 
                 const sign = formType === 'savings' ? '฿' : formType === 'expense' ? '−฿' : '+฿';
                 const hasAlt = s.variants.length > 0;
+                const recorded = !!recordedKeys?.has(suggestionKey(s.categoryId, s.description));
                 // The card button is a subgrid over its row, so the other-price chips (buttons of their own, never nested
                 // in the card) can sit in the card's lower-right cell, right under the main price, when the list is wide
                 // enough (@md). Narrower, they drop to a line under the card.
@@ -401,8 +432,11 @@ function QuickSuggest({
                       </div>
                       
                       <div className="flex flex-col items-start min-w-0 overflow-hidden leading-tight flex-1">
-                        <span className="text-xs font-bold truncate w-full group-hover:text-white transition-colors">
-                          {s.description || catObj?.name || 'อื่นๆ'}
+                        <span className={`text-xs font-bold w-full flex items-center gap-1.5 group-hover:text-white transition-colors ${recorded ? 'text-ink-muted' : ''}`}>
+                          <span className="truncate min-w-0">{s.description || catObj?.name || 'อื่นๆ'}</span>
+                          {recorded && (
+                            <span className="shrink-0 flex items-center gap-0.5 text-[11px] font-medium text-ink-body"><Check className="w-3 h-3 text-income" /> ลงแล้ว</span>
+                          )}
                         </span>
                         <div className="flex items-center gap-1 text-[11px] font-medium truncate w-full mt-0.5 text-slate-500 group-hover:text-slate-400 transition-colors">
                           {catObj?._group?.name && (
@@ -419,7 +453,7 @@ function QuickSuggest({
                     </div>
 
                     <div className={`row-span-2 flex items-center justify-end gap-1.5 pl-2 pr-3 border-l border-line/60 ${hasAlt ? '@md:row-span-1 @md:items-end @md:pt-1' : ''}`}>
-                      <span className={`text-xs font-bold tabular-nums tracking-tight ${formType === 'expense' ? 'text-expense group-hover:text-red-300' : 'text-emerald-400 group-hover:text-emerald-300'} transition-colors`}>
+                      <span className={`text-xs font-bold tabular-nums tracking-tight ${compact ? (recorded ? 'text-ink-muted' : 'text-ink-display') : formType === 'expense' ? 'text-expense group-hover:text-red-300' : 'text-emerald-400 group-hover:text-emerald-300'} transition-colors`}>
                         {sign}{formatMoney(s.amount)}
                       </span>
                       <span className="text-[11px] leading-4 font-bold text-slate-500 group-hover:text-slate-300 transition-colors shrink-0">

@@ -80,7 +80,7 @@ export const DayGrid = ({ f }: { f: DayFrame }) => (
   </>
 );
 
-/** Bottom axis: Day 1 · Day N (วันนี้) · Day last, plus 5/10/15… ticks kept clear of the edges and of today's label. `live` off: a finished period has no today. */
+/** Bottom axis: วัน 1 · วัน N (วันนี้) · last day, plus 5/10/15… ticks kept clear of the edges and of today's label. `live` off: a finished period has no today. */
 export function DayAxis({ f, today, live = true }: { f: DayFrame; today: number; live?: boolean }) {
   const { padL, baseY, totalDays, getX } = f;
   const xToday = getX(today);
@@ -91,13 +91,13 @@ export function DayAxis({ f, today, live = true }: { f: DayFrame; today: number;
   return (
     <>
       <line x1={padL} y1={baseY} x2={xEnd} y2={baseY} stroke={tc('line')} strokeWidth="1" />
-      {xToday - padL > 90 && <MonoText x={padL} y={baseY + 12} fill={tc('ink-muted')}>Day 1</MonoText>}
-      <MonoText x={xToday} y={baseY + 12} fill={tc('ink-body')} textAnchor="middle" fontWeight="bold">Day {today}{live && ' (วันนี้)'}</MonoText>
-      {xEnd - xToday > 100 && <MonoText x={xEnd} y={baseY + 12} fill={tc('ink-muted')} textAnchor="end">Day {totalDays}</MonoText>}
+      {xToday - padL > 90 && <MonoText x={padL} y={baseY + 12} fill={tc('ink-muted')}>วัน 1</MonoText>}
+      <MonoText x={xToday} y={baseY + 12} fill={tc('ink-body')} textAnchor="middle" fontWeight="bold">วัน {today}{live && ' (วันนี้)'}</MonoText>
+      {xEnd - xToday > 100 && <MonoText x={xEnd} y={baseY + 12} fill={tc('ink-muted')} textAnchor="end">วัน {totalDays}</MonoText>}
       {ticks.map(d => {
         const x = getX(d);
         if (x < padL + 16 || x > xEnd - 16) return null;
-        if (Math.abs(x - xToday) < 60) return null; // "Day N (วันนี้)" is ~95px wide, centered on today
+        if (Math.abs(x - xToday) < 60) return null; // "วัน N (วันนี้)" is ~95px wide, centered on today
         return (
           <g key={d}>
             <line x1={x} y1={baseY} x2={x} y2={baseY + 3} stroke={tc('ink-muted')} strokeWidth="1" />
@@ -109,10 +109,10 @@ export function DayAxis({ f, today, live = true }: { f: DayFrame; today: number;
   );
 }
 
-/** Tooltip heading "Day N (วันนี้ | คาดการณ์)". */
+/** Tooltip heading "วัน N (วันนี้ | คาดการณ์)". */
 export const TooltipDay = ({ y, day, isToday, isFuture }: { y: number; day: number; isToday: boolean; isFuture: boolean }) => (
   <MonoText x="8" y={y} fill={tc('ink-display')} fontWeight="bold">
-    Day {day}
+    วัน {day}
     <tspan fill={isToday ? tc('accent-ink') : isFuture ? tc('ink-body') : tc('ink-muted')} fontSize="11" fontWeight="normal">
       {isToday ? ' (วันนี้)' : isFuture ? ' (คาดการณ์)' : ''}
     </tspan>

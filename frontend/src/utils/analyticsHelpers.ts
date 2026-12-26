@@ -203,7 +203,7 @@ const buildMonthlyComboChartData = (
   datasets: [
     { type: 'line', label: 'Cashflow', data: sortedMonthsKeys.map(m => (cashflowMap[m]?.income || 0) - (cashflowMap[m]?.totalExp || 0)), borderColor: tc('ink-display'), backgroundColor: tc('ink-display'), borderWidth: 4, pointRadius: 5, pointBackgroundColor: tc('ink-display'), pointBorderWidth: 2 },
     { type: 'bar', label: 'รายรับ', data: sortedMonthsKeys.map(m => cashflowMap[m]?.income || 0), backgroundColor: tc('income'), borderColor: tc('income'), borderRadius: 0 },
-    { type: 'bar', label: 'รายจ่ายรวม', data: sortedMonthsKeys.map(m => cashflowMap[m]?.totalExp || 0), backgroundColor: tc('accent'), borderColor: tc('accent'), borderRadius: 0 },
+    { type: 'bar', label: 'รายจ่ายรวม', data: sortedMonthsKeys.map(m => cashflowMap[m]?.totalExp || 0), backgroundColor: tc('expense'), borderColor: tc('expense'), borderRadius: 0 },
   ],
 });
 
@@ -215,8 +215,8 @@ const buildDailyComboChartData = (
   hideWantExpenses: boolean
 ) => {
   let barLabel = 'รายจ่ายจริง';
-  let barBg = tc('accent');
-  let barBorder = tc('accent');
+  let barBg = tc('expense');
+  let barBorder = tc('expense');
   if (hideFixedExpenses) {
     barLabel = 'รายจ่ายตามใจ';
     barBg = tc('warn');

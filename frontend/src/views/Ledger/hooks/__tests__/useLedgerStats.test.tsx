@@ -257,6 +257,11 @@ describe('useLedgerStats — the average line under each total', () => {
     expect(stats().getSubValue(3000)).toBe('เฉลี่ย ฿100.00 / วัน'); // 30 days
   });
 
+  it('part-way through the month: only the days so far, without what is planned after today (same as the Calendar)', () => {
+    expect(stats({ today: '2026-01-10' }).getSubValue(3000, 1000)).toBe('เฉลี่ย ฿200.00 / วัน'); // 2,000 over 10 days
+    expect(stats({ today: '2025-12-31' }).getSubValue(3000, 3000)).toBe(''); // not started
+  });
+
   it('per month when the rows cover several months', () => {
     const rows = [tx('a', 'c-rent', 4000, '2026-01-05'), tx('b', 'c-rent', 2000, '2026-02-05'), tx('c', 'c-rent', 3000, '2026-03-05')];
     expect(stats({ displayTransactions: rows, filterPeriod: '2026' }).getSubValue(9000)).toBe('เฉลี่ย ฿3,000.00 / เดือน');

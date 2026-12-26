@@ -26,6 +26,7 @@ afterEach(() => {
   if (root) act(() => root!.unmount());
   container?.remove();
   root = null; container = null;
+  localStorage.clear();
 });
 
 const tx = (id: string, over: Partial<TransactionDisplay> = {}): TransactionDisplay =>
@@ -34,11 +35,15 @@ const many = (n: number, date = '2026-01-10') => Array.from({ length: n }, (_, i
 const idsOf = (rows: TransactionDisplay[]) => rows.map(r => r.id);
 
 describe('useLedgerData — sorting', () => {
-  it('starts unsorted (oldest first) and counts as date-sorted', () => {
+  it('starts newest first, and remembers the order picked', () => {
+    mount([tx('b', { date: '2026-01-12' }), tx('a', { date: '2026-01-03' })], '2026-01', '');
+    expect(idsOf(latest.sortedTransactions)).toEqual(['b', 'a']);
+    expect(latest.isDateSorted).toBe(true);
+    act(() => latest.handleSort('date'));
+    expect(idsOf(latest.sortedTransactions)).toEqual(['a', 'b']);
+    act(() => root!.unmount()); container!.remove();
     mount([tx('b', { date: '2026-01-12' }), tx('a', { date: '2026-01-03' })], '2026-01', '');
     expect(idsOf(latest.sortedTransactions)).toEqual(['a', 'b']);
-    expect(latest.sortConfig).toEqual({ key: '', direction: 'asc' });
-    expect(latest.isDateSorted).toBe(true);
   });
 
   it('the first click on a column sorts descending, the next ascending, then back', () => {
@@ -128,10 +133,10 @@ describe('useLedgerData — the order inside one day follows Settings', () => {
     expect(idsOf(latest.sortedTransactions)).toEqual(['known', 'stray']);
   });
 
-  it('an earlier DATE still beats the settings order', () => {
-    const rows = [tx('late-rent', { category_id: 'c-rent', date: '2026-01-20' }), tx('early-lunch', { category_id: 'c-lunch', date: '2026-01-05' })];
+  it('the DATE still beats the settings order', () => {
+    const rows = [tx('early-lunch', { category_id: 'c-rent', date: '2026-01-05' }), tx('late-rent', { category_id: 'c-lunch', date: '2026-01-20' })];
     mount(rows, '2026-01', '', opts);
-    expect(idsOf(latest.sortedTransactions)).toEqual(['early-lunch', 'late-rent']);
+    expect(idsOf(latest.sortedTransactions)).toEqual(['late-rent', 'early-lunch']);
   });
 });
 

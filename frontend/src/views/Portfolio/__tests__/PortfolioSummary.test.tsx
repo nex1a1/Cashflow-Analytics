@@ -61,7 +61,7 @@ describe('PortfolioSummary profit and loss', () => {
     expect(total.querySelector('span')!.classList.contains('text-income')).toBe(true);
     expect(row('ยังไม่ขาย')!.textContent).toBe('+฿12,500.00');
     expect(row('ขายแล้ว')!.textContent).toBe('+฿3,000.00');
-    expect(row('% คิดจากเงินที่ซื้อทั้งหมด')!.textContent).toBe('฿100,000.00');
+    expect(text()).toContain('% เทียบเงินที่ซื้อทั้งหมด ฿100,000.00');
   });
 
   it('a loss uses a real minus sign, no plus, and the soft grey - not red', () => {

@@ -58,7 +58,7 @@ function GroupRow({ group, partAmount, maxAmount, fallbackColor, isExcluded, onT
     >
       <span className="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
         <span className="absolute inset-y-0 left-0 bg-white/4 group-hover/row:bg-white/8" style={{ width: `${washPct}%` }} />
-        {washPct > 0 && <span className="absolute inset-y-0 w-[2px]" style={{ left: `calc(${washPct}% - 2px)`, backgroundColor: color }} />}
+        {washPct > 0 && <span className="absolute bottom-0 left-0 h-[2px]" style={{ width: `${washPct}%`, backgroundColor: color }} />}
       </span>
       <CategoryGlyph icon={group.icon} color={isExcluded ? undefined : color} size={14} className={`relative shrink-0 ${isExcluded ? 'opacity-40' : ''}`} />
       <span className={`relative flex-1 min-w-0 truncate text-[12px] font-bold ${isExcluded ? 'line-through text-ink-muted' : 'text-ink-soft group-hover/row:text-ink-display'}`}>

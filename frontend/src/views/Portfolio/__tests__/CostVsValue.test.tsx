@@ -10,16 +10,14 @@ import { mkAsset, mkPortfolio, trade } from './fixtures';
 import type { Portfolio } from '@/types';
 
 type ChartProps = { data: any; options: any };
-const h = vi.hoisted(() => ({ bars: [] as ChartProps[], lines: [] as ChartProps[] }));
+const h = vi.hoisted(() => ({ lines: [] as ChartProps[] }));
 vi.mock('react-chartjs-2', async () => {
   const React = await import('react');
   return {
-    Bar: (p: ChartProps) => { h.bars.push(p); return React.createElement('div', { 'data-testid': 'bar-chart' }); },
     Line: (p: ChartProps) => { h.lines.push(p); return React.createElement('div', { 'data-testid': 'line-chart' }); },
   };
 });
 
-const lastBar = () => h.bars[h.bars.length - 1];
 const lastLine = () => h.lines[h.lines.length - 1];
 
 let root: Root | null = null;
@@ -43,7 +41,7 @@ const delta = () => mkAsset('d', { name: 'Delta', units: 0, cost: 0, marketValue
 const base = () => mkPortfolio([alpha(), bravo(), charlie(), delta()], { marketValue: 330, cost: 300 });
 
 beforeEach(() => {
-  h.bars.length = 0; h.lines.length = 0;
+  h.lines.length = 0;
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(2026, 9, 8, 12, 0, 0));
 });
@@ -54,42 +52,47 @@ afterEach(() => {
   root = null; container = null;
 });
 
-describe('CostVsValue bars tab', () => {
+describe('CostVsValue per-asset tab', () => {
   const rowOf = (name: string) => [...container!.querySelectorAll('.gap-4 > div')].find(d => d.querySelector('span.truncate')?.textContent === name) as HTMLElement;
   const widths = (name: string) => [...rowOf(name).querySelectorAll<HTMLElement>('.h-3')].map(b => b.firstElementChild ? (b.firstElementChild as HTMLElement).style.width : null);
   const values = (name: string) => [...rowOf(name).querySelectorAll('.h-3 + span')].map(s => s.textContent);
 
   it('gain and its percentage of cost, in the income colour', () => {
     mount(base());
+    goto('รายสินทรัพย์');
     const g = rowOf('Alpha').querySelector('.items-baseline span.font-mono')!;
     expect(g.textContent).toBe('+฿50.00 (+50.0%)');
     expect(g.classList.contains('text-income')).toBe(true);
   });
 
-  it('loss: real minus, amber not red, negative percentage', () => {
+  it('loss: real minus, soft grey not red, negative percentage', () => {
     mount(base());
+    goto('รายสินทรัพย์');
     const g = rowOf('Bravo').querySelector('.items-baseline span.font-mono')!;
-    expect(g.textContent).toBe('−฿20.00 (-10.0%)');
-    expect(g.classList.contains('text-warn')).toBe(true);
+    expect(g.textContent).toBe('−฿20.00 (−10.0%)');
+    expect(g.classList.contains('text-ink-soft')).toBe(true);
   });
 
   it('unpriced: no gain line, "no price" in place of the value bar', () => {
     mount(base());
+    goto('รายสินทรัพย์');
     expect(rowOf('Charlie').querySelector('.items-baseline span.font-mono')).toBeNull();
     expect(values('Charlie')).toEqual(['฿50.00', 'ยังไม่มีราคา']);
     expect(widths('Charlie')[1]).toBeNull();
   });
 
-  it('a value of exactly the cost is neutral text but a green bar', () => {
+  it('a value of exactly the cost is neutral, not a gain', () => {
     mount(mkPortfolio([mkAsset('e', { name: 'Even', units: 1, cost: 100, marketValue: 100 })]));
+    goto('รายสินทรัพย์');
     const g = rowOf('Even').querySelector('.items-baseline span.font-mono')!;
     expect(g.textContent).toBe('฿0.00 (0.0%)');
     expect(g.classList.contains('text-ink-display')).toBe(true);
-    expect(rowOf('Even').querySelectorAll('.h-3 > div')[1].className).toContain('bg-income');
+    expect(rowOf('Even').querySelectorAll('.h-3 > div')[1].className).toContain('bg-ink-soft');
   });
 
   it('zero cost: the gain without a percentage (no division by zero)', () => {
     mount(mkPortfolio([mkAsset('f', { name: 'Free', units: 1, cost: 0, marketValue: 10 })]));
+    goto('รายสินทรัพย์');
     expect(rowOf('Free').querySelector('.items-baseline span.font-mono')!.textContent).toBe('+฿10.00');
   });
 
@@ -99,6 +102,7 @@ describe('CostVsValue bars tab', () => {
     const a = priced('A', 180); const b = priced('B', 150);
     for (const order of [[a, unpriced, b], [unpriced, a, b], [a, b, unpriced], [b, unpriced, a], [b, a, unpriced], [unpriced, b, a]]) {
       mount(mkPortfolio(order));
+      goto('รายสินทรัพย์');
       expect([...container!.querySelectorAll('.gap-4 > div span.truncate')].map(s => s.textContent)).toEqual(['Big', 'A', 'B']);
       act(() => root!.unmount()); container!.remove(); root = null; container = null;
     }
@@ -106,62 +110,9 @@ describe('CostVsValue bars tab', () => {
 
   it('recomputes when the assets change', () => {
     mount(base());
+    goto('รายสินทรัพย์');
     rerender(mkPortfolio([mkAsset('z', { name: 'Zulu', units: 1, cost: 10, marketValue: 20 })]));
     expect([...container!.querySelectorAll('.gap-4 > div span.truncate')].map(s => s.textContent)).toEqual(['Zulu']);
-  });
-});
-
-describe('CostVsValue gain tab', () => {
-
-  it('breaking even counts as green', () => {
-    mount(mkPortfolio([mkAsset('e', { units: 1, cost: 100, marketValue: 100 })]));
-    goto('กำไร/ขาดทุน');
-    expect(lastBar().data.datasets[0].backgroundColor).toEqual([tc('income')]);
-  });
-
-  it('tooltip and axis use signed baht', () => {
-    mount(base());
-    goto('กำไร/ขาดทุน');
-    const o = lastBar().options;
-    expect(o.plugins.tooltip.callbacks.label({ raw: 50 })).toBe('+฿50.00');
-    expect(o.plugins.tooltip.callbacks.label({ raw: -20 })).toBe('−฿20.00');
-    expect(o.plugins.tooltip.callbacks.label({ raw: 0 })).toBe('฿0.00');
-    expect(o.scales.x.ticks.callback(1234)).toBe('฿1,234.00');
-    expect(o.scales.x.ticks.callback('500')).toBe('฿500.00');
-  });
-
-  it('nothing priced: a message instead of an empty chart', () => {
-    mount(mkPortfolio([charlie()]));
-    goto('กำไร/ขาดทุน');
-    expect(text()).toContain('ยังไม่มีสินทรัพย์ที่มีราคา');
-    expect(h.bars.length).toBe(0);
-  });
-});
-
-describe('CostVsValue invested tab', () => {
-
-  it('tooltip and axis in baht; description names the latest total', () => {
-    mount(base());
-    goto('เงินลงทุนสะสม');
-    const o = lastLine().options;
-    expect(o.plugins.tooltip.callbacks.label({ raw: 1269 })).toBe('฿1,269.00');
-    expect(o.scales.y.ticks.callback(2000)).toBe('฿2,000.00');
-    expect(o.scales.x.ticks.maxTicksLimit).toBe(8);
-    expect(container!.querySelector('[role="img"]')!.getAttribute('aria-label')).toBe('เงินลงทุนสะสม ล่าสุด ฿1,269.00');
-  });
-
-  it('no trades at all: a message', () => {
-    mount(mkPortfolio([mkAsset('a', { units: 1, trades: [] })]));
-    goto('เงินลงทุนสะสม');
-    expect(text()).toContain('ยังไม่มีรายการซื้อขาย');
-    expect(h.lines.length).toBe(0);
-  });
-
-  it('updates when the assets change', () => {
-    mount(base());
-    goto('เงินลงทุนสะสม');
-    rerender(mkPortfolio([mkAsset('n', { units: 1, trades: [trade('x', '2026-05-05', 'buy', 1, 42)] })]));
-    expect(lastLine().data.datasets[0].data).toEqual([42]);
   });
 });
 
@@ -170,24 +121,21 @@ describe('CostVsValue history tab', () => {
   const withHistory = (history: Portfolio['history'], totals: Partial<Portfolio['totals']> = { marketValue: 330, cost: 300 }) =>
     mkPortfolio([alpha()], totals, { history });
 
-  it('draws value and cost lines on a real-day x axis, ending with today from live totals', () => {
+  it('is the default tab; draws value and net invested lines on a real-day x axis, ending with today from live totals', () => {
     mount(withHistory([{ date: '2026-10-01', marketValue: 300, cost: 280 }, { date: '2026-10-05', marketValue: 320, cost: 290 }]));
-    goto('มูลค่าตามเวลา');
-    const [value, cost] = lastLine().data.datasets;
+    const [value, invested] = lastLine().data.datasets;
     expect(value.label).toBe('มูลค่า');
-    expect(cost.label).toBe('ต้นทุน');
+    expect(invested.label).toBe('เงินลงทุน');
     expect(value.data).toEqual([
       { x: dayNum('2026-10-01'), y: 300 }, { x: dayNum('2026-10-05'), y: 320 }, { x: dayNum('2026-10-08'), y: 330 },
     ]);
-    expect(cost.data.map((p: { y: number }) => p.y)).toEqual([280, 290, 300]);
-    expect(cost.stepped).toBe(true);
-    expect(cost.borderDash).toEqual([4, 4]);
-    expect(value.fill).toBe(true);
+    expect(invested.data.map((p: { y: number }) => p.y)).toEqual([100, 100, 100]);
+    expect(invested.stepped).toBe(true);
+    expect(invested.borderDash).toEqual([4, 4]);
   });
 
   it('tooltip title is the day, its lines carry the series name and baht; x axis ticks are dates', () => {
     mount(withHistory([{ date: '2026-10-01', marketValue: 300, cost: 280 }]));
-    goto('มูลค่าตามเวลา');
     const o = lastLine().options;
     expect(o.scales.x.type).toBe('linear');
     expect(o.plugins.tooltip.callbacks.title([{ parsed: { x: dayNum('2026-10-01') } }])).toBe(formatThaiDateShort('2026-10-01'));
@@ -197,25 +145,39 @@ describe('CostVsValue history tab', () => {
     expect(o.scales.x.ticks.callback(dayNum('2026-10-05') + 0.6)).toBe(formatThaiDateShort('2026-10-06')); // a half-way tick lands on the nearest day
     expect(o.scales.x.ticks.maxTicksLimit).toBe(8);
     expect(o.scales.x.ticks.precision).toBe(0);
-    expect(o.scales.y.ticks.callback(10)).toBe('฿10.00');
+    expect(o.scales.y.ticks.callback(10)).toBe('฿10');
     expect(o.interaction).toEqual({ mode: 'index', intersect: false });
     expect(o.plugins.legend.display).toBe(false);
+  });
+
+  it('picking a range cuts the chart and the profit change; a range longer than the history is disabled', () => {
+    mount(withHistory([{ date: '2026-08-01', marketValue: 90, cost: 100 }, { date: '2026-09-05', marketValue: 350, cost: 100 }]));
+    const btn = (label: string) => [...container!.querySelectorAll<HTMLButtonElement>('[role="group"] button')].find(b => b.textContent === label)!;
+    expect(text()).toContain('กำไร/ขาดทุนเปลี่ยนไป +฿240.00');
+    expect(btn('3 เดือน').disabled).toBe(true);
+    click(btn('1 เดือน'));
+    expect(btn('1 เดือน').getAttribute('aria-pressed')).toBe('true');
+    expect(lastLine().options.scales.x.min).toBe(dayNum('2026-09-05'));
+    expect(text()).toContain('กำไร/ขาดทุนเปลี่ยนไป −฿20.00');
+  });
+
+  it('fewer than two recorded days: a message with the count instead of a chart', () => {
+    mount(withHistory([]));
+    expect(text()).toContain('ตอนนี้มี 1 วัน');
+    expect(h.lines.length).toBe(0);
   });
 
   it('follows new totals even when the history array is the same object', () => {
     const history = [{ date: '2026-10-01', marketValue: 300, cost: 280 }];
     mount(withHistory(history, { marketValue: 330, cost: 300 }));
-    goto('มูลค่าตามเวลา');
     rerender(withHistory(history, { marketValue: 400, cost: 310 }));
     expect(lastLine().data.datasets[0].data.at(-1).y).toBe(400);
-    expect(lastLine().data.datasets[1].data.at(-1).y).toBe(310);
   });
 
   it('follows new history even when the totals object is the same', () => {
     const totals = { marketValue: 330, cost: 300 };
     const p1 = withHistory([{ date: '2026-10-01', marketValue: 300, cost: 280 }], totals);
     mount(p1);
-    goto('มูลค่าตามเวลา');
     const p2 = { ...p1, history: [{ date: '2026-09-01', marketValue: 100, cost: 90 }, { date: '2026-10-01', marketValue: 300, cost: 280 }] };
     rerender(p2);
     expect(lastLine().data.datasets[0].data).toHaveLength(3);

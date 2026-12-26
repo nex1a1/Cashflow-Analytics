@@ -44,6 +44,17 @@ describe('ColorPicker custom colour', () => {
 
   // Other screens append two digits for transparency ("#RRGGBB35"); "#f00" + "35" is not a colour, so a short colour is stored as six digits.
 
+  it('moving about in the browser colour picker stores nothing until it is closed', () => {
+    mount();
+    open();
+    const native = q<HTMLInputElement>('input[type="color"]')!;
+    type(native, '#111111');
+    type(native, '#222222');
+    expect(onChange).not.toHaveBeenCalled();
+    act(() => { native.dispatchEvent(new Event('change', { bubbles: true })); });
+    expect(onChange.mock.calls).toEqual([['#222222']]);
+  });
+
   it('other keys in the box do not store a short colour', () => {
     mount();
     open();

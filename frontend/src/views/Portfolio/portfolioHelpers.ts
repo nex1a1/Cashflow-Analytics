@@ -1,4 +1,5 @@
-import { AssetKind, PortfolioAsset, PortfolioTrade } from '@/types';
+import { AssetKind, FrequentItem, PortfolioAsset, PortfolioTrade } from '@/types';
+import { formatThaiDateShort } from '@/utils/formatters';
 
 export const ASSET_KIND_LABELS: Record<AssetKind, string> = {
   gold_bar: 'ทองคำแท่ง',
@@ -29,23 +30,28 @@ export const signedTradeAmount = (side: 'buy' | 'sell', amount: number): number 
 const STALE_AFTER_MS = 24 * 60 * 60 * 1000;
 
 export interface PriceAge {
-  label: string; // "ข้อมูล ณ 30 ก.ย. 69 16:26"
-  stale: boolean; // เก่ากว่า 24 ชม. → UI เน้นเตือน
+  label: string; // "ข้อมูล ณ 30 ก.ย. 26 16:26" (ปี ค.ศ. เหมือนวันที่อื่นในแอป)
+  stale: boolean; // ไม่ได้เช็กราคามาเกิน 24 ชม. → UI เน้นเตือน
 }
 
-export function describePriceAge(priceAt: string | null, now: number = Date.now()): PriceAge | null {
+/**
+ * priceAt = เวลาของราคา (เวลาตลาด) ใช้เขียนป้าย · checkedAt = เวลาที่ดึง/กรอกล่าสุด ใช้ตัดสินว่าเก่า
+ * แยกกันเพราะเสาร์อาทิตย์ราคาปิดวันศุกร์ยังเป็นราคาล่าสุดจริง ไม่ใช่ราคาค้าง
+ */
+export function describePriceAge(priceAt: string | null, now: number = Date.now(), checkedAt: string | null = priceAt): PriceAge | null {
   if (!priceAt) return null;
   const t = Date.parse(priceAt);
   if (Number.isNaN(t)) return null;
-  const label = 'ข้อมูล ณ ' + new Date(t).toLocaleString('th-TH', {
-    day: 'numeric', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit',
-  });
-  return { label, stale: now - t > STALE_AFTER_MS };
+  const d = new Date(t);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const label = `ข้อมูล ณ ${formatThaiDateShort(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const checked = checkedAt ? Date.parse(checkedAt) : NaN;
+  return { label, stale: now - (Number.isNaN(checked) ? t : checked) > STALE_AFTER_MS };
 }
 
-/** จำนวนหน่วย: เศษส่วนได้สูงสุด 6 ตำแหน่ง ตัดศูนย์ท้าย */
+/** จำนวนหน่วย: เศษส่วนได้สูงสุด 8 ตำแหน่ง (เท่าที่ฟอร์มเก็บ — ปัดสั้นกว่านี้แล้วเอาเลขบนจอไปกรอกขาย จะเกินที่ถือ) ตัดศูนย์ท้าย */
 export const formatUnits = (units: number): string =>
-  units.toLocaleString('th-TH', { maximumFractionDigits: 6 });
+  units.toLocaleString('th-TH', { maximumFractionDigits: 8 });
 
 /** 1 บาททอง = 15.244 กรัม (ทองคำแท่ง/รูปพรรณ ราคาและหน่วยในระบบเป็นบาททอง) */
 export const GRAMS_PER_BAHT_GOLD = 15.244;
@@ -122,9 +128,28 @@ export function summarizeTrades(trades: PortfolioTrade[]): TradeSummary {
   return s;
 }
 
+/** ช่วงที่ถือรอบล่าสุด: เริ่มที่ซื้อครั้งแรกหลังยอดเป็นศูนย์ · to = วันที่ขายหมด (null = ยังถืออยู่) */
+export function holdingSpan(rows: TradeRow[]): { from: string; to: string | null } | null {
+  let span: { from: string; to: string | null } | null = null;
+  for (const r of rows) {
+    if (r.side === 'buy') {
+      if (!span || span.to) span = { from: r.date, to: null };
+    } else if (span && r.balance === 0) {
+      span.to = r.date;
+    }
+  }
+  return span;
+}
+
 /** กำไร = เขียว · ขาดทุน = เทาอ่อนไม่ใช่แดง: ราคาตลาดขึ้นลงเป็นเรื่องปกติ ไม่ใช่ปัญหาที่ต้องรีบทำอะไร (แดงสงวนไว้ให้ปัญหาจริง) */
 export const plColor = (n: number | null | undefined): string =>
   (n == null || n === 0 ? 'text-ink-display' : n > 0 ? 'text-income' : 'text-ink-soft');
+
+/** "+12.35%" / "−8.48%" (U+2212 เหมือนยอดเงิน); ปัดแล้วเป็นศูนย์ = ไม่มีเครื่องหมาย */
+export const formatSignedPct = (n: number, digits = 2): string => {
+  const abs = Math.abs(n).toFixed(digits);
+  return `${/[1-9]/.test(abs) ? (n > 0 ? '+' : '−') : ''}${abs}%`;
+};
 
 const daysBetween = (fromIso: string, toIso: string): number => {
   const [fy, fm, fd] = fromIso.split('-').map(Number);
@@ -203,4 +228,31 @@ export function sortAssets(assets: PortfolioAsset[], { key, dir }: AssetSort, we
     const c = typeof x === 'string' ? x.localeCompare(y as string, 'th') : x - (y as number);
     return c !== 0 ? c * sign : a.name.localeCompare(b.name, 'th');
   });
+}
+
+/**
+ * รายการแนะนำของฟอร์มซื้อ/ขาย: เฉพาะรายการฝั่งเดียวกันที่เคยบันทึกของสินทรัพย์นี้ (ชื่อ + ยอดเดียวกันรวมเป็นแถวเดียว)
+ * รายการซื้อขายไม่มีหมวดติดมา จึงหาจาก frequentItems (มีเฉพาะฝั่งซื้อ) ไม่เจอใช้หมวดที่สินทรัพย์นี้เคยใช้ แล้วจึงหมวดเริ่มต้น
+ */
+export function tradeSuggestions(asset: PortfolioAsset, side: 'buy' | 'sell', frequentItems: FrequentItem[], defaultCategoryId: string): FrequentItem[] {
+  const key = (description: string, amount: number) => `${description}|${amount}`;
+  const known = new Map(frequentItems.filter(f => f.allocation_type === 'savings').map(f => [key(f.description, f.amount), f]));
+  const used = asset.trades.map(t => known.get(key(t.description, t.amount))).find(Boolean);
+  const out = new Map<string, FrequentItem>();
+  for (const t of asset.trades) {
+    if (t.side !== side) continue;
+    const k = key(t.description, t.amount);
+    const seen = out.get(k);
+    if (seen) {
+      seen.count++;
+      if (t.date > seen.lastDate) seen.lastDate = t.date;
+      continue;
+    }
+    const cat = known.get(k) ?? used;
+    out.set(k, {
+      categoryId: cat?.categoryId ?? defaultCategoryId, categoryName: cat?.categoryName ?? '',
+      description: t.description, amount: t.amount, allocation_type: 'savings', count: 1, lastDate: t.date,
+    });
+  }
+  return [...out.values()];
 }

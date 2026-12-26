@@ -84,9 +84,9 @@ function FitIncome({ baht }: { baht: number }) {
 
 /**
  * Every cell is as tall as a full one (4 rows of items; 3 in a 6-week month), so the calendar keeps its height when
- * categories are hidden or a week is quiet. One item row is 22px (18 + 4 gap): dense = normal − 22.
+ * categories are hidden or a week is quiet. One item row is 20px (18 + 2 gap): dense = normal − 20.
  */
-export const CELL_MIN_H = { normal: 'min-h-[166px]', dense: 'min-h-[144px]' } as const;
+export const CELL_MIN_H = { normal: 'min-h-[154px]', dense: 'min-h-[134px]' } as const;
 export interface CalendarDayCellProps {
   day: number | string;
   data?: {
@@ -97,6 +97,8 @@ export interface CalendarDayCellProps {
   };
   dateStr: string;
   isToday: boolean;
+  /** still to come: its rows are a plan, so they read muted and carry the word แผน, with no heat */
+  isFuture?: boolean;
   isWeekend: boolean;
   dayTypeConfig: DayType[];
   dayType: string;
@@ -117,10 +119,12 @@ export interface CalendarDayCellProps {
   loading?: boolean;
   /** a 6-week month: a shorter cell with one item fewer, the rest under "+N" */
   dense?: boolean;
+  /** the grid's one tab stop (arrow keys move it): the other cells' buttons are skipped by Tab */
+  tabStop?: boolean;
 }
 
 const CalendarDayCell = memo(function CalendarDayCell({
-  day, data, dateStr, isToday, isWeekend,
+  day, data, dateStr, isToday, isFuture = false, isWeekend,
   dayTypeConfig, dayType, note, noteIcon, handleDayTypeChange, onSelectDate,
   handleOpenAddModal,
   monthEdgeTop = false,
@@ -128,9 +132,11 @@ const CalendarDayCell = memo(function CalendarDayCell({
   popUp = false,
   alignRight = false,
   loading = false,
-  dense = false
+  dense = false,
+  tabStop = true
 }: CalendarDayCellProps): React.ReactElement {
   const list = useMenu();
+  const tabIndex = tabStop ? 0 : -1;
   const dayNum = Number(dateStr.slice(8, 10));
   const isPayDay = dayNum === PAY_DAY && dateStr >= PAY_DAY_START;
   const cellData = data || { exp: 0, inc: 0, items: [], incItems: [] };
@@ -140,11 +146,11 @@ const CalendarDayCell = memo(function CalendarDayCell({
   if (loading && !fadeRows) setFadeRows(true);
 
   // ระดับความแพงของวัน (เกณฑ์ ฿ ตายตัว ดู calendarHeat.ts) — ไม่ย้อมสีเมื่อ < 2
-  const heat = getCalendarHeatLevel(cellData.exp);
+  const heat = isFuture ? 0 : getCalendarHeatLevel(cellData.exp);
 
   let cellBg = 'bg-canvas';
   if (isToday) {
-    cellBg = 'bg-canvas ring-1 ring-inset ring-accent/50 z-20';
+    cellBg = 'bg-canvas z-20';
   } else if (isWeekend && !(cellData.inc > 0 || cellData.exp > 0)) {
     cellBg = 'bg-surface';
   }
@@ -175,12 +181,10 @@ const CalendarDayCell = memo(function CalendarDayCell({
       )}
       <div className="absolute inset-0 pointer-events-none bg-surface-hover opacity-0 group-hover:opacity-60" />
       {isToday && (
-        <>
-          <div className="absolute inset-0 pointer-events-none ring-1 ring-inset ring-accent-ink opacity-45 z-20" />
-          <div className="absolute top-0 inset-x-0 h-[2.5px] pointer-events-none z-30 bg-accent" />
-        </>
+        // same white ring as the multi-month views; red along the top belongs to a peak day
+        <div className="absolute inset-0 pointer-events-none ring-2 ring-inset ring-ink-display/80 z-40" />
       )}
-      {!isToday && heat === 4 && (
+      {heat === 4 && (
         <div className="absolute top-0 inset-x-0 h-[2.5px] pointer-events-none z-40 bg-expense" />
       )}
 
@@ -197,6 +201,8 @@ const CalendarDayCell = memo(function CalendarDayCell({
           {/* ตัวเลขวันเป็นปุ่ม: ทางเข้ารายละเอียดวันสำหรับคีย์บอร์ด (ทั้งช่องยังคลิกได้ด้วยเมาส์) */}
           <button
             type="button"
+            data-day={dateStr}
+            tabIndex={tabIndex}
             onClick={(e) => { e.stopPropagation(); onSelectDate(dateStr); }}
             aria-label={`ดูรายละเอียดวันที่ ${day}`}
             aria-current={isToday ? 'date' : undefined}
@@ -221,13 +227,14 @@ const CalendarDayCell = memo(function CalendarDayCell({
                 {note && (
                   <span className="flex items-center gap-1 min-w-0 overflow-x-clip text-[11px] leading-none text-ink-body" title={note}>
                     <CategoryGlyph icon={noteIcon || DEFAULT_NOTE_ICON} size={12} className="shrink-0 text-ink-soft" />
-                    <span className="truncate">{note}</span>
+                    <span className="truncate min-w-0">{note}</span>
                   </span>
                 )}
               </span>
               {handleOpenAddModal && (
                 <button
                   type="button"
+                  tabIndex={tabIndex}
                   onClick={(e) => {
                     e.stopPropagation();
                     handleOpenAddModal(dateStr);
@@ -248,6 +255,7 @@ const CalendarDayCell = memo(function CalendarDayCell({
           dayTypeConfig={dayTypeConfig}
           dateStr={dateStr}
           size="xs"
+          tabIndex={tabIndex}
         />
       </div>
 
@@ -262,22 +270,23 @@ const CalendarDayCell = memo(function CalendarDayCell({
       ) : (
       <div
         key="rows"
-        className={`flex flex-col grow gap-1 p-2 overflow-hidden z-10 text-left w-full min-w-0 font-normal select-none ${fadeRows ? 'm-fade-in' : ''}`}
+        className={`flex flex-col grow gap-0.5 px-2 py-1.5 overflow-hidden z-10 text-left w-full min-w-0 font-normal select-none ${fadeRows ? 'm-fade-in' : ''}`}
       >
         {(cellData.exp > 0 || cellData.inc > 0 || hiddenExpCount > 0) && (
           <div className="flex justify-between items-center gap-x-1 mb-0.5 text-[11px] font-black border-b border-line/20 pb-0.5">
              {/* บรรทัดเดียวเสมอ: ฝั่งรายจ่ายไม่หด ยอดรายรับใช้ที่เหลือ ถ้าไม่พอย่อเป็น ฿25.1k (FitIncome) */}
-             {(cellData.exp > 0 || hiddenExpCount > 0) ? (
+             {(cellData.exp > 0 || hiddenExpCount > 0 || isFuture) ? (
               <span className="shrink-0 tabular-nums tracking-tight flex items-center gap-1 whitespace-nowrap">
+                {isFuture && <span className="font-semibold text-ink-muted" title="ลงล่วงหน้า ยังไม่ถึงวันที่">แผน</span>}
                 {cellData.exp > 0 && (
-                  <span className={`-ml-1.5 px-1.5 rounded-pill ${CALENDAR_HEAT_CHIP[heat]}`}>{formatBahtShort(cellData.exp)}</span>
+                  <span className={isFuture ? 'text-ink-body' : `-ml-1.5 px-1.5 rounded-pill ${CALENDAR_HEAT_CHIP[heat]}`}>{formatBahtShort(cellData.exp)}</span>
                 )}
-                {hiddenExpCount > 0 && <MoreButton count={hiddenExpCount} tone="expense" onOpen={() => list.setOpen(o => !o)} open={list.open} triggerRef={list.triggerRef} />}
+                {hiddenExpCount > 0 && <MoreButton count={hiddenExpCount} tone={isFuture ? 'plan' : 'expense'} tabIndex={tabIndex} onOpen={() => list.setOpen(o => !o)} open={list.open} triggerRef={list.triggerRef} />}
               </span>
              ) : <span />}
              {cellData.inc > 0 && (
-              <span className="min-w-0 flex-1 justify-end text-income tabular-nums tracking-tight flex items-center gap-1 whitespace-nowrap">
-                {hiddenIncCount > 0 && <MoreButton count={hiddenIncCount} tone="income" onOpen={() => list.setOpen(o => !o)} open={list.open} triggerRef={hiddenExpCount > 0 ? undefined : list.triggerRef} />}
+              <span className={`min-w-0 flex-1 justify-end ${isFuture ? 'text-ink-body' : 'text-income'} tabular-nums tracking-tight flex items-center gap-1 whitespace-nowrap`}>
+                {hiddenIncCount > 0 && <MoreButton count={hiddenIncCount} tone={isFuture ? 'plan' : 'income'} tabIndex={tabIndex} onOpen={() => list.setOpen(o => !o)} open={list.open} triggerRef={hiddenExpCount > 0 ? undefined : list.triggerRef} />}
                 <FitIncome baht={cellData.inc} />
               </span>
             )}
@@ -293,19 +302,19 @@ const CalendarDayCell = memo(function CalendarDayCell({
               className="flex items-center gap-1.5 min-w-0 text-[11px] leading-tight py-0.5 group/tx"
               title={`${tx.description || tx.category} — ${formatBaht(tx.amount)}`}
             >
-              <div className="w-[3px] h-3.5 rounded-full shrink-0" style={{ backgroundColor: color }} />
+              <div className={`w-[3px] h-3.5 rounded-full shrink-0 ${isFuture ? 'opacity-50' : ''}`} style={{ backgroundColor: color }} />
               <FitLabel
                 text={tx.description || tx.category}
-                className="truncate min-w-0 font-medium text-ink-soft flex-1 group-hover/tx:text-ink-display transition-none"
+                className={`truncate min-w-0 font-medium ${isFuture ? 'text-ink-muted' : 'text-ink-soft'} flex-1 group-hover/tx:text-ink-display transition-none`}
               />
-              <span className="font-bold shrink-0 ml-1 pr-0.5 text-income tabular-nums tracking-tight">
+              <span className={`font-bold shrink-0 ml-1 pr-0.5 tabular-nums tracking-tight ${isFuture ? 'text-ink-muted' : 'text-income'}`}>
                 +{formatAmount(tx.amount)}
               </span>
             </div>
           );
         })}
 
-        {/* Render Expense Transactions (แถวลงทุน/ออมอยู่ในลิสต์ด้วย แต่ไม่รวมในยอดรายจ่าย — สีเขียวแยกให้เห็น) */}
+        {/* Render Expense Transactions (แถวลงทุน/ออมอยู่ในลิสต์ด้วย แต่ไม่รวมในยอดรายจ่าย — สีเขียวแยกให้เห็น; ยอดรายแถวเป็นสีเทา สีแดงอยู่ที่ยอดรวมวันเท่านั้น) */}
         {displayedExp.map(tx => {
           const color = tx._catObj?.color || tc('ink-muted');
           return (
@@ -314,12 +323,12 @@ const CalendarDayCell = memo(function CalendarDayCell({
               className="flex items-center gap-1.5 min-w-0 text-[11px] leading-tight py-0.5 group/tx"
               title={`${tx.description || tx.category} — ${formatBaht(tx.amount)}`}
             >
-              <div className="w-[3px] h-3.5 rounded-full shrink-0" style={{ backgroundColor: color }} />
+              <div className={`w-[3px] h-3.5 rounded-full shrink-0 ${isFuture ? 'opacity-50' : ''}`} style={{ backgroundColor: color }} />
               <FitLabel
                 text={tx.description || tx.category}
-                className="truncate min-w-0 font-medium text-ink-soft flex-1 group-hover/tx:text-ink-display transition-none"
+                className={`truncate min-w-0 font-medium ${isFuture ? 'text-ink-muted' : 'text-ink-soft'} flex-1 group-hover/tx:text-ink-display transition-none`}
               />
-              <span className={`font-bold shrink-0 ml-1 pr-0.5 tabular-nums tracking-tight ${tx.group_type === 'savings' ? 'text-savings' : 'text-expense'}`}>
+              <span className={`font-bold shrink-0 ml-1 pr-0.5 tabular-nums tracking-tight ${isFuture ? 'text-ink-muted' : tx.group_type === 'savings' ? 'text-savings' : 'text-ink-soft'}`}>
                 {formatAmount(tx.amount)}
               </span>
             </div>
@@ -348,7 +357,7 @@ const CalendarDayCell = memo(function CalendarDayCell({
               <li key={`${inc ? 'i' : 'e'}_${tx.id}`} className="flex items-center gap-2 px-3 py-1.5 text-xs">
                 <span className="w-[3px] h-3.5 shrink-0" style={{ backgroundColor: tx._catObj?.color || tc(inc ? 'income' : 'gray-300') }} />
                 <span className="flex-1 min-w-0 truncate text-ink-soft" title={tx.description || tx.category}>{tx.description || tx.category}</span>
-                <span className={`shrink-0 font-bold tabular-nums ${inc ? 'text-income' : tx.group_type === 'savings' ? 'text-savings' : 'text-expense'}`}>
+                <span className={`shrink-0 font-bold tabular-nums ${inc ? 'text-income' : tx.group_type === 'savings' ? 'text-savings' : 'text-ink-soft'}`}>
                   {inc ? '+' : ''}{formatMoney(tx.amount)}
                 </span>
               </li>
@@ -367,9 +376,10 @@ const CalendarDayCell = memo(function CalendarDayCell({
   );
 });
 
-function MoreButton({ count, tone, open, onOpen, triggerRef }: {
+function MoreButton({ count, tone, tabIndex, open, onOpen, triggerRef }: {
   count: number;
-  tone: 'expense' | 'income';
+  tone: 'expense' | 'income' | 'plan';
+  tabIndex: number;
   open: boolean;
   onOpen: () => void;
   triggerRef?: React.RefObject<HTMLButtonElement | null>;
@@ -378,13 +388,17 @@ function MoreButton({ count, tone, open, onOpen, triggerRef }: {
     <button
       type="button"
       ref={triggerRef}
+      tabIndex={tabIndex}
       aria-haspopup="dialog"
       aria-expanded={open}
-      aria-label={`ดูอีก ${count} ${tone === 'expense' ? 'รายการ' : 'รายรับ'}`}
+      aria-label={`ดูอีก ${count} ${tone === 'income' ? 'รายรับ' : 'รายการ'}`}
       title="ดูรายการทั้งหมด"
       onClick={e => { e.stopPropagation(); onOpen(); }}
-      className={`relative z-10 px-1.5 rounded-pill border text-[11px] font-black tabular-nums shrink-0 ${
-        tone === 'expense'
+      // the ::after widens the click area: a near miss would open the day instead
+      className={`relative z-10 px-1.5 after:absolute after:-inset-x-2 after:-inset-y-1.5 after:content-[''] rounded-pill border text-[11px] font-black tabular-nums shrink-0 ${
+        tone === 'plan'
+          ? 'text-ink-body bg-surface-elevated border-line hover:text-ink-display'
+          : tone === 'expense'
           ? 'text-expense bg-expense/10 border-expense/30 hover:bg-expense hover:text-canvas'
           : 'text-income bg-income/10 border-income/30 hover:bg-income hover:text-canvas'
       }`}

@@ -65,7 +65,7 @@ const BudgetsCard = memo(function BudgetsCard({ cashflowGroups }: { cashflowGrou
   };
 
   return (
-    <SectionCard accentColor="orange" icon={TARGET_ICON} title="งบประมาณ" badge={groups.filter((g) => budgets[g.id]).length}>
+    <SectionCard accentColor="neutral" icon={TARGET_ICON} title="งบประมาณ" badge={groups.filter((g) => budgets[g.id]).length}>
       <p className="px-3.5 pt-3 text-[11px] leading-relaxed text-ink-body">
         ตั้งเฉพาะกลุ่มที่ใช้รายวัน เช่น ค่ากิน · ใช้ยอดเดียวทั้งเดือนปฏิทินและรอบ 25–24 · แสดงในหน้าภาพรวมเมื่อดูเดือน/รอบเดียว
       </p>

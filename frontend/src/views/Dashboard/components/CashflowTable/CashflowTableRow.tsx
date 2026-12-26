@@ -50,7 +50,7 @@ export const CashflowTableRow = React.memo(({
   } else if (isMonthHovered) {
     monthCellBg = 'text-white bg-surface-hover';
   } else if (isRowHovered) {
-    monthCellBg = 'text-neutral-200 bg-surface-hover/80';
+    monthCellBg = 'text-neutral-200 bg-surface-hover';
   }
 
   const groupCells = (groups: typeof activeIncomeGroups, isIncome: boolean) => groups.map((g, idx) => (

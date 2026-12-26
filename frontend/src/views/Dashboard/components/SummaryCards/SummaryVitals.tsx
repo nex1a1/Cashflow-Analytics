@@ -2,6 +2,7 @@
 import { memo } from 'react';
 import { Activity } from 'lucide-react';
 import { calculatePeriodDelta, formatBaht, formatBahtShort, THAI_MONTHS_SHORT } from '@/utils/formatters';
+import { isCyclePeriod } from '@/utils/payCycle';
 import { Shimmer, SectionHeader, BUDGET_RULES, PILL, LEVEL_PILL, NEUTRAL_PILL } from './helpers';
 import { SummaryAnalytics } from './types';
 
@@ -43,11 +44,15 @@ interface VitalCellProps {
   pill?: React.ReactNode;
   foot: React.ReactNode;
   footClass?: string;
+  /** Part of `value` dated after today: shown as its own line, so plan never reads as money already moved. */
+  ahead?: number;
+  /** "จ่ายแล้ว" / "รับแล้ว" for the part that has happened. */
+  doneLabel?: string;
   delta: Delta;
   showSkeleton?: boolean;
 }
 
-const VitalCell = ({ label, edgeClass, valueClass, value, pill, foot, footClass = 'text-ink-muted', delta, showSkeleton }: VitalCellProps) => (
+const VitalCell = ({ label, edgeClass, valueClass, value, pill, foot, footClass = 'text-ink-muted', ahead = 0, doneLabel, delta, showSkeleton }: VitalCellProps) => (
   <div className="relative p-3 flex flex-col justify-between gap-1.5 min-h-[80px] flex-1 bg-canvas hover:bg-surface-hover">
     {edgeClass && <span aria-hidden="true" data-edge className={`absolute left-0 inset-y-0 w-0.5 ${edgeClass}`} />}
     <div className="flex justify-between items-center gap-2 min-w-0">
@@ -60,6 +65,12 @@ const VitalCell = ({ label, edgeClass, valueClass, value, pill, foot, footClass 
     ) : (
       <div className={`text-2xl xl:text-3xl font-black tabular-nums tracking-tight leading-none ${valueClass}`}>
         {formatBaht(value)}
+      </div>
+    )}
+
+    {!showSkeleton && ahead > 0 && (
+      <div className="text-[11px] tabular-nums text-ink-soft truncate" title="แผน = รายการที่ลงล่วงหน้า ยังไม่ถึงวันที่ แต่นับในยอดนี้แล้ว">
+        {doneLabel} {formatBaht(value - ahead)} · แผน {formatBaht(ahead)}
       </div>
     )}
 
@@ -79,7 +90,7 @@ const VitalCell = ({ label, edgeClass, valueClass, value, pill, foot, footClass 
 );
 
 export const SummaryVitals = memo(({ analytics, showSkeleton }: SummaryVitalsProps) => {
-  const { datesInPeriod, elapsedDays, prevTotals, periodLabel, vitals } = analytics;
+  const { datesInPeriod, dailyAvg, prevTotals, periodLabel, vitals, filterPeriod } = analytics;
   const totalIncome = vitals?.income ?? analytics.totalIncome;
   const totalExpense = vitals?.expense ?? analytics.totalExpense;
   const netCashflow = vitals?.net ?? analytics.netCashflow;
@@ -87,7 +98,8 @@ export const SummaryVitals = memo(({ analytics, showSkeleton }: SummaryVitalsPro
   const totalSavings = vitals?.savings ?? analytics.totalSavings;
   const planned = vitals?.planned ?? { income: 0, expense: 0, savings: 0 };
 
-  const days = Math.max(1, elapsedDays ?? datesInPeriod?.length ?? 1);
+  // Same two clocks as the cards beside it: income pays for the whole period, spending averages over the days passed.
+  const dailyIncome = analytics.totalIncome / Math.max(1, datesInPeriod?.length ?? 1);
   const hasIncome = totalIncome > 0;
   // Spent + left = 100% of income, so both read from the same rounded figure.
   const spentPct = 100 - savingsRate;
@@ -97,7 +109,7 @@ export const SummaryVitals = memo(({ analytics, showSkeleton }: SummaryVitalsPro
   const surplusLevel = isDeficit ? 'over' : savingsRate < BUDGET_RULES.surplus.min ? 'warn' : 'ok';
 
   const hasPriorData = Boolean(prevTotals && prevTotals.txCount > 0);
-  const curPeriodLabel = periodLabel || 'PoP';
+  const curPeriodLabel = periodLabel === 'MoM' && isCyclePeriod(filterPeriod ?? '') ? 'CoC' : periodLabel || 'PoP';
 
   // Quarter / half / year compare only the months both periods have: the delta reads those sums, not the card value.
   const cmpIncome = prevTotals?.current?.income ?? totalIncome;
@@ -119,7 +131,9 @@ export const SummaryVitals = memo(({ analytics, showSkeleton }: SummaryVitalsPro
           label="รายรับรวม"
           valueClass="text-income"
           value={totalIncome}
-          foot={withPlan(`เฉลี่ย ${formatBaht(totalIncome / days)} / วัน`, planned.income)}
+          foot={withPlan(`เฉลี่ย ${formatBahtShort(Math.round(dailyIncome))}/วัน`, planned.income)}
+          ahead={vitals?.ahead?.income}
+          doneLabel="รับแล้ว"
           delta={incomeDelta}
           showSkeleton={showSkeleton}
         />
@@ -138,7 +152,9 @@ export const SummaryVitals = memo(({ analytics, showSkeleton }: SummaryVitalsPro
           ) : (
             <span className={`${PILL} ${NEUTRAL_PILL}`} title="ช่วงนี้ไม่มีรายรับ จึงเทียบเป็น % ไม่ได้">ไม่มีรายรับให้เทียบ</span>
           )}
-          foot={withPlan(`เฉลี่ย ${formatBaht(totalExpense / days)} / วัน`, planned.expense)}
+          foot={withPlan(`เฉลี่ย ${formatBahtShort(Math.round(dailyAvg))}/วัน`, planned.expense)}
+          ahead={vitals?.ahead?.expense}
+          doneLabel="จ่ายแล้ว"
           delta={expenseDelta}
           showSkeleton={showSkeleton}
         />

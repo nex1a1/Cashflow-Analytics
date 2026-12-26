@@ -4,7 +4,7 @@ import {
   getBarChartOptions,
   getLineChartOptions,
 } from '@/utils/chartOptions';
-import { formatMoney, formatBaht } from '@/utils/formatters';
+import { formatBaht } from '@/utils/formatters';
 import { useDashboardContext } from '../context/DashboardContext';
 import { isSingleUnitPeriod } from '@/utils/payCycle';
 import { planTickStyle } from '../components/MainChart/futureZone';
@@ -35,13 +35,13 @@ function buildSankeyAllocLines(item: any): string[] {
     `รวมทั้งหมวด: ${formatBaht(total)}`
   ];
 
-  const needLine = formatAllocLine('Need', need, total, item.from?.includes('Need'));
+  const needLine = formatAllocLine('NEED', need, total, item.from?.includes('NEED'));
   if (needLine) lines.push(needLine);
 
-  const wantLine = formatAllocLine('Want', want, total, item.from?.includes('Want'));
+  const wantLine = formatAllocLine('WANT', want, total, item.from?.includes('WANT'));
   if (wantLine) lines.push(wantLine);
 
-  const savLine = formatAllocLine('Savings', savings, total, item.from?.includes('Savings'));
+  const savLine = formatAllocLine('SAVE', savings, total, item.from?.includes('SAVE'));
   if (savLine) lines.push(savLine);
 
   return lines;
@@ -87,11 +87,10 @@ function resolveBaseChartOptions({ isBreakdown, chartViewType, mainChartType, yT
       : getBarChartOptions(yType, autoSkip);
   }
   if (chartViewType === 'line') {
-    // the combo data carries the Cashflow line on its own right-hand axis in either view
-    return getLineChartOptions(yType, autoSkip, mainChartType === 'combo' ? tc('ink-display') : undefined);
+    return getLineChartOptions(yType, autoSkip);
   }
   if (mainChartType === 'combo') {
-    return getComboChartOptions(yType, autoSkip, tc('ink-display'));
+    return getComboChartOptions(yType, autoSkip);
   }
   return getBarChartOptions(yType, autoSkip);
 }
@@ -163,7 +162,10 @@ export function useChartOptions({ chartViewType, isBreakdown, isLogScale }: Char
     const planUnit = futureZone?.unit;
     // Bars only: a line keeps its shape, and the log scale already tames a spike.
     const spikeTotals = chartViewType === 'bar' && !isLogScale ? barTotals(analytics.mainChartData?.datasets, isStacked) : [];
-    const spikeCap = spikeTotals.length ? resolveSpikeCap(spikeTotals) : null;
+    const cap = spikeTotals.length ? resolveSpikeCap(spikeTotals) : null;
+    // the Cashflow line shares the axis: never cut it off along with a bar
+    const lineMax = Math.max(0, ...(analytics.mainChartData?.datasets ?? []).filter((ds: any) => ds.type === 'line').flatMap((ds: any) => ds.data ?? []));
+    const spikeCap = cap && lineMax <= cap ? cap : null;
     const basePad = (baseOptions as any).layout?.padding;
     return {
       ...baseOptions,
@@ -209,7 +211,7 @@ export function useChartOptions({ chartViewType, isBreakdown, isLogScale }: Char
             footer: (tooltipItems: any[]) => {
               if (!isBreakdown || tooltipItems.length <= 1) return '';
               const sum = tooltipItems.reduce((acc, item) => acc + (item.parsed.y || 0), 0);
-              return `รวม: ${formatMoney(sum)} ฿`;
+              return `รวม: ${formatBaht(sum)}`;
             }
           }
         },

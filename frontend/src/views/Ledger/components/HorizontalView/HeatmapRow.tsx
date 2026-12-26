@@ -150,7 +150,8 @@ const HeatmapRow = memo(function HeatmapRow({
 
       <td style={{
         position: 'sticky', right: 0, zIndex: 30,
-        background: tc('expense', 0.04),
+        // over the canvas, so columns scrolling under it don't show through
+        background: `linear-gradient(${tc('expense', 0.04)}, ${tc('expense', 0.04)}), ${bgBase}`,
         borderBottom: `1px solid ${border}`,
         borderLeft: `1px solid ${border}`,
         boxShadow: '-2px 0 5px rgb(0 0 0 / calc(0.25 * var(--shadow-k)))',

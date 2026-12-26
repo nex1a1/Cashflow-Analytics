@@ -19,6 +19,8 @@ interface FrequentItem {
   allocation_type: 'need' | 'want' | 'savings' | null;
   count: number;
   lastDate: string;
+  /** Entry order of the newest row (max rowid): higher = logged later, whatever its date */
+  lastAdded: number;
 }
 
 type CategoryGroup = { type: string; allocation_type: string | null; category_name?: string };
@@ -372,7 +374,6 @@ class TransactionService {
       JOIN cashflow_groups cg ON c.cashflow_group_id = cg.id
       WHERE (t.description LIKE ? ESCAPE '\\' OR c.name LIKE ? ESCAPE '\\') AND t.is_deleted = 0
       ORDER BY t.date DESC
-      LIMIT 50
     `).all(pattern, pattern);
   }
 
@@ -388,7 +389,8 @@ class TransactionService {
         t.amount, 
         t.allocation_type,
         COUNT(*) as count,
-        MAX(t.date) as last_date
+        MAX(t.date) as last_date,
+        MAX(t.rowid) as last_added
       FROM transactions t
       JOIN categories c ON t.category_id = c.id
       WHERE t.is_deleted = 0 AND (t.trade_side IS NULL OR t.trade_side = 'buy')
@@ -402,6 +404,7 @@ class TransactionService {
       allocation_type: 'need' | 'want' | 'savings' | null;
       count: number;
       last_date: string;
+      last_added: number;
     }>;
     
     return rows.map(row => ({
@@ -411,7 +414,8 @@ class TransactionService {
       amount: row.amount / 100, // Convert Satang to Baht
       allocation_type: row.allocation_type,
       count: row.count,
-      lastDate: row.last_date
+      lastDate: row.last_date,
+      lastAdded: row.last_added
     }));
   }
 }

@@ -35,7 +35,6 @@ export default function MainChart() {
   const [sankeySortMode, setSankeySortMode] = useState('value');
   const [sankeyMode, setSankeyMode] = useState('standard');
   const [isBreakdown, setIsBreakdown] = useState(false);
-  const [isSmoothLine, setIsSmoothLine] = useState(false);
   const [isLogScale, setIsLogScale] = useState(false);
   const [showCatMenu, setShowCatMenu] = useState(false);
 
@@ -75,7 +74,7 @@ export default function MainChart() {
   // The Logic Engines
   const sankeyData = useSankeyEngine({ chartViewType, sankeySortMode, sankeyMode });
   const { displayChartData, legendDatasets, categoriesWithData } = useChartDataEngine({
-    chartViewType, isBreakdown, isSmoothLine, sankeyData, chartGroupMode: chartGroupBy, hiddenDatasets
+    chartViewType, isBreakdown, sankeyData, chartGroupMode: chartGroupBy, hiddenDatasets
   });
   const options = useChartOptions({ chartViewType, isBreakdown, isLogScale });
   const futureZone = useFutureZone(chartViewType);
@@ -100,7 +99,6 @@ export default function MainChart() {
       <div className="p-4 flex flex-col flex-1 min-h-0 gap-3">
         <MainChartToolbar
           chartViewType={chartViewType}
-          mainChartType={analytics.mainChartType}
           showSkeleton={showSkeleton}
           isBreakdown={isBreakdown}
           setIsBreakdown={setIsBreakdown}
@@ -110,8 +108,6 @@ export default function MainChart() {
           setHideFixedExpenses={setHideFixedExpenses}
           hideWantExpenses={hideWantExpenses}
           setHideWantExpenses={setHideWantExpenses}
-          isSmoothLine={isSmoothLine}
-          setIsSmoothLine={setIsSmoothLine}
           sankeyMode={sankeyMode}
           setSankeyMode={setSankeyMode}
           sankeySortMode={sankeySortMode}

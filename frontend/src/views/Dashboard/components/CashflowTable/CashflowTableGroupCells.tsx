@@ -58,7 +58,7 @@ export function CashflowTableGroupCells({
             className={`px-2 py-2 text-[11px] tabular-nums font-black truncate border-l border-b transition-colors ${catBoundaryCls} ${CAT_COL_CLS} ${
               isCatFaded ? 'opacity-40 select-none text-neutral-400 line-through' : ''
             }`}
-            style={{ color: isCatFaded ? undefined : (c.color ?? undefined), backgroundColor: catBg }}
+            style={{ color: isCatFaded ? undefined : (c.color ? readable(c.color) : undefined), backgroundColor: catBg }}
           >
             {amt > 0 ? formatMoney(amt) : <span className="text-neutral-600 font-normal select-none">-</span>}
           </td>

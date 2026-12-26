@@ -1,6 +1,6 @@
 // src/views/Dashboard/index.tsx
 import { useEffect, useMemo, useState } from 'react';
-import { Inbox } from 'lucide-react';
+import { Inbox, RotateCcw, WifiOff } from 'lucide-react';
 import { DashboardProvider } from './context/DashboardContext';
 import DashboardSkeleton from './components/DashboardSkeleton';
 
@@ -36,6 +36,35 @@ export interface DashboardViewProps {
   dayTypeConfig: DayType[];
   dayTypes: Record<string, any>;
   showPortfolio?: boolean;
+  /** The last row load failed: `transactions` is empty because nothing arrived, not because nothing was recorded. */
+  loadFailed?: boolean;
+  onRetryLoad?: () => Promise<void>;
+}
+
+function LoadError({ onRetry }: { onRetry?: () => Promise<void> }) {
+  const [retrying, setRetrying] = useState(false);
+  const retry = async () => {
+    setRetrying(true);
+    await onRetry?.();
+    setRetrying(false);
+  };
+  return (
+    <div role="alert" className="flex flex-col items-center justify-center gap-3 py-32 border border-line bg-surface text-center">
+      <WifiOff className="w-12 h-12 text-danger" />
+      <p className="text-lg font-bold text-ink-display">โหลดข้อมูลไม่สำเร็จ</p>
+      <p className="text-sm text-ink-body">ข้อมูลที่บันทึกไว้ไม่ได้หายไป แอปติดต่อฐานข้อมูลไม่ได้ ตรวจว่า Docker เปิดอยู่แล้วลองอีกครั้ง</p>
+      {onRetry && (
+        <button
+          type="button"
+          onClick={retry}
+          disabled={retrying}
+          className="mt-1 flex items-center gap-2 px-4 py-2 text-sm font-bold bg-accent text-on-accent hover:bg-accent-active disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink"
+        >
+          <RotateCcw className="w-4 h-4" /> {retrying ? 'กำลังลองใหม่…' : 'ลองใหม่'}
+        </button>
+      )}
+    </div>
+  );
 }
 
 export default function DashboardView(props: DashboardViewProps) {
@@ -90,7 +119,12 @@ export default function DashboardView(props: DashboardViewProps) {
     return <DashboardSkeleton />;
   }
 
-  // Case 2: Truly Empty State (Not loading and no transactions)
+  // Case 2: The load failed -> say so; the empty state below would read as lost data
+  if (props.loadFailed && transactions.length === 0) {
+    return <LoadError onRetry={props.onRetryLoad} />;
+  }
+
+  // Case 3: Truly Empty State (Not loading and no transactions)
   if (transactions.length === 0 && !isLoading) {
     return (
       <div className="flex flex-col items-center justify-center gap-3 py-32 border border-line bg-surface text-center">

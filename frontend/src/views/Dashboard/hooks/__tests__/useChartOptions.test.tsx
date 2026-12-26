@@ -29,29 +29,25 @@ describe('useChartOptions — nothing to draw', () => {
 });
 
 describe('useChartOptions — which base options', () => {
-  it('a combo period on the bar view gets the secondary axis for net cashflow', () => {
-    expect(opts().scales.y1).toMatchObject({ position: 'right' });
-  });
-
-  it('a bar-only or daily period has no secondary axis', () => {
-    for (const mainChartType of ['bar', 'daily-expense', undefined]) {
+  it('every series shares one axis, so a deficit month never sits above another series\' zero', () => {
+    for (const mainChartType of ['combo', 'bar', 'daily-expense', undefined]) {
       set({}, { mainChartType });
-      expect(opts().scales.y1).toBeUndefined();
+      expect(Object.keys(opts().scales)).toEqual(['x', 'y']);
+      expect(Object.keys(opts({ chartViewType: 'line' }).scales)).toEqual(['x', 'y']);
     }
   });
 
-  // the Cashflow dataset reads yAxisID 'y1' in either view: without the scale Chart.js drew a bare axis on the left
-  it('the line view starts at zero and keeps the Cashflow axis on the right for a combo period', () => {
-    const o = opts({ chartViewType: 'line' });
-    expect(o.scales.y.beginAtZero).toBe(true);
-    expect(o.scales.y1.position).toBe('right');
+  it('the line view starts at zero', () => {
+    expect(opts({ chartViewType: 'line' }).scales.y.beginAtZero).toBe(true);
+    expect(opts({ isBreakdown: true, chartViewType: 'line' }).scales.y.beginAtZero).toBe(true);
   });
 
-  it('a breakdown drops the secondary axis on bars too (there is no net line to scale)', () => {
-    expect(opts({ isBreakdown: true, chartViewType: 'bar' }).scales.y1).toBeUndefined();
-    const line = opts({ isBreakdown: true, chartViewType: 'line' });
-    expect(line.scales.y1).toBeUndefined();
-    expect(line.scales.y.beginAtZero).toBe(true);
+  it('a spike cuts the axis, but never below the Cashflow line', () => {
+    const bars = { type: 'bar', data: [10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 500] };
+    set({}, { mainChartType: 'combo', mainChartData: { datasets: [bars, { type: 'line', data: [5] }] } });
+    expect(opts().scales.y.max).toBe(20);
+    set({}, { mainChartType: 'combo', mainChartData: { datasets: [bars, { type: 'line', data: [400] }] } });
+    expect(opts().scales.y.max).toBeUndefined();
   });
 });
 
@@ -131,13 +127,6 @@ describe('useChartOptions — follows its inputs on the same mounted chart', () 
     expect(result.current.scales.x.ticks.autoSkip).toBe(true);
   });
 
-  it('the kind of period (combo ↔ plain bars)', () => {
-    expect(result.current.scales.y1).toBeDefined();
-    set({}, { mainChartType: 'bar' });
-    rerender();
-    expect(result.current.scales.y1).toBeUndefined();
-  });
-
   it('log scale, breakdown and view type', () => {
     props = { ...props, isLogScale: true };
     rerender();
@@ -176,12 +165,12 @@ describe('useChartOptions — tooltip (bar / line)', () => {
 
   it('keeps the money label from the base options', () => {
     const label = opts().plugins.tooltip.callbacks.label;
-    expect(label({ dataset: { label: 'รายรับ' }, parsed: { y: 30000 } })).toBe(' รายรับ: 30,000.00 ฿');
+    expect(label({ dataset: { label: 'รายรับ' }, parsed: { y: 30000 } })).toBe(' รายรับ: ฿30,000.00');
   });
 
   it('a breakdown adds a total line under the series; a plain chart does not', () => {
     const items = [{ parsed: { y: 100 } }, { parsed: { y: 250.5 } }, { parsed: { y: null } }, { parsed: {} }];
-    expect(opts({ isBreakdown: true, chartViewType: 'bar' }).plugins.tooltip.callbacks.footer(items)).toBe('รวม: 350.50 ฿');
+    expect(opts({ isBreakdown: true, chartViewType: 'bar' }).plugins.tooltip.callbacks.footer(items)).toBe('รวม: ฿350.50');
     expect(opts({ isBreakdown: false }).plugins.tooltip.callbacks.footer(items)).toBe('');
   });
 
@@ -222,33 +211,33 @@ describe('useChartOptions — Sankey', () => {
 
     it('lists the parts with their share when a category is mixed, and marks the path being hovered', () => {
       const lines = cb().label(c({
-        flow: 600, percent: '60%', from: 'ค่ากิน (Need)', to: 'ข้าว',
+        flow: 600, percent: '60%', from: 'ค่ากิน (NEED)', to: 'ข้าว',
         allocBreakdown: { need: 600, want: 300, savings: 100, total: 1000 },
       }));
       expect(lines[0]).toBe('฿600.00 (60%)');
       expect(lines).toContain('รวมทั้งหมวด: ฿1,000.00');
-      expect(lines).toContain('  Need: ฿600.00 (60.0%) ◄ (เส้นทางนี้)');
-      expect(lines).toContain('  Want: ฿300.00 (30.0%)');
-      expect(lines).toContain('  Savings: ฿100.00 (10.0%)');
+      expect(lines).toContain('  NEED: ฿600.00 (60.0%) ◄ (เส้นทางนี้)');
+      expect(lines).toContain('  WANT: ฿300.00 (30.0%)');
+      expect(lines).toContain('  SAVE: ฿100.00 (10.0%)');
     });
 
     it('marks whichever part the hovered flow comes from', () => {
       const lines = cb().label(c({
-        flow: 300, from: 'ค่ากิน (Want)', allocBreakdown: { need: 600, want: 300, total: 900 },
+        flow: 300, from: 'ค่ากิน (WANT)', allocBreakdown: { need: 600, want: 300, total: 900 },
       }));
-      expect(lines).toContain('  Want: ฿300.00 (33.3%) ◄ (เส้นทางนี้)');
-      expect(lines).toContain('  Need: ฿600.00 (66.7%)');
+      expect(lines).toContain('  WANT: ฿300.00 (33.3%) ◄ (เส้นทางนี้)');
+      expect(lines).toContain('  NEED: ฿600.00 (66.7%)');
     });
 
     it('two parts are enough for a split — savings counts as a part', () => {
       const lines = cb().label(c({ flow: 600, allocBreakdown: { need: 600, want: 0, savings: 400, total: 1000 } }));
-      expect(lines).toContain('  Savings: ฿400.00 (40.0%)');
-      expect(lines).toContain('  Need: ฿600.00 (60.0%)');
+      expect(lines).toContain('  SAVE: ฿400.00 (40.0%)');
+      expect(lines).toContain('  NEED: ฿600.00 (60.0%)');
     });
 
     it('leaves out a part that is zero', () => {
       const lines = cb().label(c({ flow: 1, allocBreakdown: { need: 600, want: 400, savings: 0, total: 1000 } }));
-      expect(lines.some((l: string) => l.includes('Savings'))).toBe(false);
+      expect(lines.some((l: string) => l.includes('SAVE'))).toBe(false);
     });
 
     it('a single-part category needs no split', () => {
@@ -259,12 +248,12 @@ describe('useChartOptions — Sankey', () => {
     it('with no total given, the split is of the flow itself', () => {
       const lines = cb().label(c({ flow: 800, allocBreakdown: { need: 600, want: 200 } }));
       expect(lines).toContain('รวมทั้งหมวด: ฿800.00');
-      expect(lines).toContain('  Need: ฿600.00 (75.0%)');
+      expect(lines).toContain('  NEED: ฿600.00 (75.0%)');
     });
 
     it('a zero total does not divide by zero', () => {
       const lines = cb().label(c({ flow: 0, allocBreakdown: { need: 600, want: 200, total: 0 } }));
-      expect(lines).toContain('  Need: ฿600.00 (0.0%)');
+      expect(lines).toContain('  NEED: ฿600.00 (0.0%)');
     });
   });
 

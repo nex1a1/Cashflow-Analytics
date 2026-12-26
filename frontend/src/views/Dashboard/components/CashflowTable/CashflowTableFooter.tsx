@@ -5,7 +5,7 @@ import { calculateAdjustedGroupsTotal, calculateActiveMonthGroupTotal } from './
 import { MONTH_COL_CLS, GROUP_COL_CLS, CAT_COL_CLS } from './constants';
 import { FooterProps, MonthRow } from './types';
 
-import { tc } from '@/constants/theme';
+import { tc, readable } from '@/constants/theme';
 export const CashflowTableFooter = React.memo(({
   activeIncomeGroups, activeExpenseGroups, expandedGroups,
   getActiveCatsForGroup, analytics, thinBorder, boundaryBorder, boxBorder,
@@ -85,7 +85,7 @@ export const CashflowTableFooter = React.memo(({
                 className={`px-3 py-2.5 truncate border-l border-b transition-colors ${isExpanded ? boxBorder : thinBorder} ${isLastIncome && !isExpanded ? boundaryBorder : ''} ${GROUP_COL_CLS} ${
                   isColHovered ? 'bg-surface-hover' : 'bg-canvas'
                 } ${isGroupExcluded ? 'opacity-40 select-none text-neutral-400 line-through' : ''}`}
-                style={{ color: isGroupExcluded ? undefined : (g.color || tc('income')) }}
+                style={{ color: isGroupExcluded ? undefined : readable(g.color || tc('income')) }}
               >
                 {formatMoney(calculateActiveMonthGroupTotal({
                   groupId: g.id, activeMonths, categories, excludedCategories, filteredGroupMap, filteredCatMap, analytics,
@@ -105,7 +105,7 @@ export const CashflowTableFooter = React.memo(({
                     className={`px-2 py-2.5 text-[11px] font-black uppercase truncate border-l border-b transition-colors ${cIdx === cats.length - 1 && isLastIncome ? boundaryBorder : thinBorder} ${CAT_COL_CLS} ${
                       isCatColHovered ? 'bg-surface-hover' : 'bg-canvas'
                     } ${isCatFaded ? 'opacity-40 select-none text-neutral-400 line-through' : ''}`}
-                    style={{ color: isCatFaded ? tc('ink-muted') : (c.color ?? undefined) }}
+                    style={{ color: isCatFaded ? tc('ink-muted') : (c.color ? readable(c.color) : undefined) }}
                   >
                     {formatMoney(
                       activeMonths.reduce(
@@ -136,7 +136,7 @@ export const CashflowTableFooter = React.memo(({
                 className={`px-3 py-2.5 truncate border-l border-b transition-colors ${isExpanded ? boxBorder : thinBorder} ${GROUP_COL_CLS} ${
                   isColHovered ? 'bg-surface-hover' : 'bg-canvas'
                 } ${isGroupExcluded ? 'opacity-40 select-none text-neutral-400 line-through' : ''}`}
-                style={{ color: isGroupExcluded ? undefined : (g.color || tc('gray-300')) }}
+                style={{ color: isGroupExcluded ? undefined : readable(g.color || tc('gray-300')) }}
               >
                 {formatMoney(calculateActiveMonthGroupTotal({
                   groupId: g.id, activeMonths, categories, excludedCategories, filteredGroupMap, filteredCatMap, analytics,
@@ -156,7 +156,7 @@ export const CashflowTableFooter = React.memo(({
                     className={`px-2 py-2.5 text-[11px] font-black uppercase truncate border-l border-b transition-colors ${thinBorder} ${CAT_COL_CLS} ${
                       isCatColHovered ? 'bg-surface-hover' : 'bg-canvas'
                     } ${isCatFaded ? 'opacity-40 select-none text-neutral-400 line-through' : ''}`}
-                    style={{ color: isCatFaded ? tc('ink-muted') : (c.color ?? undefined) }}
+                    style={{ color: isCatFaded ? tc('ink-muted') : (c.color ? readable(c.color) : undefined) }}
                   >
                     {formatMoney(
                       activeMonths.reduce(
@@ -175,7 +175,7 @@ export const CashflowTableFooter = React.memo(({
         <td
           onMouseEnter={() => setHoveredCol('trend')}
           onMouseLeave={() => setHoveredCol(null)}
-          className={`px-3 py-2.5 border-l border-l-line-strong! border-b ${thinBorder} text-accent-ink sticky right-[250px] z-30 shadow-[-6px_0_12px_-4px_rgb(0_0_0/calc(0.35*var(--shadow-k)))] transition-colors w-[155px] min-w-[155px] max-w-[155px] ${
+          className={`px-3 py-2.5 border-l border-l-line-strong! border-b ${thinBorder} text-expense sticky right-[250px] z-30 shadow-[-6px_0_12px_-4px_rgb(0_0_0/calc(0.35*var(--shadow-k)))] transition-colors w-[155px] min-w-[155px] max-w-[155px] ${
             hoveredCol === 'trend' ? 'bg-surface-hover' : 'bg-canvas'
           }`}
         >

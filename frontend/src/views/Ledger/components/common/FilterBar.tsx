@@ -1,5 +1,5 @@
 import React from 'react';
-import { Search, X, RefreshCw, CalendarDays, Tag, Folder } from 'lucide-react';
+import { Search, X, RefreshCw, CalendarDays, Folder } from 'lucide-react';
 import DatePicker from '../../../../components/ui/DatePicker';
 import CategoryMatrixFilter from './CategoryMatrixFilter';
 import SegmentGroup from './SegmentGroup';
@@ -40,7 +40,7 @@ interface FilterBarProps {
 const AMOUNT_INPUT = 'flex-1 min-w-0 w-0 h-full pr-1 leading-6 bg-transparent! rounded-none! outline-hidden focus:ring-0 text-xs font-semibold tabular-nums text-ink-display placeholder-ink-muted [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none';
 const CAPTION = 'text-[11px] font-bold text-ink-muted whitespace-nowrap';
 
-/** One of the three equal sections of row 2: a caption, then its controls filling the rest. */
+/** One of the three sections of row 2: a caption, then its controls filling the rest. */
 const SECTION = 'bg-canvas px-2.5 py-2 flex items-center gap-2 min-w-0';
 
 /** The Ledger list's filters in two rows: search + type on top; amount, allocation, date and category below. */
@@ -66,7 +66,7 @@ export default function FilterBar({
   const amountActive = minAmount !== '' || maxAmount !== '';
 
   return (
-    <div className="relative border border-line/60 bg-canvas mb-4 z-40 flex flex-col">
+    <div className="relative border border-line/60 bg-canvas z-40 flex flex-col">
       {/* Row 1: what you reach for most — search, the type switch, and clearing everything */}
       <div className="p-2.5 flex items-center gap-2">
         <div className="relative flex-1 min-w-[220px]">
@@ -110,14 +110,14 @@ export default function FilterBar({
         ]} />
       </div>
 
-      {/* Row 2: three equal sections, like the old panel — amount & allocation | date | category.
+      {/* Row 2: three sections — amount & allocation | date | category.
           Only date and category, which need a big panel, open one. */}
-      <div className="grid grid-cols-3 gap-px bg-line/60 border-t border-line/60">
+      <div className="grid grid-cols-[1.35fr_1fr_1fr] gap-px bg-line/60 border-t border-line/60">
         <div className={SECTION}>
           <span className={CAPTION}>ช่วงเงิน</span>
           {/* One field with two halves; the focus ring goes round the whole box, not inside it. */}
           <div
-            className="flex-1 min-w-0 flex items-center h-7 border tint-border bg-surface focus-within:outline-2 focus-within:outline-accent-ink focus-within:outline-offset-1"
+            className="flex-1 min-w-0 flex items-center h-7 border tint-border bg-surface focus-within:outline-1 focus-within:outline-accent-ink focus-within:-outline-offset-1"
             style={pillStyle(amountActive)}
           >
             <label className="flex-1 min-w-0 h-full flex items-center gap-1 pl-2.5 cursor-text">
@@ -198,9 +198,6 @@ export default function FilterBar({
             activeCategoryNames={activeCategoryNames as any}
             typeFilter={typeFilter}
             popoverClassName="right-0 w-[min(46rem,90vw)]"
-            renderTrigger={({ open, toggle, label, isActive, clear }) => (
-              <ChipTrigger block icon={Tag} label="หมวดหมู่" placeholder={label} valueLabel={label} active={isActive} open={open} onToggle={toggle} onClear={clear} />
-            )}
           />
           {advancedFilterGroup !== 'ALL' && (
             <ValueChip icon={Folder} label="กลุ่ม" valueLabel={group?.name ?? advancedFilterGroup} onClear={() => setAdvancedFilterGroup('ALL')} />

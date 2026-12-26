@@ -47,7 +47,8 @@ export interface PortfolioAsset {
   cost: number; // บาท (ต้นทุนของที่ยังถือ)
   avgCostPerUnit: number | null;
   price: number | null; // บาทต่อหน่วย
-  priceAt: string | null;
+  priceAt: string | null; // เวลาของราคา (เวลาตลาด; ไม่รู้ = เวลาที่ดึง)
+  priceCheckedAt: string | null; // เวลาที่ดึง/กรอกล่าสุด
   priceSource: string | null;
   marketValue: number | null; // บาท
   unrealized: number | null; // บาท
@@ -75,6 +76,7 @@ export interface Portfolio {
     unpricedCount: number; // ถือของอยู่แต่ยังไม่มีราคา → ไม่นับใน marketValue
     unpricedCost: number; // ต้นทุนของสินทรัพย์กลุ่มนั้น (ไม่นับใน cost / marketValue)
     oldestPriceAt: string | null; // ราคาเก่าที่สุดที่ใช้คำนวณ — ให้ UI เขียนกำกับ "ข้อมูล ณ ..."
+    oldestCheckedAt: string | null; // ราคาที่ไม่ได้เช็กนานที่สุด — ให้ UI เตือนว่าราคาค้าง
   };
   /** เงินออมทั่วไป (แถวหมวดลงทุน/ออมที่ไม่ผูกสินทรัพย์) — นับเป็นต้นทุน ไม่มีมูลค่าตลาด */
   generalSavings: number;
@@ -157,13 +159,13 @@ class AssetService {
     // ตัวที่ยังไม่ใส่สัญลักษณ์ (หุ้น/คริปโต) ยังดึงไม่ได้ตามธรรมชาติ ไม่นับเป็นความล้มเหลว
     const targets = this.getAll().filter(a => AUTO_PRICE_KINDS.has(a.kind) && (a.kind.startsWith('gold') || a.symbol));
     const save = db.prepare(`
-      INSERT INTO price_cache (asset_id, price, fetched_at, source) VALUES (?, ?, ?, ?)
-      ON CONFLICT(asset_id) DO UPDATE SET price = excluded.price, fetched_at = excluded.fetched_at, source = excluded.source
+      INSERT INTO price_cache (asset_id, price, fetched_at, source, market_at) VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(asset_id) DO UPDATE SET price = excluded.price, fetched_at = excluded.fetched_at, source = excluded.source, market_at = excluded.market_at
     `);
     const results = await Promise.all(targets.map(async (a): Promise<RefreshResult> => {
       try {
         const p = await fetchPrice(a.kind, a.symbol);
-        save.run(a.id, p.price, new Date().toISOString(), p.source);
+        save.run(a.id, p.price, new Date().toISOString(), p.source, p.marketAt);
         return { assetId: a.id, ok: true };
       } catch (e) {
         return { assetId: a.id, ok: false, message: e instanceof Error ? e.message : String(e) };
@@ -186,11 +188,11 @@ class AssetService {
       ORDER BY date ASC, created_at ASC, rowid ASC
     `).all() as TradeRow[];
     const cache = new Map(
-      (db.prepare('SELECT asset_id, price, fetched_at, source FROM price_cache').all() as Array<{ asset_id: string; price: number; fetched_at: string; source: string }>)
-        .map(r => [r.asset_id, { price: r.price, at: r.fetched_at, source: r.source } as PriceQuote]),
+      (db.prepare('SELECT asset_id, price, fetched_at, source, market_at FROM price_cache').all() as Array<{ asset_id: string; price: number; fetched_at: string; source: string; market_at: string | null }>)
+        .map(r => [r.asset_id, { price: r.price, at: r.fetched_at, source: r.source, marketAt: r.market_at } as PriceQuote]),
     );
 
-    const totals = { cost: 0, marketValue: 0, unrealized: 0, realized: 0, bought: 0, unpricedCount: 0, unpricedCost: 0, oldestPriceAt: null as string | null };
+    const totals = { cost: 0, marketValue: 0, unrealized: 0, realized: 0, bought: 0, unpricedCount: 0, unpricedCost: 0, oldestPriceAt: null as string | null, oldestCheckedAt: null as string | null };
 
     const result = assets.map((a): PortfolioAsset => {
       const rows = tradeRows.filter(t => t.asset_id === a.id);
@@ -202,6 +204,7 @@ class AssetService {
       const quote = pickQuote(cache.get(a.id) ?? null, manual);
       const mvSatang = marketValueSatang(pos.units, quote?.price ?? null);
       const held = pos.units > 0;
+      const priceAt = quote ? quote.marketAt ?? quote.at : null;
 
       totals.realized += pos.realizedSatang;
       const boughtSatang = trades.reduce((sum, t) => sum + (t.side === 'buy' ? t.amountSatang : 0), 0);
@@ -216,7 +219,8 @@ class AssetService {
         totals.cost += pos.costSatang;
         totals.marketValue += mvSatang;
         totals.unrealized += mvSatang - pos.costSatang;
-        if (quote && (totals.oldestPriceAt == null || quote.at < totals.oldestPriceAt)) totals.oldestPriceAt = quote.at;
+        if (priceAt && (totals.oldestPriceAt == null || priceAt < totals.oldestPriceAt)) totals.oldestPriceAt = priceAt;
+        if (quote && (totals.oldestCheckedAt == null || quote.at < totals.oldestCheckedAt)) totals.oldestCheckedAt = quote.at;
       }
 
       const unrealizedSatang = held && mvSatang != null ? mvSatang - pos.costSatang : null;
@@ -227,7 +231,8 @@ class AssetService {
         cost: baht(pos.costSatang),
         avgCostPerUnit: held ? baht(pos.costSatang) / pos.units : null,
         price: quote?.price ?? null,
-        priceAt: quote?.at ?? null,
+        priceAt,
+        priceCheckedAt: quote?.at ?? null,
         priceSource: quote?.source ?? null,
         marketValue: held && mvSatang != null ? baht(mvSatang) : null,
         unrealized: unrealizedSatang == null ? null : baht(unrealizedSatang),
@@ -255,7 +260,7 @@ class AssetService {
       totals: {
         cost: baht(totals.cost), marketValue: baht(totals.marketValue), unrealized: baht(totals.unrealized),
         realized: baht(totals.realized), bought: baht(totals.bought),
-        unpricedCount: totals.unpricedCount, unpricedCost: baht(totals.unpricedCost), oldestPriceAt: totals.oldestPriceAt,
+        unpricedCount: totals.unpricedCount, unpricedCost: baht(totals.unpricedCost), oldestPriceAt: totals.oldestPriceAt, oldestCheckedAt: totals.oldestCheckedAt,
       },
       generalSavings: baht(general.v),
       history: (db.prepare('SELECT date, market_value, cost FROM portfolio_snapshots ORDER BY date ASC').all() as Array<{ date: string; market_value: number; cost: number }>)

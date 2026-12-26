@@ -121,6 +121,23 @@ describe('CalendarView totals', () => {
     expect(summary('invested')).toBe('฿2,000.00');
   });
 
+  it('rows dated after today are split out as plan, in the summary and in their cell', () => {
+    // today is 9 Nov: the salary of the 25th and one bill are still to come
+    mount(props({ transactions: [...TXS, tx('t_next', '2026-11-20', 500.25, { category_id: 'c_elec', description: 'ไฟหน้า' })] }));
+    const line = (key: string) => container!.querySelector(`[data-summary="${key}"]`)?.textContent;
+    expect(summary('expense')).toBe('฿7,700.25');
+    expect(line('expense-plan')).toBe('จ่ายแล้ว ฿7,200.00 · แผน ฿500.25');
+    expect(line('net-now')).toBe('ถึงวันนี้ −฿7,200.00');
+    expect(btnLabel('ดูรายละเอียดวันที่ 20').closest('.group')!.textContent).toContain('แผน฿500.25');
+    expect(btnLabel('ดูรายละเอียดวันที่ 3').closest('.group')!.textContent).not.toContain('แผน');
+  });
+
+  it('a past month has no plan lines', () => {
+    mount(props({ filterPeriod: '2026-10' }));
+    expect(summary('expense')).toBe('฿999.00');
+    expect(container!.querySelector('[data-summary="expense-plan"], [data-summary="net-now"]')).toBeNull();
+  });
+
   it('rows outside the month are ignored; rows without a date too', () => {
     mount(props({ transactions: [...TXS, tx('nodate', '', 50, { category_id: 'c_fun' })] }));
     expect(text()).not.toContain('เดือนก่อน');
@@ -205,6 +222,7 @@ describe('CalendarView hiding categories', () => {
     expect(summary('expense')).toBe('฿1,200.00');
     expect(summary('net')).toBe('฿28,800.00');
     expect(text()).toContain('ซ่อน 1 หมวดหมู่');
+    expect(container!.querySelector('[data-summary="hidden"]')!.textContent).toBe('ยอดนี้ไม่รวม 1 หมวดที่ซ่อน');
     expect(chip('ค่าเช่า').getAttribute('aria-pressed')).toBe('false');
     expect(chip('ค่าเช่า').textContent).toContain('฿6,000.00');
     expect(btnLabel('ดูรายละเอียดวันที่ 1').closest('.group')!.textContent).not.toContain('ค่าห้อง');
@@ -328,6 +346,25 @@ describe('CalendarView allocation (จำเป็น + ตามใจ + เง
     expect(container!.querySelector('[title^="จำเป็น:"]')).toBeNull();
   });
 
+});
+
+describe('CalendarView keyboard', () => {
+  const key = (k: string) => act(() => { document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })); });
+  const at = () => (document.activeElement as HTMLElement).dataset.day;
+
+  it('one tab stop (today); arrows, Home and End move it and stop at the ends of the month', () => {
+    mount(props());
+    const stops = () => [...container!.querySelectorAll<HTMLElement>('[data-day]')].filter(b => b.tabIndex === 0).map(b => b.dataset.day);
+    expect(stops()).toEqual(['2026-11-09']);
+    act(() => btnLabel('ดูรายละเอียดวันที่ 9').focus());
+    key('ArrowRight'); expect(at()).toBe('2026-11-10');
+    key('ArrowDown'); expect(at()).toBe('2026-11-17');
+    expect(stops()).toEqual(['2026-11-17']);
+    key('Home'); expect(at()).toBe('2026-11-15');
+    key('End'); expect(at()).toBe('2026-11-21');
+    key('ArrowDown'); key('ArrowDown'); expect(at()).toBe('2026-11-28'); // no 5 Dec in this grid
+    key('ArrowRight'); key('End'); expect(at()).toBe('2026-11-30');
+  });
 });
 
 describe('CalendarView day modal', () => {

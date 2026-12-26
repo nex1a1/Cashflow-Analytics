@@ -22,6 +22,8 @@ export interface VitalTotals {
   net: number;
   savingsRate: number;
   planned: { income: number; expense: number; savings: number };
+  /** Dated after today but inside the figures above: entered ahead, not received / spent yet. */
+  ahead?: { income: number; expense: number };
 }
 
 export interface RentSub {
@@ -104,6 +106,9 @@ export interface SummaryAnalytics {
   datesInPeriod?: string[];
   /** Days of the period up to today (the whole period once it is over): the divisor of every per-day average. */
   elapsedDays?: number;
+  /** The whole period is still to come: every figure is plan. */
+  notStarted?: boolean;
+  filterPeriod?: string;
   /** NEED / WANT bills (rent, subscriptions) for the whole period: spread over every day of it. */
   billNeed?: number;
   billWant?: number;

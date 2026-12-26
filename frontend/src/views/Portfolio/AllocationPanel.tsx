@@ -5,7 +5,7 @@ import '@/utils/chartSetup';
 import { Portfolio } from '@/types';
 import { tc, type ThemeToken } from '@/constants/theme';
 import { formatBaht } from '@/utils/formatters';
-import { AllocationItem, assetColorMap, buildAllocation, buildAllocationByKind } from './portfolioCharts';
+import { AllocationItem, assetColorMap, buildAllocation, buildAllocationByKind, KIND_COLORS } from './portfolioCharts';
 
 type Mode = 'asset' | 'kind';
 const MODES: { id: Mode; label: string }[] = [
@@ -37,9 +37,12 @@ const baseOptions = (items: AllocationItem[]): ChartOptions<'doughnut'> => ({
 const Legend = ({ items, colors, active }: { items: AllocationItem[]; colors: Record<string, string>; active: boolean }) => (
   <ul aria-hidden={!active} className={`[grid-area:1/1] min-w-0 flex flex-col gap-1.5 ${active ? '' : 'invisible'}`}>
     {items.map(a => (
-      <li key={a.id} className="flex items-center gap-2 text-[12px]">
-        <span className="w-2.5 h-2.5 shrink-0" style={{ backgroundColor: colors[a.id] }} />
-        <span className="flex-1 min-w-0 truncate text-ink-soft" title={a.name}>{a.name}</span>
+      <li key={a.id} className="flex items-start gap-2 text-[12px]">
+        <span className="w-2.5 h-2.5 mt-1 shrink-0" style={{ backgroundColor: colors[a.id] }} />
+        <span className="flex-1 min-w-0">
+          <span className="block truncate text-ink-soft" title={a.name}>{a.name}</span>
+          <span className="block text-[11px] tabular-nums text-ink-muted">{formatBaht(a.value)}</span>
+        </span>
         <span className="font-bold tabular-nums text-ink-display">{a.pct.toFixed(0)}%</span>
       </li>
     ))}
@@ -70,7 +73,7 @@ const AllocationPanel = memo(function AllocationPanel({ portfolio }: { portfolio
     const byKind = buildAllocationByKind(portfolio);
     return {
       asset: build(byAsset, assetColorMap(portfolio.assets)),
-      kind: build(byKind, assetColorMap(byKind)),
+      kind: build(byKind, KIND_COLORS),
       total: byAsset.reduce((s, a) => s + a.value, 0),
       anyUnpriced: byAsset.some(a => !a.priced),
     };

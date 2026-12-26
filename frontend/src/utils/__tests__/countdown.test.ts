@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { addMonthsClamped, countdownStatus, cycleProgress, daysBetween, formatSpan, groupCountdowns, occurrencesWithin, type CountdownEvent } from '../countdown';
+import { addMonthsClamped, countdownStatus, daysBetween, groupCountdowns, occurrencesWithin, roughSpan, type CountdownEvent } from '../countdown';
 
 const ev = (id: string, date: string, repeat: CountdownEvent['repeat'] = 'none', pinned = false): CountdownEvent =>
-  ({ id, title: id, date, repeat, icon: null, color: null, note: null, pinned });
+  ({ id, title: id, date, repeat, icon: null, color: null, note: null, pinned, everyMonths: null });
+const job = (id: string, lastDone: string, everyMonths: number): CountdownEvent => ({ ...ev(id, lastDone), everyMonths });
 
 describe('countdown date maths', () => {
   it('counts whole days across months, years and leap days', () => {
@@ -42,28 +43,31 @@ describe('countdown date maths', () => {
     expect(countdownStatus(ev('c', '2026-01-05', 'monthly'), '2026-12-06')).toEqual({ target: '2027-01-05', days: 30, round: 12 });
   });
 
-  it('writes a span as years, months and days', () => {
-    expect(formatSpan('2026-12-01', '2028-02-15')).toBe('1 ปี 2 เดือน 14 วัน');
-    expect(formatSpan('2026-01-31', '2026-03-01')).toBe('1 เดือน 1 วัน');
-    expect(formatSpan('2026-12-01', '2026-12-01')).toBe('');
-  });
-
-  it('groups upcoming and past, and features a pinned event first', () => {
+  it('puts every event in one list: pinned, overdue, the next year, further out, past', () => {
     const today = '2026-12-01';
-    const events = [ev('past', '2026-11-01'), ev('far', '2027-06-01'), ev('near', '2026-12-05'), ev('older', '2025-01-01', 'none', true)];
-    const g = groupCountdowns(events, today);
-    expect(g.upcoming.map(r => r.event.id)).toEqual(['near', 'far']);
-    expect(g.past.map(r => r.event.id)).toEqual(['past', 'older']);
-    expect(g.featured?.event.id).toBe('older');
-    expect(groupCountdowns(events.slice(0, 3), today).featured?.event.id).toBe('near');
+    const g = groupCountdowns([
+      ev('past', '2026-11-01'), ev('older', '2025-01-01'), ev('yearOut', '2027-12-01'), ev('beyond', '2027-12-02'), ev('idCard', '2034-03-17'),
+      ev('near', '2026-12-05'), ev('today', today), ev('pay', '2026-01-25', 'monthly'),
+      job('late', '2026-08-01', 3), job('later', '2026-01-01', 3), ev('pin', '2030-01-01', 'none', true), ev('pinPast', '2020-01-01', 'none', true),
+    ], today);
+    const ids = Object.fromEntries(Object.entries(g).map(([k, rows]) => [k, rows.map(r => r.event.id)]));
+    expect(ids).toEqual({
+      pinned: ['pinPast', 'pin'], overdue: ['later', 'late'], soon: ['today', 'near', 'pay', 'yearOut'],
+      far: ['beyond', 'idCard'], past: ['past', 'older'],
+    });
   });
 
-  it('measures how far through its round a repeating event is', () => {
-    // previous round 2026-01-05, next 2027-01-05 (365 days), 30 left
-    expect(cycleProgress(ev('y', '2020-01-05', 'yearly'), '2026-12-06')).toBeCloseTo(1 - 30 / 365);
-    expect(cycleProgress(ev('y', '2020-12-06', 'yearly'), '2026-12-06')).toBe(1);
-    expect(cycleProgress(ev('n', '2027-01-05'), '2026-12-06')).toBeNull();
-    expect(cycleProgress(ev('f', '2027-01-05', 'yearly'), '2026-12-06')).toBeNull(); // anchor still ahead
+  it('an every-N-months job is due N months after it was last done and stays overdue until done again', () => {
+    expect(countdownStatus(job('scale', '2026-12-05', 6), '2026-12-26')).toEqual({ target: '2027-06-05', days: 161, round: null });
+    expect(countdownStatus(job('oil', '2026-08-31', 3), '2026-12-01')).toEqual({ target: '2026-11-30', days: -1, round: null });
+    expect(countdownStatus(job('oil', '2026-08-31', 3), '2027-12-01').days).toBe(-366); // never rolls on by itself
+    expect(occurrencesWithin(job('m', '2026-12-01', 1), '2026-12-01', 365)).toEqual(['2027-01-01']);
+  });
+
+  it('gives a rough span in whole months from three months on, either direction', () => {
+    expect(roughSpan('2026-12-26', '2034-03-17')).toBe('7 ปี 2 เดือน');
+    expect(roughSpan('2026-12-26', '2025-12-11')).toBe('1 ปี');
+    expect(roughSpan('2026-12-26', '2027-03-18')).toBe('');
   });
 
   it('lists every landing inside the horizon', () => {

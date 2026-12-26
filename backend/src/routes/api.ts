@@ -49,6 +49,7 @@ router.delete('/day-types/:id', dayTypeController.deleteDayType);
 router.get('/categories', categoryController.getAllCategories);
 router.post('/categories', categoryController.upsertCategory);
 router.delete('/categories/:id', categoryController.deleteCategory);
+router.get('/usage', categoryController.getUsage);
 
 // Groups
 router.get('/groups', groupController.getAllGroups);

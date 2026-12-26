@@ -2,7 +2,7 @@
 import { useState, useEffect, useMemo, useCallback, memo } from 'react';
 import {
   Layers, Filter, ChevronDown, Search,
-  LayoutGrid, Shuffle, Check, X
+  Check, X
 } from 'lucide-react';
 import CategoryGlyph from '@/components/shared/CategoryGlyph';
 import { getContrastTextColor } from './helpers';
@@ -30,18 +30,7 @@ export const MainChartCategorySelector = memo(({
     [categories, categoriesWithData]
   );
 
-  const variableCatNames = useMemo(() =>
-    categories
-      .filter(c => c.type === 'expense' && c.allocation_type !== 'need' && categoriesWithData.has(c.name))
-      .map(c => c.name),
-    [categories, categoriesWithData]
-  );
-
   const isAllActive = activeCats.includes('ALL') || activeCats.length === allExpenseCatNames.length;
-  const isVariableActive = !isAllActive && variableCatNames.length > 0 &&
-    activeCats.length === variableCatNames.length &&
-    variableCatNames.every(n => activeCats.includes(n));
-
   const toggleCategory = useCallback((catName: string) => {
     let currentActive = activeCats.includes('ALL') ? [...allExpenseCatNames] : [...activeCats];
     if (currentActive.includes(catName)) {
@@ -56,10 +45,6 @@ export const MainChartCategorySelector = memo(({
     }
   }, [activeCats, allExpenseCatNames, setDashboardCategory]);
 
-  const selectAllVariable = useCallback(() => {
-    setDashboardCategory(variableCatNames.length > 0 ? variableCatNames : ['ALL']);
-  }, [variableCatNames, setDashboardCategory]);
-
   const filteredCategories = useMemo(() =>
     categories.filter(c =>
       c.type === 'expense' &&
@@ -73,26 +58,6 @@ export const MainChartCategorySelector = memo(({
 
   return (
     <>
-      {/* Quick Presets */}
-      <div className="flex p-0.5 rounded-none border shadow-xs bg-canvas border-line/60">
-        <button
-          onClick={() => setDashboardCategory(['ALL'])}
-          className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 text-[11px] font-bold rounded-none transition-colors ${
-            isAllActive ? 'bg-surface-elevated text-accent-ink' : 'text-slate-400 hover:text-slate-200 hover:bg-surface-elevated/50'
-          }`}
-        >
-          <LayoutGrid className="w-3.5 h-3.5" /> ทั้งหมด (รวม)
-        </button>
-        <button
-          onClick={selectAllVariable}
-          className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 text-[11px] font-bold rounded-none transition-colors ${
-            isVariableActive ? 'bg-surface-elevated text-accent-ink' : 'text-slate-400 hover:text-slate-200 hover:bg-surface-elevated/50'
-          }`}
-        >
-          <Shuffle className="w-3.5 h-3.5" /> เฉพาะตามใจ
-        </button>
-      </div>
-
       {/* Search Bar inside categories tab */}
       <div className="relative">
         <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-500" />
