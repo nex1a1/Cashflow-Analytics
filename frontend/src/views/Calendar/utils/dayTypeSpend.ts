@@ -1,5 +1,5 @@
 import { DayType } from '../../../types';
-import { dayTypeOfDate } from './calendarPeriodHelpers';
+import { dayTypeOfDate } from '@/utils/dayTypes';
 
 const toSatang = (baht: number) => Math.round(baht * 100) / 100;
 

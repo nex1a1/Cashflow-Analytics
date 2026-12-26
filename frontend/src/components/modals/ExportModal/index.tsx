@@ -117,12 +117,9 @@ export default function ExportModal({
     return calculateExportStats(
       exportFormat,
       dataToExport,
-      localTransactions,
-      categories,
-      dayTypeConfig,
-      dayTypes
+      localTransactions
     );
-  }, [exportFormat, dataToExport, localTransactions, categories, dayTypeConfig, dayTypes]);
+  }, [exportFormat, dataToExport, localTransactions]);
 
   // Execute download
   const executeExport = () => {

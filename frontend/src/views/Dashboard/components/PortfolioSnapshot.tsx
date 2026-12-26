@@ -3,7 +3,7 @@ import { PiggyBank, ChevronRight, WifiOff, TrendingUp, TrendingDown } from 'luci
 import { usePortfolio } from '@/context/PortfolioContext';
 import { useAppUI } from '@/context/AppUIContext';
 import { formatMoney, formatBaht } from '@/utils/formatters';
-import { describePriceAge, plColor } from '@/views/Portfolio/portfolioHelpers';
+import { describePriceAge, plColor } from '@/utils/portfolioHelpers';
 
 interface StatProps {
   label: string;

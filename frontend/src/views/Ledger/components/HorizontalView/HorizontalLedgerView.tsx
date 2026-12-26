@@ -361,10 +361,10 @@ export default function HorizontalLedgerView({
                   )}
                   
                   <HeatmapRow 
-                    date={date} rowIdx={rowIdx} day={day} month={month} dayName={dayName} isWeekend={isWeekend}
+                    date={date} day={day} month={month} dayName={dayName} isWeekend={isWeekend}
                     isToday={date === today} isFuture={date > today}
                     sinceStart={sinceCycleStart && date <= today ? sinceCycleStart[date] : undefined}
-                    dailyTotal={dailyTotal} grandTotal={grandTotal} cellMap={cellMap}
+                    dailyTotal={dailyTotal} cellMap={cellMap}
                     activeCategories={activeCategories} dense={dense} dayTypes={dayTypes} dayTypeConfig={dayTypeConfig}
                     handleCellLeave={handleCellLeave}
                     handleCellHover={handleCellHover}

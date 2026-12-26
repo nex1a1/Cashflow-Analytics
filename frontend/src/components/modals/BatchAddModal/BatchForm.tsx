@@ -6,7 +6,7 @@ import { z } from 'zod';
 import DatePicker from '../../ui/DatePicker';
 import { stepDate, toValueStr } from '@/utils/datePickerHelpers';
 import { Category, CashflowGroup, DayType, AllocationType } from '../../../types';
-import { PendingBatchItem } from './index';
+import { PendingBatchItem } from './types';
 import CategorySelect from '@/components/shared/CategorySelect';
 import FieldError from '../../shared/FieldError';
 import InvestFields from '@/components/shared/InvestFields';

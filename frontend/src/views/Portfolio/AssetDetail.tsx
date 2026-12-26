@@ -3,7 +3,7 @@ import { AlertTriangle, Pencil } from 'lucide-react';
 import { PortfolioAsset } from '@/types';
 import FieldError from '@/components/shared/FieldError';
 import { formatMoney, formatThaiDateShort } from '@/utils/formatters';
-import { describeHolding, describePriceAge, formatUnits, holdingSpan, plColor, summarizeTrades } from './portfolioHelpers';
+import { describeHolding, describePriceAge, formatUnits, holdingSpan, plColor, summarizeTrades } from '@/utils/portfolioHelpers';
 import useToday from '@/hooks/useToday';
 
 interface AssetDetailProps {

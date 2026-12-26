@@ -2,7 +2,7 @@ import { memo, useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { PortfolioAsset } from '@/types';
 import { formatMoney } from '@/utils/formatters';
-import { ASSET_KIND_LABELS, describePriceAge, formatSignedPct, formatUnits, fromBaseUnits, isGoldKind, plColor, trimNum } from './portfolioHelpers';
+import { ASSET_KIND_LABELS, describePriceAge, formatSignedPct, formatUnits, fromBaseUnits, isGoldKind, plColor, trimNum } from '@/utils/portfolioHelpers';
 import AssetDetail from './AssetDetail';
 
 interface AssetRowProps {

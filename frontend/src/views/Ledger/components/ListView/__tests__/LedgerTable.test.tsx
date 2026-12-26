@@ -4,7 +4,6 @@ import React, { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import LedgerTable from '../LedgerTable';
 import { byText, click, flush, key, q, type } from '@/test-utils/dom';
-import { formatMoney } from '@/utils/formatters';
 import type { Category, TransactionDisplay } from '@/types';
 
 const h = vi.hoisted(() => ({ portfolio: null as null | { assets: Array<{ id: string; name: string }> } }));
@@ -41,7 +40,7 @@ const mount = (over: Partial<Props> = {}) => {
   props = {
     currentData, sortedTransactions: currentData, categories, cashflowGroups: [],
     sortConfig: { key: '', direction: 'asc' }, isDateSorted: true,
-    pageInc: 0, pageExp: 0, formatMoney, currentPage: 1, totalPages: 1, ...fn, ...over,
+    pageInc: 0, pageExp: 0, currentPage: 1, totalPages: 1, ...fn, ...over,
   } as Props;
   container = document.createElement('div');
   document.body.appendChild(container);

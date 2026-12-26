@@ -12,7 +12,6 @@ import { RowProps } from './types';
 export const CashflowTableRow = React.memo(({
   row, activeIncomeGroups, activeExpenseGroups, expandedGroups,
   getActiveCatsForGroup, analytics, thinBorder, boundaryBorder, boxBorder,
-  handleMouseEnter, handleMouseLeave,
   hoveredCol, setHoveredCol,
   isRowHovered, setHoveredRow,
   isExcluded, isPartial, isCurrent = false, isCycleMode, excludedMonths, toggleMonth,

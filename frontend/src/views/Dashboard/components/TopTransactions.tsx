@@ -12,7 +12,7 @@ import { TransactionDisplay, Category } from '@/types';
 import CategoryGlyph from '@/components/shared/CategoryGlyph';
 
 import { tc, readable } from '@/constants/theme';
-import { PanelTitle } from './panelParts';
+import { PanelTitle } from '@/components/shared/panelParts';
 import { ChartFilterBadge } from './ChartFilterBadge';
 
 // --- Helpers ---

@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { CalendarRange, AlertTriangle, Wallet, CalendarDays } from 'lucide-react';
-import { CALENDAR_HEAT_CHIP, CALENDAR_HEAT_LABELS, getCalendarHeatLevel } from '../utils/calendarHeat';
+import { CALENDAR_HEAT_CHIP, CALENDAR_HEAT_LABELS, getCalendarHeatLevel } from '@/utils/calendarHeat';
 import MonthMatrix, { CalendarPaint, MATRIX_HEAT, textOn, TypeCounts } from './MonthMatrix';
-import { DAY_OF_WEEK_LABELS } from '../utils/calendarPeriodHelpers';
+import { DAY_OF_WEEK_LABELS } from '@/utils/dayTypes';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
 import { multiGridLayout, MultiGridMode, PeriodUnitView } from '../utils/periodUnits';
 import { formatBaht, formatBahtShort, formatThaiDayMonth, THAI_MONTHS_SHORT } from '../../../utils/formatters';

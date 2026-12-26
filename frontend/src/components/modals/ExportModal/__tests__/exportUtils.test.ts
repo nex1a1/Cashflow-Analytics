@@ -298,14 +298,14 @@ describe('exportUtils', () => {
 
   describe('calculateExportStats', () => {
     it('calculates stats for long CSV', () => {
-      const stats = calculateExportStats('long', mockTransactions, mockTransactions, mockCategories, mockDayTypeConfig, mockDayTypes);
+      const stats = calculateExportStats('long', mockTransactions, mockTransactions);
       expect(stats.rowCount).toBe(3);
       expect(stats.hasData).toBe(true);
       expect(Number(stats.estKB)).toBeGreaterThan(0);
     });
 
     it('calculates stats for wide CSV (unique dates count)', () => {
-      const stats = calculateExportStats('wide', mockTransactions, mockTransactions, mockCategories, mockDayTypeConfig, mockDayTypes);
+      const stats = calculateExportStats('wide', mockTransactions, mockTransactions);
       expect(stats.rowCount).toBe(2); // 2 distinct dates
       expect(stats.hasData).toBe(true);
     });

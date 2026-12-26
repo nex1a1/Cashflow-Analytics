@@ -90,7 +90,6 @@ interface LedgerTableProps {
   handleOpenAddModal: (date: string, type: string) => void;
   pageInc: number;
   pageExp: number;
-  formatMoney: (val: number | string) => string;
   currentPage: number;
   totalPages: number;
   setCurrentPage: (updater: number | ((prev: number) => number)) => void;
@@ -100,7 +99,7 @@ export default function LedgerTable({
   currentData, sortedTransactions, categories, cashflowGroups = [],
   sortConfig, handleSort, isDateSorted,
   handleUpdateTransaction, handleDeleteTransaction, handleMoveTransactions, handleOpenAddModal,
-  pageInc, pageExp, formatMoney,
+  pageInc, pageExp,
   currentPage, totalPages, setCurrentPage
 }: LedgerTableProps) {
   const [pageInput, setPageInput] = useState(String(currentPage));

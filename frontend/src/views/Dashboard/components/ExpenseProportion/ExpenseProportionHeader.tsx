@@ -10,7 +10,7 @@ import {
 import { formatBaht } from '../../../../utils/formatters';
 import { PlanKey } from '@/components/shared/PlanKey';
 import { ChartFilterBadge } from '../ChartFilterBadge';
-import { PanelTitle, DISABLED_OPTION, DisabledHint } from '../panelParts';
+import { PanelTitle, DISABLED_OPTION, DisabledHint } from '@/components/shared/panelParts';
 import { DisplayMode, ExpenseProportionHeaderProps, SortMode } from './types';
 
 interface ModeSwitcherProps {

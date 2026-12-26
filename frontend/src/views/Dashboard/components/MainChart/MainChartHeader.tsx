@@ -3,7 +3,7 @@ import React, { memo, useId } from 'react';
 import { Layers, TrendingUp, BarChart, Network, LayoutGrid } from 'lucide-react';
 import { isSingleUnitPeriod } from '@/utils/payCycle';
 import { getMainChartTitle, getAvailableChartViews } from './helpers';
-import { PanelTitle, SEG_GROUP, segBtn, DISABLED_OPTION, DisabledHint } from '../panelParts';
+import { PanelTitle, SEG_GROUP, segBtn, DISABLED_OPTION, DisabledHint } from '@/components/shared/panelParts';
 import {
   ChartGroupBySwitcherProps,
   ViewTypeSwitcherProps,

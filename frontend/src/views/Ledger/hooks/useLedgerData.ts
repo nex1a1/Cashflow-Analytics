@@ -49,7 +49,7 @@ interface CategoryGroupMeta {
   orderIndex: number;
 }
 
-function comparePrimary(a: TransactionDisplay, b: TransactionDisplay, sortConfig: SortConfig, catGroupLookup: Record<string, CategoryGroupMeta>) {
+function comparePrimary(a: TransactionDisplay, b: TransactionDisplay, sortConfig: SortConfig) {
   if (sortConfig.key === 'amount') return compareByAmount(a, b, sortConfig.direction);
   if (sortConfig.key === 'category') return compareByCategory(a, b, sortConfig.direction);
   return compareByDate(a, b, sortConfig);
@@ -70,7 +70,7 @@ function compareHierarchyOrder(a: TransactionDisplay, b: TransactionDisplay, gro
 }
 
 export function compareTransactions(a: TransactionDisplay, b: TransactionDisplay, sortConfig: SortConfig, groupOrderMap: Record<string, number>, catOrderMap: Record<string, number>, catGroupLookup: Record<string, CategoryGroupMeta>) {
-  const primaryDiff = comparePrimary(a, b, sortConfig, catGroupLookup);
+  const primaryDiff = comparePrimary(a, b, sortConfig);
   if (primaryDiff !== 0) return primaryDiff;
   return compareHierarchyOrder(a, b, groupOrderMap, catOrderMap, catGroupLookup);
 }

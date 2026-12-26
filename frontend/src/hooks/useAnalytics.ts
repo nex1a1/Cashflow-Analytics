@@ -1,8 +1,8 @@
-// src/hooks/useAnalytics.ts — memoised wrapper around the pure aggregation in utils/analyticsAggregation.ts
+// src/hooks/useAnalytics.ts — memoised wrapper around the pure aggregation in utils/analytics
 import { useMemo } from 'react';
 import { TransactionDisplay, Category, CashflowGroup, DayType } from '../types';
 import { generateMainChartData } from '../utils/analyticsHelpers';
-import { computeCoreAnalytics, AnalyticsSummary } from '../utils/analyticsAggregation';
+import { computeCoreAnalytics, AnalyticsSummary } from '../utils/analytics';
 
 export interface UseAnalyticsProps {
   transactions?: TransactionDisplay[];

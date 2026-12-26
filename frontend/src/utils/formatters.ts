@@ -1,16 +1,8 @@
 import { isCyclePeriod, stripCycle, cycleLabel, cycleRangeLabel, cycleSpanLabel, matchCyclePreset } from './payCycle';
-
-
 import { tc } from '@/constants/theme';
-export const THAI_MONTHS: readonly string[] = [
-  'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
-  'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
-];
+import { THAI_MONTHS, THAI_MONTHS_SHORT } from './thaiMonths';
 
-export const THAI_MONTHS_SHORT: readonly string[] = [
-  'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.',
-  'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'
-];
+export { THAI_MONTHS, THAI_MONTHS_SHORT };
 
 /** "2026-09-25" -> "25 ก.ย. 26" */
 export const formatThaiDateShort = (iso: string): string => {

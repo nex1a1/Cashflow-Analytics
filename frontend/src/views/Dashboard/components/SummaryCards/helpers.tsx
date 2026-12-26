@@ -4,7 +4,7 @@ import { LucideIcon } from 'lucide-react';
 import { formatBaht } from '@/utils/formatters';
 import CategoryGlyph from '@/components/shared/CategoryGlyph';
 import { BreakdownEntry } from './types';
-import { PanelTitle } from '../panelParts';
+import { PanelTitle } from '@/components/shared/panelParts';
 import { BUDGET_RULES, WARN_AT } from '@/constants/budgetRules';
 
 export const Shimmer = ({ className }: { className?: string }) => (

@@ -1,5 +1,5 @@
 import React from 'react';
-import { DAY_OF_WEEK_LABELS } from '../utils/calendarPeriodHelpers';
+import { DAY_OF_WEEK_LABELS } from '@/utils/dayTypes';
 
 // โครงเดียวกับหน้าจริง (ซ้าย: หัว → ตาราง · ขวา: รายการหมวดหมู่) เพื่อให้ตอนข้อมูลมาไม่มีอะไรกระโดด
 export default function CalendarSkeleton(): React.ReactElement {

@@ -2,7 +2,7 @@ import React, { memo } from 'react';
 import { Award, ArrowDownToLine, CalendarOff, Coins, PiggyBank, TrendingDown } from 'lucide-react';
 import { formatBaht, formatBahtShort, formatThaiDayMonth, THAI_DAY_CONFIG } from '@/utils/formatters';
 import { parseDateStrToObj } from '@/utils/dateHelpers';
-import { SMALL_SPEND_MAX, type HabitPulse } from '@/utils/analyticsAggregation';
+import { SMALL_SPEND_MAX, type HabitPulse } from '@/utils/analytics';
 import { Shimmer } from '../helpers';
 
 interface VictoryCardProps {

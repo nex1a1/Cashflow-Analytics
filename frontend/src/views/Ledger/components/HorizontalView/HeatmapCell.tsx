@@ -12,7 +12,6 @@ interface HeatmapCellProps {
   intensity: number;
   border: string;
   ROW_H: number | string;
-  maxCellValue: number;
   /** narrow columns: 11–12px numbers instead of 12.5–14.5px */
   dense?: boolean;
   handleCellHover: (e: React.SyntheticEvent<HTMLTableCellElement>, date: string, catId: string, cat: Category, items: TransactionDisplay[]) => void;
@@ -46,7 +45,7 @@ const moveFocus = (e: React.KeyboardEvent<HTMLTableCellElement>) => {
 
 const HeatmapCell = memo(function HeatmapCell({
   idx, date, cat, items, cellSum, intensity,
-  border, ROW_H, maxCellValue, dense = false,
+  border, ROW_H, dense = false,
   handleCellHover, handleCellPin, handleCellLeave, formatMoney
 }: HeatmapCellProps) {
   const hasData = items.length > 0;

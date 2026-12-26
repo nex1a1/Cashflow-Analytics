@@ -4,7 +4,7 @@ import { formatBaht } from '@/utils/formatters';
 import CostVsValue from './CostVsValue';
 import AllocationPanel from './AllocationPanel';
 import { buildInvestedSeries } from './portfolioCharts';
-import { describeHolding, formatSignedPct, MIN_ANNUAL_DAYS, plColor, portfolioAnnualReturn } from './portfolioHelpers';
+import { describeHolding, formatSignedPct, MIN_ANNUAL_DAYS, plColor, portfolioAnnualReturn } from '@/utils/portfolioHelpers';
 import useToday from '@/hooks/useToday';
 
 const plMoney = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${formatBaht(Math.abs(n))}`;

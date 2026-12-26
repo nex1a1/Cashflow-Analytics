@@ -6,7 +6,7 @@ import { formatMoney } from '@/utils/formatters';
 import PortfolioSummary from './PortfolioSummary';
 import AssetRow from './AssetRow';
 import AssetsModal from './AssetsModal';
-import { AssetSort, AssetSortKey, describePriceAge, formatSignedPct, plColor, sortAssets } from './portfolioHelpers';
+import { AssetSort, AssetSortKey, describePriceAge, formatSignedPct, plColor, sortAssets } from '@/utils/portfolioHelpers';
 import { assetColorMap, buildAllocation } from './portfolioCharts';
 import { tc } from '@/constants/theme';
 import { STORAGE_KEYS } from '@/constants/storageKeys';

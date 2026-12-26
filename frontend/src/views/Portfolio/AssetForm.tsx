@@ -7,7 +7,7 @@ import { portfolioService } from '@/services/api';
 import { AssetKind, PortfolioAsset, PricePreview } from '@/types';
 import { formatBaht } from '@/utils/formatters';
 import { tc } from '@/constants/theme';
-import { ASSET_KIND_LABELS, GRAMS_PER_BAHT_GOLD, defaultUnitLabel, formatUnits, isGoldKind } from './portfolioHelpers';
+import { ASSET_KIND_LABELS, GRAMS_PER_BAHT_GOLD, defaultUnitLabel, formatUnits, isGoldKind } from '@/utils/portfolioHelpers';
 import { KIND_META } from './assetKinds';
 
 const KINDS = Object.keys(KIND_META) as AssetKind[];

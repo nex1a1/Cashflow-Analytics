@@ -1,7 +1,7 @@
 // src/utils/payCycle.ts
 // รอบเงินเดือน 25–24: key = เดือนที่เงินเดือนเข้า (YYYY-MM) — "2026-07" = 25 ก.ค. – 24 ส.ค.
 // period โหมดรอบขึ้นต้นด้วย "cycle:" — "cycle:2026-07", "cycle:2026-03_2026-07", "cycle:ALL"
-import { THAI_MONTHS_SHORT } from './formatters';
+import { THAI_MONTHS_SHORT } from './thaiMonths';
 
 export const PAY_DAY = 25;
 /** วันแรกที่เริ่มใช้ระบบ — ก่อนหน้านี้ไม่มีวันเงินเดือน */

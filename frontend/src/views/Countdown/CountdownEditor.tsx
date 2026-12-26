@@ -4,7 +4,7 @@ import DatePicker from '@/components/ui/DatePicker';
 import IconPicker from '@/components/shared/IconPicker';
 import FieldError from '@/components/shared/FieldError';
 import ConfirmDeleteButton from '@/components/shared/ConfirmDeleteButton';
-import ColorPicker from '@/views/Settings/components/ColorPicker';
+import ColorPicker from '@/components/shared/ColorPicker';
 import { addMonthsClamped, type CountdownEvent, type CountdownRepeat } from '@/utils/countdown';
 import { formatLongDate } from './countdownFormat';
 

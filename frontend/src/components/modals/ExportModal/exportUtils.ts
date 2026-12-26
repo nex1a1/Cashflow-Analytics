@@ -1,7 +1,7 @@
 // frontend/src/components/modals/ExportModal/exportUtils.ts
 import { Category, CashflowGroup, DayType, TransactionDisplay } from '../../../types';
 import { isDateInFilter, parseDateStrToObj } from '../../../utils/dateHelpers';
-import { resolveDefaultDayTypeId } from '../../../views/Calendar/utils/calendarPeriodHelpers';
+import { resolveDefaultDayTypeId } from '@/utils/dayTypes';
 import { DayTypeInfo, DelimiterChar, ExportFormatKey, ExportStats, ExportTypeFilter, HeaderLanguage } from './types';
 
 /**
@@ -273,10 +273,7 @@ export function buildSystemBackupJson(params: {
 export function calculateExportStats(
   exportFormat: ExportFormatKey,
   dataToExport: TransactionDisplay[],
-  localTransactions: TransactionDisplay[],
-  categories: Category[],
-  dayTypeConfig: DayType[],
-  dayTypes: Record<string, string>
+  localTransactions: TransactionDisplay[]
 ): ExportStats {
   let rowCount = dataToExport.length;
 

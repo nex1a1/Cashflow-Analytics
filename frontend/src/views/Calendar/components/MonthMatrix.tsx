@@ -1,5 +1,5 @@
 import React from 'react';
-import { getCalendarHeatLevel } from '../utils/calendarHeat';
+import { getCalendarHeatLevel } from '@/utils/calendarHeat';
 import type { PeriodUnitView, UnitDayTypeRow } from '../utils/periodUnits';
 import { formatBaht, formatBahtShort, formatThaiDayMonth, THAI_MONTHS_SHORT } from '../../../utils/formatters';
 import { parseDateStrToObj } from '../../../utils/dateHelpers';

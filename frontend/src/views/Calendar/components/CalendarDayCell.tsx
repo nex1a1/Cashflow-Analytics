@@ -7,7 +7,7 @@ import { DayType, TransactionDisplay } from '../../../types';
 import DayTypeSelect from '@/components/shared/DayTypeSelect';
 import CategoryGlyph from '@/components/shared/CategoryGlyph';
 import { DEFAULT_NOTE_ICON } from '@/constants/categoryIcons';
-import { CALENDAR_HEAT_CHIP, CALENDAR_HEAT_COLORS, getCalendarHeatLevel } from '../utils/calendarHeat';
+import { CALENDAR_HEAT_CHIP, CALENDAR_HEAT_COLORS, getCalendarHeatLevel } from '@/utils/calendarHeat';
 
 import { tc } from '@/constants/theme';
 

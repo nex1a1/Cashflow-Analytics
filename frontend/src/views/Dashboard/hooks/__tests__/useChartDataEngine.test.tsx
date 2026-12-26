@@ -40,7 +40,7 @@ const baseCtx = (over: Record<string, unknown> = {}) => ({
   analytics: analytics(), categories, filterPeriod: '2026-10', dashboardCategory: 'ALL',
   hideFixedExpenses: false, hideWantExpenses: false, chartGroupBy: 'daily', ...over,
 });
-const baseProps = { chartViewType: 'line', isBreakdown: false, sankeyData: null as any, chartGroupMode: 'daily', hiddenDatasets: [] as string[] };
+const baseProps = { chartViewType: 'line', isBreakdown: false, sankeyData: null as any, hiddenDatasets: [] as string[] };
 
 const run = (ctx: Record<string, unknown> = {}, props: Partial<typeof baseProps> = {}) => {
   h.ctx = baseCtx(ctx);

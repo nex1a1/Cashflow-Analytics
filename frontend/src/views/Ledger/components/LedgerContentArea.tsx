@@ -111,7 +111,6 @@ export const LedgerContentArea: React.FC<LedgerContentAreaProps> = ({
         handleOpenAddModal={handleOpenAddModal}
         pageInc={pageInc}
         pageExp={pageExp}
-        formatMoney={formatMoney}
         currentPage={currentPage}
         totalPages={totalPages}
         setCurrentPage={setCurrentPage}

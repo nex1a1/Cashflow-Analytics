@@ -46,7 +46,7 @@ export function goalResult(income: number, left: number, goal: number): GoalResu
   if (income <= 0) return null;
   const pct = Math.round((left / income) * 100);
   if (left < 0) return { verdict: 'deficit', pct, diff: -left };
-  // เทียบ % ปัด 1 ทศนิยม เหมือนเกรดหน้าภาพรวม (analyticsAggregation) ไม่งั้นขาดไม่กี่สตางค์ก็ "ต่ำกว่าเป้า"
+  // เทียบ % ปัด 1 ทศนิยม เหมือนเกรดหน้าภาพรวม (utils/analytics) ไม่งั้นขาดไม่กี่สตางค์ก็ "ต่ำกว่าเป้า"
   const pct1 = (x: number) => Number.parseFloat(((x / income) * 100).toFixed(1));
   return left >= goal || pct1(left) >= pct1(goal)
     ? { verdict: 'met', pct, diff: Math.max(0, left - goal) }

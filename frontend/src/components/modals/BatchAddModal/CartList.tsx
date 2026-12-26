@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { ClipboardList, Inbox, Trash2, CalendarDays, Pencil } from 'lucide-react';
 import { formatMoney, hexToRgb } from '../../../utils/formatters';
-import { PendingBatchItem } from './index';
+import { PendingBatchItem } from './types';
 import CategoryGlyph from '../../shared/CategoryGlyph';
 import { usePortfolio } from '@/context/PortfolioContext';
 

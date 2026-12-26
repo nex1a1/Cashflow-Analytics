@@ -74,7 +74,7 @@ export default function MainChart() {
   // The Logic Engines
   const sankeyData = useSankeyEngine({ chartViewType, sankeySortMode, sankeyMode });
   const { displayChartData, legendDatasets, categoriesWithData } = useChartDataEngine({
-    chartViewType, isBreakdown, sankeyData, chartGroupMode: chartGroupBy, hiddenDatasets
+    chartViewType, isBreakdown, sankeyData, hiddenDatasets
   });
   const options = useChartOptions({ chartViewType, isBreakdown, isLogScale });
   const futureZone = useFutureZone(chartViewType);

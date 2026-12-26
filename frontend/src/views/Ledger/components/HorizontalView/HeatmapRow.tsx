@@ -1,7 +1,7 @@
 import React, { memo } from 'react';
 import { hexToRgb } from '../../../../utils/formatters';
 import HeatmapCell from './HeatmapCell';
-import { resolveDefaultDayTypeId } from '@/views/Calendar/utils/calendarPeriodHelpers';
+import { resolveDefaultDayTypeId } from '@/utils/dayTypes';
 import { Category, TransactionDisplay, DayType } from '../../../../types';
 
 import { tc, readable, TOKENS } from '@/constants/theme';
@@ -9,7 +9,6 @@ const EMPTY_ARRAY: TransactionDisplay[] = [];
 
 interface HeatmapRowProps {
   date: string;
-  rowIdx: number;
   day: number | string;
   month: string;
   dayName: string;
@@ -20,7 +19,6 @@ interface HeatmapRowProps {
   /** cycle mode: spending since the cycle started, up to and including this day */
   sinceStart?: number;
   dailyTotal: Record<string, number>;
-  grandTotal: number;
   cellMap: Record<string, Record<string, TransactionDisplay[]>>;
   activeCategories: Category[];
   /** many narrow columns: smaller cell numbers */
@@ -39,8 +37,8 @@ interface HeatmapRowProps {
 }
 
 const HeatmapRow = memo(function HeatmapRow({
-  date, rowIdx, day, month, dayName, isWeekend, isToday = false, isFuture = false, sinceStart,
-  dailyTotal, grandTotal, cellMap, activeCategories, dense = false,
+  date, day, month, dayName, isWeekend, isToday = false, isFuture = false, sinceStart,
+  dailyTotal, cellMap, activeCategories, dense = false,
   dayTypes, dayTypeConfig,
   handleCellLeave, handleCellHover, handleCellPin,
   bgBase, border, ROW_H, maxCellValue, maxDailyTotal, formatMoney
@@ -142,7 +140,7 @@ const HeatmapRow = memo(function HeatmapRow({
             key={cat.id}
             idx={idx}
             date={date} cat={cat} items={items} cellSum={cellSum} intensity={intensity}
-            border={border} ROW_H={ROW_H} maxCellValue={maxCellValue} dense={dense}
+            border={border} ROW_H={ROW_H} dense={dense}
             handleCellHover={handleCellHover} handleCellPin={handleCellPin} handleCellLeave={handleCellLeave} formatMoney={formatMoney}
           />
         );

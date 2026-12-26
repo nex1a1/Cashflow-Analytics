@@ -27,7 +27,7 @@ import {
   MIN_YEAR,
   MAX_YEAR,
 } from '@/utils/datePickerHelpers';
-import { resolveDefaultDayTypeId } from '@/views/Calendar/utils/calendarPeriodHelpers';
+import { resolveDefaultDayTypeId } from '@/utils/dayTypes';
 import useToday from '@/hooks/useToday';
 import type { DayType } from '@/types';
 

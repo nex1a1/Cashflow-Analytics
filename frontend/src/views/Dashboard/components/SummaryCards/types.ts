@@ -1,6 +1,6 @@
 // src/views/Dashboard/components/SummaryCards/types.ts
 import { LucideIcon } from 'lucide-react';
-import type { HabitPulse } from '@/utils/analyticsAggregation';
+import type { HabitPulse } from '@/utils/analytics';
 
 export interface PrevTotals {
   income: number;

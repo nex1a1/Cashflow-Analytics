@@ -3,7 +3,7 @@ import { Gem, Plus, X, Check } from 'lucide-react';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { usePortfolio } from '@/context/PortfolioContext';
 import { tc } from '@/constants/theme';
-import { ASSET_KIND_LABELS, formatUnits } from './portfolioHelpers';
+import { ASSET_KIND_LABELS, formatUnits } from '@/utils/portfolioHelpers';
 import { assetColorMap } from './portfolioCharts';
 import AssetForm from './AssetForm';
 

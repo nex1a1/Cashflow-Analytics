@@ -6,7 +6,7 @@ import { formatBaht } from '@/utils/formatters';
 import { PortfolioAsset } from '@/types';
 import {
   isGoldKind, toBaseUnits, fromBaseUnits, pricePerDisplayUnit, trimNum, formatUnits, checkPriceSanity, GRAMS_PER_BAHT_GOLD,
-} from '@/views/Portfolio/portfolioHelpers';
+} from '@/utils/portfolioHelpers';
 
 export type TradeSide = 'buy' | 'sell';
 

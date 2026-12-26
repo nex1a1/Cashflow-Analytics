@@ -1,7 +1,7 @@
 // src/views/Dashboard/components/CashflowTable/FilterToolbar.tsx
 import { FileSpreadsheet, Eye, EyeOff, Filter, ChevronDown, RotateCcw } from 'lucide-react';
 import { FilterToolbarProps } from './types';
-import { PanelTitle } from '../panelParts';
+import { PanelTitle } from '@/components/shared/panelParts';
 
 export function FilterToolbar({
   isFilterBarOpen,

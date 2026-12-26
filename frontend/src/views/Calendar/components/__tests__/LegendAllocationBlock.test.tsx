@@ -2,7 +2,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
-import LegendAllocationBlock, { LegendAllocationBlockProps, LegendGroupItem, AllocationTotals, mergeByCategory } from '../LegendAllocationBlock';
+import LegendAllocationBlock, { LegendAllocationBlockProps, mergeByCategory } from '../LegendAllocationBlock';
+import type { AllocationTotals, LegendGroupItem } from '../../utils/calendarLegend';
 import { click } from '@/test-utils/dom';
 
 let root: Root | null = null;

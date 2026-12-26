@@ -6,8 +6,8 @@ import { formatBaht, formatBahtShort, formatThaiDayMonth as dayLabel, THAI_MONTH
 import { isSingleUnitPeriod } from '@/utils/payCycle';
 import { parseDateStrToObj } from '@/utils/dateHelpers';
 import { timelineInputs, weeksOf, type DayItem, type TimelineRow } from '@/utils/spendingCalendar';
-import { DAY_OF_WEEK_LABELS as WEEKDAYS } from '@/views/Calendar/utils/calendarPeriodHelpers';
-import { CALENDAR_HEAT_COLORS, CALENDAR_HEAT_CHIP, CALENDAR_HEAT_STEPS, getCalendarHeatLevel } from '@/views/Calendar/utils/calendarHeat';
+import { DAY_OF_WEEK_LABELS as WEEKDAYS } from '@/utils/dayTypes';
+import { CALENDAR_HEAT_COLORS, CALENDAR_HEAT_CHIP, CALENDAR_HEAT_STEPS, getCalendarHeatLevel } from '@/utils/calendarHeat';
 import CategoryGlyph from '@/components/shared/CategoryGlyph';
 import useToday from '@/hooks/useToday';
 import Panel, { toggleCls } from './Panel';

@@ -10,7 +10,6 @@ interface ChartDataEngineProps {
   chartViewType: string;
   isBreakdown: boolean;
   sankeyData: any;
-  chartGroupMode: string;
   hiddenDatasets: string[];
 }
 
@@ -58,7 +57,7 @@ function processStandardDataset(ds: any, { chartViewType, hiddenDatasets, dashbo
   };
 }
 
-export function useChartDataEngine({ chartViewType, isBreakdown, sankeyData, chartGroupMode, hiddenDatasets }: ChartDataEngineProps) {
+export function useChartDataEngine({ chartViewType, isBreakdown, sankeyData, hiddenDatasets }: ChartDataEngineProps) {
   const { transactions, analytics, categories, filterPeriod, dashboardCategory, hideFixedExpenses, hideWantExpenses, chartGroupBy } = useDashboardContext();
 
   const futureZone = useFutureZone(chartViewType);

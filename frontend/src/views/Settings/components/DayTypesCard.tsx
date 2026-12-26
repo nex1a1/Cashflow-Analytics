@@ -1,7 +1,7 @@
 import { memo, useMemo } from 'react';
 import { CalendarClock } from 'lucide-react';
 import ConfirmDeleteButton from '@/components/shared/ConfirmDeleteButton';
-import ColorPicker from './ColorPicker';
+import ColorPicker from '@/components/shared/ColorPicker';
 import FlipBox from './FlipBox';
 import SectionCard from './SectionCard';
 import NameInput from './NameInput';

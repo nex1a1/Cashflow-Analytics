@@ -1,15 +1,14 @@
 import React, { createContext, use, useState, useEffect, useCallback, useMemo, useRef, ReactNode } from 'react';
-import { AppDataContextValue, CashflowGroup, DayNote, DayType } from '../types';
-import { DEFAULT_CATEGORIES, DEFAULT_DAY_TYPES } from '../constants';
-import { calendarService, groupService, dayTypeService } from '../services/api';
-import { getPeriodDateRange, parseDateStrToObj, rowsFetchEnd } from '../utils/dateHelpers';
+import { AppDataContextValue, CashflowGroup } from '../types';
+import { DEFAULT_CATEGORIES } from '../constants';
+import { getPeriodDateRange, rowsFetchEnd } from '../utils/dateHelpers';
 import { latestOnly } from '../utils/latestOnly';
-import { reorderRows, serialQueue } from '../utils/reorder';
 import { parseShadeStrength, withGroupColors } from '../utils/categoryColors';
 import useJsonSetting from '../hooks/useJsonSetting';
 import { CYCLE_PREFIX, isCyclePeriod, isSingleUnitPeriod, shiftMonth, stripCycle } from '../utils/payCycle';
-import { resolveDefaultDayTypeId } from '../views/Calendar/utils/calendarPeriodHelpers';
+import useCashflowGroups from '../hooks/useCashflowGroups';
 import useCategories from '../hooks/useCategories';
+import useDayTypes from '../hooks/useDayTypes';
 import useTransactionData from '../hooks/useTransactionData';
 import useImportCSV from '../hooks/useImportCSV';
 import { useToast } from './ToastContext';
@@ -22,13 +21,23 @@ export interface AppDataProviderProps {
 
 export const AppDataProvider: React.FC<AppDataProviderProps> = ({ children }) => {
   const { showToast: triggerToast } = useToast();
-  const [inOrder] = useState(serialQueue);
 
   const [dbStatus, setDbStatus] = useState<string>('กำลังตรวจสอบ...');
-  const [dayTypes, setDayTypes] = useState<Record<string, string>>({});
-  const [dayNotes, setDayNotes] = useState<Record<string, DayNote>>({});
-  const [dayTypeConfig, setDayTypeConfig] = useState<DayType[]>(DEFAULT_DAY_TYPES);
   const [cashflowGroups, setCashflowGroups] = useState<CashflowGroup[]>([]);
+  const {
+    dayTypes,
+    setDayTypes,
+    dayNotes,
+    setDayNotes,
+    dayTypeConfig,
+    setDayTypeConfig,
+    handleDayTypeChange,
+    handleDayNoteChange,
+    handleDayTypeConfigChange,
+    handleAddDayType,
+    handleDeleteDayType,
+    handleReorderDayTypes,
+  } = useDayTypes();
 
   // 1. Categories Hook
   const {
@@ -41,10 +50,12 @@ export const AppDataProvider: React.FC<AppDataProviderProps> = ({ children }) =>
     loadGroups,
   } = useCategories(DEFAULT_CATEGORIES, setCashflowGroups);
 
-  const categoriesRef = useRef(categories);
-  useEffect(() => {
-    categoriesRef.current = categories;
-  }, [categories]);
+  const {
+    handleUpdateCashflowGroup,
+    handleAddCashflowGroup,
+    handleDeleteCashflowGroup,
+    handleReorderCashflowGroups,
+  } = useCashflowGroups({ cashflowGroups, setCashflowGroups, categories, loadGroups });
 
   // 2. Transaction Data Hook
   const {
@@ -135,190 +146,6 @@ export const AppDataProvider: React.FC<AppDataProviderProps> = ({ children }) =>
   }, [bootstrap]);
 
   // Handlers
-  const dayTypesRef = useRef(dayTypes);
-  useEffect(() => {
-    dayTypesRef.current = dayTypes;
-  }, [dayTypes]);
-
-  const handleDayTypeChange = useCallback(async (dateStr: string, type: string) => {
-    const before = dayTypesRef.current[dateStr]; // undefined = the day had no explicit type
-    setDayTypes(prev => ({ ...prev, [dateStr]: type }));
-    try {
-      await calendarService.save(dateStr, type);
-    } catch (err: any) {
-      console.error('Failed to save day type to DB:', err);
-      setDayTypes(prev => {
-        if (prev[dateStr] !== type) return prev; // a newer change owns this day now
-        const next = { ...prev };
-        if (before === undefined) delete next[dateStr];
-        else next[dateStr] = before;
-        return next;
-      });
-      triggerToast('บันทึกประเภทวันไม่สำเร็จ: ' + err.message, 'error');
-    }
-  }, [triggerToast]);
-
-  // โน้ตต้องผูกกับแถว calendar_days (day_type_id NOT NULL) จึงส่งประเภทวันที่หน้าจอแสดงอยู่ไปด้วยเสมอ
-  const handleDayNoteChange = useCallback(async (dateStr: string, text: string, icon: string): Promise<boolean> => {
-    const next: DayNote = { text: text.trim(), icon: text.trim() ? icon : '' }; // ไอคอนอยู่ได้เฉพาะโน้ตที่มีข้อความ
-    const before: DayNote = dayNotes[dateStr] ?? { text: '', icon: '' };
-    if (next.text === before.text && next.icon === before.icon) return true;
-
-    const dow = parseDateStrToObj(dateStr).getDay();
-    const typeId = dayTypes[dateStr] || resolveDefaultDayTypeId(dayTypeConfig, dow === 0 || dow === 6);
-    if (!typeId) return false;
-
-    const apply = (value: DayNote, onlyIf?: DayNote) => setDayNotes(prev => {
-      const cur = prev[dateStr] ?? { text: '', icon: '' };
-      if (onlyIf && (cur.text !== onlyIf.text || cur.icon !== onlyIf.icon)) return prev; // a newer note owns this day now
-      const map = { ...prev };
-      if (value.text) map[dateStr] = value;
-      else delete map[dateStr];
-      return map;
-    });
-
-    apply(next);
-    try {
-      await calendarService.save(dateStr, typeId, next.text, next.icon);
-      return true;
-    } catch (err) {
-      console.error('Failed to save day note to DB:', err);
-      apply(before, next);
-      return false;
-    }
-  }, [dayNotes, dayTypes, dayTypeConfig]);
-
-  const handleDayTypeConfigChange = useCallback(async (id: string, field: string, value: any) => {
-    const dt = dayTypeConfig.find(d => d.id === id);
-    if (!dt) return false;
-    const updatedDt = { ...dt, [field]: value };
-    setDayTypeConfig(prev => prev.map(d => (d.id === id ? updatedDt : d)));
-    try {
-      await dayTypeService.save(updatedDt);
-      return true;
-    } catch (err: any) {
-      // roll back only this field, and only while it still holds this edit
-      setDayTypeConfig(prev => prev.map(d =>
-        (d.id === id && (d as any)[field] === value ? { ...d, [field]: (dt as any)[field] } : d)));
-      triggerToast('อัปเดตประเภทวันไม่สำเร็จ: ' + err.message, 'error');
-      return false;
-    }
-  }, [dayTypeConfig, triggerToast]);
-
-  const handleAddDayType = useCallback(async () => {
-    const newDt: DayType = {
-      id: crypto.randomUUID(),
-      label: 'ประเภทวันใหม่',
-      color: '#64748B',
-      name: '',
-      order_index: dayTypeConfig.length + 1
-    };
-    try {
-      await dayTypeService.save(newDt);
-      setDayTypeConfig(prev => [...prev, newDt]);
-      triggerToast('เพิ่มประเภทวันสำเร็จ', 'success');
-    } catch (err: any) {
-      triggerToast('ไม่สามารถเพิ่มประเภทวันได้: ' + err.message, 'error');
-    }
-  }, [dayTypeConfig.length, triggerToast]);
-
-  const handleDeleteDayType = useCallback(async (id: string) => {
-    try {
-      await dayTypeService.deleteById(id);
-      setDayTypeConfig(prev => prev.filter(d => d.id !== id));
-      triggerToast('ลบประเภทวันสำเร็จ', 'success');
-    } catch (err: any) {
-      triggerToast('ไม่สามารถลบประเภทวันได้: ' + err.message, 'error');
-    }
-  }, [triggerToast]);
-
-  const handleReorderDayTypes = useCallback(async (ids: string[]) => {
-    const updated = reorderRows(dayTypeConfig, ids);
-    if (!updated) return;
-    setDayTypeConfig(updated);
-    try {
-      await inOrder(async () => {
-        for (const dt of updated) {
-          if (dayTypeConfig.find(o => o.id === dt.id)?.order_index !== dt.order_index) await dayTypeService.save(dt);
-        }
-      });
-    } catch (err: any) {
-      triggerToast('ไม่สามารถบันทึกลำดับได้: ' + err.message, 'error');
-      // rows are saved one by one: the ones before the failure are already stored, so show the server's order
-      const fresh = await dayTypeService.getAll().catch(() => null);
-      setDayTypeConfig(fresh?.length ? fresh : dayTypeConfig);
-    }
-  }, [dayTypeConfig, inOrder, triggerToast]);
-
-  const handleUpdateCashflowGroup = useCallback(async (group: any, options?: { silent?: boolean }) => {
-    try {
-      await groupService.save(group);
-      await loadGroups();
-      if (!options?.silent) {
-        triggerToast('อัปเดตกลุ่มสำเร็จ', 'success');
-      }
-    } catch (err: any) {
-      triggerToast('ไม่สามารถอัปเดตกลุ่มได้: ' + err.message, 'error');
-      throw err;
-    }
-  }, [loadGroups, triggerToast]);
-
-  const handleAddCashflowGroup = useCallback(async (type: CashflowGroup['type'] = 'expense') => {
-    const g = {
-      id: crypto.randomUUID(),
-      name: 'กลุ่มใหม่',
-      type,
-      order_index: Math.max(0, ...cashflowGroups.map(x => x.order_index)) + 1,
-      color: type === 'expense' ? '#6366F1' : '#10B981',
-      icon: 'sparkles',
-      highlight_bg: 0,
-      highlightBg: false,
-      allocation_type: type === 'income' ? null : type === 'savings' ? 'savings' as const : 'want' as const
-    };
-    try {
-      await groupService.save(g);
-      await loadGroups();
-      triggerToast('เพิ่มกลุ่มสำเร็จ', 'success');
-      return g.id; // so the view can focus its name
-    } catch (err: any) {
-      triggerToast('ไม่สามารถเพิ่มกลุ่มได้: ' + err.message, 'error');
-      return undefined;
-    }
-  }, [cashflowGroups, loadGroups, triggerToast]);
-
-  const handleDeleteCashflowGroup = useCallback(async (id: string) => {
-    if (categoriesRef.current.some(c => (c.cashflowGroup || c.cashflow_group_id) === id)) {
-      triggerToast('ไม่สามารถลบได้ มีหมวดหมู่กำลังใช้งานกลุ่มนี้อยู่', 'error');
-      return;
-    }
-    try {
-      await groupService.deleteById(id);
-      await loadGroups();
-      triggerToast('ลบกลุ่มสำเร็จ', 'success');
-    } catch (err: any) {
-      triggerToast('ไม่สามารถลบกลุ่มได้: ' + err.message, 'error');
-    }
-  }, [loadGroups, triggerToast]);
-
-  /** `ids`: some groups (those of one type, usually) in their new order. */
-  const handleReorderCashflowGroups = useCallback(async (ids: string[]) => {
-    const before = [...cashflowGroups].sort((a, b) => a.order_index - b.order_index);
-    const updated = reorderRows(before, ids);
-    if (!updated) return;
-    setCashflowGroups(updated);
-    try {
-      await inOrder(async () => {
-        for (const group of updated) {
-          if (before.find(o => o.id === group.id)?.order_index !== group.order_index) await groupService.save(group);
-        }
-      });
-    } catch (err: any) {
-      console.error('Failed to save groups order:', err);
-      triggerToast('ไม่สามารถจัดเรียงลำดับกลุ่มได้: ' + err.message, 'error');
-      await loadGroups();
-    }
-  }, [cashflowGroups, inOrder, loadGroups, triggerToast]);
-
   const handleSaveBatch = useCallback(async (finalItems: any[]) => {
     setTxProcessing(true);
     try {

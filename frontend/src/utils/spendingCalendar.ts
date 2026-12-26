@@ -1,7 +1,7 @@
 // Inputs of the Kakeibo SpendingCalendar (ปฏิทินการใช้จ่าย), computed straight from the loaded rows.
 import type { DayType } from '@/types';
 import { generateDatesForPeriod, parseDateStrToObj } from './dateHelpers';
-import { dayTypeOfDate } from '@/views/Calendar/utils/calendarPeriodHelpers';
+import { dayTypeOfDate } from '@/utils/dayTypes';
 
 export interface TimelineRow { date: string; amount: number | string; group_type?: string; category_id?: string; category?: string }
 

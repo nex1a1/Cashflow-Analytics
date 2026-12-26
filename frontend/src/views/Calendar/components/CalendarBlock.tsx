@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import CalendarDayCell, { CELL_MIN_H } from './CalendarDayCell';
-import { CALENDAR_HEAT_CHIP, CALENDAR_HEAT_LABELS } from '../utils/calendarHeat';
-import { dayTypeOfDate, DAY_OF_WEEK_LABELS } from '../utils/calendarPeriodHelpers';
+import { CALENDAR_HEAT_CHIP, CALENDAR_HEAT_LABELS } from '@/utils/calendarHeat';
+import { dayTypeOfDate, DAY_OF_WEEK_LABELS } from '@/utils/dayTypes';
 import { THAI_MONTHS_SHORT, formatBaht } from '../../../utils/formatters';
 import { parseDateStrToObj } from '../../../utils/dateHelpers';
 import useToday from '@/hooks/useToday';

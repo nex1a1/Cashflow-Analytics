@@ -4,7 +4,6 @@ import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import CostVsValue from '../CostVsValue';
 import { click } from '@/test-utils/dom';
-import { tc } from '@/constants/theme';
 import { formatThaiDateShort } from '@/utils/formatters';
 import { mkAsset, mkPortfolio, trade } from './fixtures';
 import type { Portfolio } from '@/types';

@@ -2,62 +2,10 @@ import React, { useState } from 'react';
 import { Folders, Coins, Eye, EyeOff, ChevronDown, ListCollapse, RotateCcw } from 'lucide-react';
 import { formatBaht } from '../../../utils/formatters';
 import { hiddenKey } from '../utils/calendarAggregates';
+import type { AllocationTotals, AllocCatItem, LegendGroupItem, LegendSortMode } from '../utils/calendarLegend';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
 
 import { tc, ALLOCATION_COLORS } from '@/constants/theme';
-export interface LegendCategoryItem {
-  id: string;
-  name: string;
-  color?: string | null;
-  type?: string;
-  order_index?: number;
-  cashflowGroup?: string | null;
-  cashflow_group_id?: string | null;
-}
-
-export interface LegendGroupItem {
-  groupObj: {
-    id: string;
-    name: string;
-    type: string;
-    icon?: string | null;
-    color?: string | null;
-    order_index?: number;
-  };
-  categories: LegendCategoryItem[];
-  groupTotal: number;
-}
-
-export interface AllocCatItem {
-  /** the row's hide key, hiddenKey(category, section); missing on a summary row (the leftover "เงินเก็บ") */
-  id?: string;
-  /** the category behind the row: in the combined list its NEED and WANT rows become one */
-  catId?: string;
-  /** a merged row's hide keys (NEED + WANT parts): it hides or shows them together */
-  ids?: string[];
-  name: string;
-  groupName: string;
-  amount: number;
-  color: string;
-  groupOrder?: number;
-  catOrder?: number;
-  /** hidden from the calendar: the row stays, dimmed, so it can be shown again */
-  excluded?: boolean;}
-
-export interface AllocationTotals {
-  need: number;
-  want: number;
-  savings: number;
-  totalExpense: number;
-  needPct: number;
-  wantPct: number;
-  savingsPct: number;
-  needCats: AllocCatItem[];
-  wantCats: AllocCatItem[];
-  savingsCats: AllocCatItem[];
-  /** this month invested more than it had left (old money went in): SAVE's rows add up to more than its total */
-  savingsOverLeftover?: boolean;
-}
 
 export interface LegendAllocationBlockProps {
   sortedGroups: LegendGroupItem[];
@@ -66,8 +14,8 @@ export interface LegendAllocationBlockProps {
   toggleCategory: (catId: string) => void;
   /** hides or shows every category of a section at once */
   setCategoriesHidden: (catIds: string[], hidden: boolean) => void;
-  legendSortMode: 'structure' | 'amount';
-  handleSetSortMode: (mode: 'structure' | 'amount') => void;
+  legendSortMode: LegendSortMode;
+  handleSetSortMode: (mode: LegendSortMode) => void;
   allocationTotals: AllocationTotals;
 }
 
@@ -215,8 +163,8 @@ const LegendAllocationBlock = React.memo(function LegendAllocationBlock({
 export default LegendAllocationBlock;
 
 /** Icon-only sort switch: name + state (aria-pressed) so a screen reader knows which one is on. */
-function SortToggle({ value, onChange }: { value: 'structure' | 'amount'; onChange: (v: 'structure' | 'amount') => void }) {
-  const options: ['structure' | 'amount', string, React.ComponentType<{ className?: string }>][] = [
+function SortToggle({ value, onChange }: { value: LegendSortMode; onChange: (v: LegendSortMode) => void }) {
+  const options: [LegendSortMode, string, React.ComponentType<{ className?: string }>][] = [
     ['structure', 'เรียงตามโครงสร้าง', Folders],
     ['amount', 'เรียงตามยอดเงิน', Coins],
   ];

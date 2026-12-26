@@ -5,12 +5,11 @@ import '@/utils/chartSetup';
 import { Portfolio } from '@/types';
 import { tc } from '@/constants/theme';
 import { formatThaiDateShort, formatBaht, formatBahtShort } from '@/utils/formatters';
-import { AnalysisTabHeader } from '@/views/Dashboard/components/SummaryCards/Strategic/SummaryStrategic';
+import { AnalysisTabHeader } from '@/components/shared/AnalysisTabHeader';
 import { buildValueSeries, CHART_RANGES, ChartRange, gainChange, sliceRange } from './portfolioCharts';
-import { formatSignedPct, plColor } from './portfolioHelpers';
+import { formatSignedPct, plColor } from '@/utils/portfolioHelpers';
 import useToday from '@/hooks/useToday';
 
-const baht = (n: number) => `${formatBaht(n)}`;
 const signedBaht = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${formatBaht(Math.abs(n))}`;
 // สีเดียวกับตัวเลขกำไร/ขาดทุนทั้งหน้า (plColor): กำไร = เขียว, ขาดทุนหรือเท่าทุน = ขาวนวล
 const gainBar = (n: number) => (n > 0 ? 'bg-income' : 'bg-ink-soft');

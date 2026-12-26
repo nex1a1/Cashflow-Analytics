@@ -2,7 +2,7 @@
 import { getThaiMonth, hexToRgb } from './formatters';
 import { Category, DayType } from '../types';
 import { isSingleUnitPeriod } from './payCycle';
-import { dayTypeOfDate } from '../views/Calendar/utils/calendarPeriodHelpers';
+import { dayTypeOfDate } from '@/utils/dayTypes';
 
 import { tc } from '@/constants/theme';
 /**

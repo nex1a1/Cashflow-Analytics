@@ -4,7 +4,7 @@ import ConfirmDeleteButton from '@/components/shared/ConfirmDeleteButton';
 import IconPicker from '@/components/shared/IconPicker';
 import AllocationSelect from '@/components/shared/AllocationSelect';
 import { groupRenameWarning } from '@/utils/nameLinks';
-import ColorPicker from './ColorPicker';
+import ColorPicker from '@/components/shared/ColorPicker';
 import NameInput from './NameInput';
 import FlipBox from './FlipBox';
 import CategoryRow from './CategoryRow';

@@ -1,7 +1,7 @@
 import { AssetKind, Portfolio, PortfolioAsset, PortfolioSnapshot } from '@/types';
 import type { ThemeToken } from '@/constants/theme';
 import { addMonthsClamped } from '@/utils/countdown';
-import { ASSET_KIND_LABELS, isGoldKind } from './portfolioHelpers';
+import { ASSET_KIND_LABELS, isGoldKind } from '@/utils/portfolioHelpers';
 
 /** ทองใช้สีทองเสมอ (ก้อนแรกทองสด ก้อนต่อไปทองเข้ม) */
 const GOLD_TOKENS: ThemeToken[] = ['gold', 'warn-700'];

@@ -10,10 +10,10 @@ import TransactionList from './TransactionList';
 import { rowCategory, rowType } from './dayRows';
 import DatePicker from '../../ui/DatePicker';
 import { Category, CashflowGroup, DayNote, DayType, FrequentItem, TransactionDisplay } from '../../../types';
-import { resolveDefaultDayTypeId } from '@/views/Calendar/utils/calendarPeriodHelpers';
+import { resolveDefaultDayTypeId } from '@/utils/dayTypes';
 import { stepDate } from '@/utils/datePickerHelpers';
 import DayTypeSelect from '@/components/shared/DayTypeSelect';
-import { signedTradeAmount } from '@/views/Portfolio/portfolioHelpers';
+import { signedTradeAmount } from '@/utils/portfolioHelpers';
 
 import { tc, readable } from '@/constants/theme';
 import { STORAGE_KEYS } from '@/constants/storageKeys';

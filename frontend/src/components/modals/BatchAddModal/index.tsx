@@ -5,32 +5,15 @@ import FieldError from '../../shared/FieldError';
 import BatchForm, { BatchFormValues, ExternalFormControls } from './BatchForm';
 import QuickSuggest from './QuickSuggest';
 import CartList from './CartList';
+import { PendingBatchItem } from './types';
 import RecurringSection from '../../shared/RecurringSection';
 import { RecurringItem, RecurringRow } from '@/utils/recurring';
 import { Category, CashflowGroup, DayType, FrequentItem, AllocationType, TransactionPayload } from '../../../types';
 import { tc } from '@/constants/theme';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { usePortfolio } from '@/context/PortfolioContext';
-import { signedTradeAmount, tradeSuggestions } from '@/views/Portfolio/portfolioHelpers';
+import { signedTradeAmount, tradeSuggestions } from '@/utils/portfolioHelpers';
 import { bahtToSatang, satangToBaht, formatMoney } from '@/utils/formatters';
-
-export interface PendingBatchItem {
-  id: string;
-  date: string;
-  category: string;
-  category_id?: string;
-  description: string;
-  amount: number;
-  allocation_type?: AllocationType | null;
-  dayNote?: string;
-  _catObj?: Category & { _group?: CashflowGroup };
-  _isInc?: boolean;
-  /** หมวดลงทุน/ออม — amount เก็บเป็นค่าบวกในตะกร้า ติดลบตอนบันทึกถ้า side = 'sell' */
-  _isSavings?: boolean;
-  side?: 'buy' | 'sell';
-  asset_id?: string | null;
-  units?: number | null;
-}
 
 export interface BatchAddModalProps {
   isOpen: boolean;
