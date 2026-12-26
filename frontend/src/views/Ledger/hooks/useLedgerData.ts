@@ -21,8 +21,8 @@ interface FilterOptions {
 }
 
 function compareByAmount(a: TransactionDisplay, b: TransactionDisplay, direction: 'asc' | 'desc') {
-  const valA = Number.parseFloat(a.amount as any) || 0;
-  const valB = Number.parseFloat(b.amount as any) || 0;
+  const valA = Number.parseFloat(String(a.amount)) || 0;
+  const valB = Number.parseFloat(String(b.amount)) || 0;
   if (valA === valB) return 0;
   return direction === 'asc' ? valA - valB : valB - valA;
 }
@@ -55,17 +55,20 @@ function comparePrimary(a: TransactionDisplay, b: TransactionDisplay, sortConfig
   return compareByDate(a, b, sortConfig);
 }
 
+/** Rows straight from the API also carry their group */
+type RowWithGroup = TransactionDisplay & { cashflow_group_id?: string };
+
 function compareHierarchyOrder(a: TransactionDisplay, b: TransactionDisplay, groupOrderMap: Record<string, number>, catOrderMap: Record<string, number>, catGroupLookup: Record<string, CategoryGroupMeta>) {
-  const groupAOrder = groupOrderMap[(a as any).cashflow_group_id] ?? (a.category_id ? catGroupLookup[a.category_id]?.orderIndex : undefined) ?? 999;
-  const groupBOrder = groupOrderMap[(b as any).cashflow_group_id] ?? (b.category_id ? catGroupLookup[b.category_id]?.orderIndex : undefined) ?? 999;
+  const groupAOrder = groupOrderMap[(a as RowWithGroup).cashflow_group_id as string] ?? (a.category_id ? catGroupLookup[a.category_id]?.orderIndex : undefined) ?? 999;
+  const groupBOrder = groupOrderMap[(b as RowWithGroup).cashflow_group_id as string] ?? (b.category_id ? catGroupLookup[b.category_id]?.orderIndex : undefined) ?? 999;
   if (groupAOrder !== groupBOrder) return groupAOrder - groupBOrder;
 
   const catAOrder = (a.category_id ? catOrderMap[a.category_id] : undefined) ?? 999;
   const catBOrder = (b.category_id ? catOrderMap[b.category_id] : undefined) ?? 999;
   if (catAOrder !== catBOrder) return catAOrder - catBOrder;
 
-  const amtA = Number.parseFloat(a.amount as any) || 0;
-  const amtB = Number.parseFloat(b.amount as any) || 0;
+  const amtA = Number.parseFloat(String(a.amount)) || 0;
+  const amtB = Number.parseFloat(String(b.amount)) || 0;
   return amtB - amtA;
 }
 
@@ -134,7 +137,7 @@ export function useLedgerData(displayTransactions: TransactionDisplay[], filterP
     const groupDict: Record<string, CashflowGroup> = {};
     (filters.cashflowGroups || []).forEach(g => { groupDict[g.id] = g; });
     (filters.categories || []).forEach(c => {
-      const gId = c.cashflow_group_id || (c as any).cashflowGroup;
+      const gId = c.cashflow_group_id || c.cashflowGroup;
       const grp = gId ? groupDict[gId] : undefined;
       const meta: CategoryGroupMeta = {
         groupName: grp?.name || '',

@@ -2,8 +2,10 @@ import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { CalendarPlus, X, Zap, CheckCircle, AlertTriangle } from 'lucide-react';
 import { useConfirmTimeout } from '@/hooks/useConfirmTimeout';
 import FieldError from '../../shared/FieldError';
-import BatchForm, { BatchFormValues, ExternalFormControls } from './BatchForm';
+import BatchForm, { BatchFormValues } from './BatchForm';
+import type { ExternalFormControls } from '@/components/shared/entryForm';
 import QuickSuggest from './QuickSuggest';
+import type { EntrySuggestion } from '@/components/shared/QuickSuggest';
 import CartList from './CartList';
 import { PendingBatchItem } from './types';
 import RecurringSection from '../../shared/RecurringSection';
@@ -18,7 +20,7 @@ import { bahtToSatang, satangToBaht, formatMoney } from '@/utils/formatters';
 export interface BatchAddModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSaveBatch: (items: TransactionPayload[]) => Promise<any> | void;
+  onSaveBatch: (items: TransactionPayload[]) => Promise<void> | void;
   categories: Category[];
   defaultDate?: string;
   defaultType?: string;
@@ -45,7 +47,7 @@ export default function BatchAddModal({
   const [pendingItems, setPendingItems] = useState<PendingBatchItem[]>([]);
   const [editingItem, setEditingItem] = useState<PendingBatchItem | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [suggCatFilter, setSuggCatFilter] = useState('ALL');
+  const [suggCatFilter, setSuggCatFilter] = useState<string | string[]>('ALL');
   const [currentFormType, setCurrentFormType] = useState(defaultType || 'expense');
   const [formDate, setFormDate] = useState(defaultDate || '');
   const [trade, setTrade] = useState<{ assetId: string; side: 'buy' | 'sell' }>({ assetId: '', side: 'buy' });
@@ -202,10 +204,10 @@ export default function BatchAddModal({
     setEditingItem(null);
   }, []);
   
-  const applyAddFormSuggestion = useCallback((s: any) => {
+  const applyAddFormSuggestion = useCallback((s: EntrySuggestion) => {
     if (formMethodsRef.current) {
       const { setValue, setFocus } = formMethodsRef.current;
-      setValue('categoryId', s.categoryId, { skipAllocationDefault: !!s.allocation_type } as any);
+      setValue('categoryId', s.categoryId, { skipAllocationDefault: !!s.allocation_type });
       setValue('description', s.description || '');
       setValue('amount', Number(s.amount), { shouldValidate: true });
       if (s.allocation_type) {
@@ -282,9 +284,9 @@ export default function BatchAddModal({
       setPendingItems([]);
       setEditingItem(null);
       onClose();
-    } catch (err: any) {
+    } catch (err) {
       console.error('Batch save error:', err);
-      setSaveError(`บันทึกไม่สำเร็จ${err?.message ? ` (${err.message})` : ''} รายการยังอยู่ในตะกร้า กดบันทึกอีกครั้งได้`);
+      setSaveError(`บันทึกไม่สำเร็จ${(err as Error)?.message ? ` (${(err as Error).message})` : ''} รายการยังอยู่ในตะกร้า กดบันทึกอีกครั้งได้`);
     } finally {
       setIsProcessing(false);
     }

@@ -13,7 +13,7 @@ import {
   analyticsService
 } from '../services/api';
 import { useToast } from '../context/ToastContext';
-import { Category, CashflowGroup, DayNote, DayType, FrequentItem, TransactionDisplay } from '../types';
+import { Category, CashflowGroup, DashboardAnalytics, DayNote, DayType, FrequentItem, TransactionDisplay, TransactionPayload } from '../types';
 
 // Same-date rows keep the order they arrived in: the API already sends (date, created_at, rowid) order, the
 // response has no created_at to re-sort by, and the id is a random UUID — so it must not be used as a tie-break.
@@ -41,7 +41,7 @@ export default function useTransactionData({
   setCashflowGroups
 }: UseTransactionDataProps) {
   const [transactions, setTransactions] = useState<TransactionDisplay[]>([]);
-  const [summaryData, setSummaryData] = useState<any>(null); // Aggregated analytics from backend
+  const [summaryData, setSummaryData] = useState<DashboardAnalytics | null>(null); // Aggregated analytics from backend
   const [totalCount, setTotalCount] = useState(0); // every active transaction in the DB, not just the loaded window
   const [masterPeriods, setMasterPeriods] = useState<string[]>([]); // List of all months with data
   const [frequentItems, setFrequentItems] = useState<FrequentItem[]>([]); // All-time frequent transactions
@@ -178,7 +178,7 @@ export default function useTransactionData({
         const cats = await categoryService.getAll();
         if (cats?.length) {
           setCategories(
-            cats.map((c: any) => ({
+            cats.map((c): Category => ({
               id: c.id,
               name: c.name,
               icon: c.icon,
@@ -207,7 +207,7 @@ export default function useTransactionData({
         const calData = await calendarService.getAll();
         const usage: Record<string, string> = {};
         const notes: Record<string, DayNote> = {};
-        calData.forEach((row: any) => {
+        calData.forEach(row => {
           usage[row.date] = row.type_id;
           if (row.note) notes[row.date] = { text: row.note, icon: row.note_icon || '' };
         });
@@ -222,12 +222,12 @@ export default function useTransactionData({
   }, [setCategories, setDayTypes, setDayNotes, setDayTypeConfig, setCashflowGroups]);
 
   const saveToDb = useCallback(
-    async (items: any) => {
+    async (items: TransactionPayload | TransactionPayload[]) => {
       try {
         const res = await transactionService.save(items);
         return res;
-      } catch (err: any) {
-        showToast('บันทึกไม่สำเร็จ: ' + err.message, 'error');
+      } catch (err) {
+        showToast('บันทึกไม่สำเร็จ: ' + (err as Error).message, 'error');
         throw err;
       }
     },
@@ -235,7 +235,7 @@ export default function useTransactionData({
   );
 
   const handleSaveTransaction = useCallback(
-    async (item: any) => {
+    async (item: TransactionPayload) => {
       await saveToDb([item]);
       await refreshData();
     },
@@ -243,17 +243,17 @@ export default function useTransactionData({
   );
 
   const handleUpdateTransaction = useCallback(
-    async (id: string, field: string, value: any) => {
+    async (id: string, field: string, value: unknown) => {
       const itemIndex = transactions.findIndex(t => t.id === id);
       if (itemIndex > -1) {
         const item = transactions[itemIndex];
-        const updatedItem = { ...item, [field]: value };
+        const updatedItem: TransactionDisplay & { category_icon?: string | null } = { ...item, [field]: value };
 
         if (field === 'category_id') {
           const catObj = (categories || []).find(c => c.id === value);
           if (catObj) {
             updatedItem.category = catObj.name;
-            (updatedItem as any).category_icon = catObj.icon;
+            updatedItem.category_icon = catObj.icon;
             if (catObj.type === 'income') {
               updatedItem.allocation_type = null;
             } else if (catObj.allocation_type) {
@@ -276,10 +276,10 @@ export default function useTransactionData({
           console.error('Update failed:', err);
           // Undo only what this edit changed (a category brings its name/icon/allocation), and only while the row still holds it
           const undo = Object.fromEntries(Object.keys(updatedItem)
-            .filter(k => (updatedItem as any)[k] !== (item as any)[k])
-            .map(k => [k, (item as any)[k]]));
+            .filter(k => updatedItem[k as keyof TransactionDisplay] !== item[k as keyof TransactionDisplay])
+            .map(k => [k, item[k as keyof TransactionDisplay]]));
           setTransactions(prev => sortTransactions(prev.map(t =>
-            t.id === id && (t as any)[field] === value ? { ...t, ...undo } : t)));
+            t.id === id && t[field as keyof typeof t] === value ? { ...t, ...undo } : t)));
           return false;
         }
       }
@@ -297,11 +297,11 @@ export default function useTransactionData({
         label: 'เลิกทำ',
         onClick: async () => {
           try {
-            await transactionService.save(snapshot as any);
+            await transactionService.save(snapshot);
             await refreshData();
             showToast(`กู้คืน ${snapshot.length} รายการแล้ว`, 'success');
-          } catch (err: any) {
-            showToast('กู้คืนไม่สำเร็จ: ' + err.message, 'error');
+          } catch (err) {
+            showToast('กู้คืนไม่สำเร็จ: ' + (err as Error).message, 'error');
           }
         },
       });
@@ -317,8 +317,8 @@ export default function useTransactionData({
         await refreshData();
         const label = snapshot[0]?.description || snapshot[0]?.category || 'รายการ';
         offerUndo(`ลบ "${label}" แล้ว`, snapshot);
-      } catch (err: any) {
-        showToast('เกิดข้อผิดพลาดในการลบข้อมูล: ' + err.message, 'error');
+      } catch (err) {
+        showToast('เกิดข้อผิดพลาดในการลบข้อมูล: ' + (err as Error).message, 'error');
       }
     },
     [transactions, refreshData, showToast, offerUndo]
@@ -365,8 +365,8 @@ export default function useTransactionData({
         await refreshData();
         offerUndo(`ลบข้อมูลเดือน ${getThaiMonth(isoMonth)} แล้ว (${snapshot.length} รายการ)`, snapshot);
         return true;
-      } catch (err: any) {
-        showToast('เกิดข้อผิดพลาดในการลบข้อมูล: ' + err.message, 'error');
+      } catch (err) {
+        showToast('เกิดข้อผิดพลาดในการลบข้อมูล: ' + (err as Error).message, 'error');
         return false;
       } finally {
         setIsProcessing(false);
@@ -384,8 +384,8 @@ export default function useTransactionData({
         setTimeout(() => {
           window.location.reload();
         }, 1000);
-      } catch (err: any) {
-        showToast('ล้างข้อมูลไม่สำเร็จ: ' + err.message, 'error');
+      } catch (err) {
+        showToast('ล้างข้อมูลไม่สำเร็จ: ' + (err as Error).message, 'error');
       } finally {
         setIsProcessing(false);
       }

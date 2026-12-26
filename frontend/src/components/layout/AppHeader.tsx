@@ -7,7 +7,7 @@ import {
 import sharkWhite from '../../assets/images/shark-white.svg';
 import PeriodPicker from './PeriodPicker';
 
-import { GroupedOptions } from '../../types';
+import { Category, GroupedOptions } from '../../types';
 
 export interface AppHeaderProps {
   dbStatus: string;
@@ -19,7 +19,7 @@ export interface AppHeaderProps {
   filterPeriod: string;
   setFilterPeriod: (period: string) => void;
   groupedOptions: GroupedOptions;
-  categories?: any[];
+  categories?: Category[];
   isProcessing: boolean;
   onClickAddQuick: () => void;
   onClickExport: () => void;

@@ -22,10 +22,10 @@ export interface GroupBlockProps {
   groups: CashflowGroup[];
   counts: Record<string, number> | null;
   newCatId: string | null;
-  onChangeGroup: (id: string, field: string, value: any) => unknown;
+  onChangeGroup: (id: string, field: string, value: unknown) => unknown;
   onDeleteGroup: (id: string) => void;
   onAddCategory: (type: string, groupId: string) => void;
-  onChangeCategory: (id: string, field: string, value: any) => unknown;
+  onChangeCategory: (id: string, field: string, value: unknown) => unknown;
   onDeleteCategory: (id: string) => void;
   onReorderCategories: (ids: string[]) => void;
 }

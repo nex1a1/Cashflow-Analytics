@@ -2,7 +2,7 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { useToast } from '../context/ToastContext';
 import { categoryService, groupService } from '../services/api';
-import { Category, CashflowGroup } from '../types';
+import { Category, CashflowGroup, TransactionDisplay } from '../types';
 import { reorderRows, serialQueue } from '../utils/reorder';
 
 const TYPE_LABELS: Record<string, string> = { income: 'รายรับ', expense: 'รายจ่าย', savings: 'ลงทุน/ออม' };
@@ -23,7 +23,7 @@ export default function useCategories(
   const loadCategories = useCallback(async () => {
     try {
       const data = await categoryService.getAll();
-      const mapped: Category[] = data.map((c: any) => ({
+      const mapped: Category[] = data.map((c): Category => ({
         id: c.id,
         name: c.name,
         icon: c.icon,
@@ -48,7 +48,7 @@ export default function useCategories(
     }
   }, [setCashflowGroups]);
 
-  const handleCategoryChange = useCallback(async (catId: string, field: string, value: any) => {
+  const handleCategoryChange = useCallback(async (catId: string, field: string, value: unknown) => {
     // 1. Update local state immediately for smooth UI
     setCategories(prev =>
       prev.map(c => {
@@ -76,12 +76,12 @@ export default function useCategories(
 
       try {
         await categoryService.save(toSave);
-      } catch (err: any) {
+      } catch (err) {
         console.error('Failed to save category:', err);
         // Roll back only this field, and only while it still holds this edit — a newer edit (of this or another field) stays
         setCategories(prev => prev.map(c =>
-          c.id === catId && (c as any)[field] === value ? { ...c, [field]: (cat as any)[field] } : c));
-        showToast('ไม่สามารถบันทึกหมวดหมู่ได้: ' + (err?.message || 'ข้อผิดพลาด'), 'error');
+          c.id === catId && c[field as keyof typeof c] === value ? { ...c, [field]: cat[field as keyof typeof cat] } : c));
+        showToast('ไม่สามารถบันทึกหมวดหมู่ได้: ' + ((err as Error)?.message || 'ข้อผิดพลาด'), 'error');
         return false;
       }
     }
@@ -93,8 +93,8 @@ export default function useCategories(
       try {
         const groups = await groupService.getAll();
         // ประเภทของหมวดมาจากกลุ่ม: ต้องลงกลุ่มชนิดเดียวกันเท่านั้น ไม่ตกไปกลุ่มแรก (รายรับใหม่จะกลายเป็นรายจ่ายเงียบๆ)
-        const defaultGroup = groups.find((g: any) => g.id === groupId && (!type || g.type === type))
-          ?? (type ? groups.find((g: any) => g.type === type) : groups[0]);
+        const defaultGroup = groups.find(g => g.id === groupId && (!type || g.type === type))
+          ?? (type ? groups.find(g => g.type === type) : groups[0]);
 
         if (!defaultGroup) {
           const label = TYPE_LABELS[type ?? ''];
@@ -122,8 +122,8 @@ export default function useCategories(
         await loadCategories(); // Reload to get the correct group_type from server
         showToast('เพิ่มหมวดหมู่สำเร็จ', 'success');
         return newId; // Return ID so the view can focus it
-      } catch (err: any) {
-        showToast('ไม่สามารถเพิ่มหมวดหมู่ได้: ' + err.message, 'error');
+      } catch (err) {
+        showToast('ไม่สามารถเพิ่มหมวดหมู่ได้: ' + (err as Error).message, 'error');
         return undefined;
       }
     },
@@ -131,7 +131,7 @@ export default function useCategories(
   );
 
   const handleDeleteCategory = useCallback(
-    async (id: string, transactions: any[]) => {
+    async (id: string, transactions: Partial<Pick<TransactionDisplay, 'category' | 'category_id'>>[]) => {
       const catToDelete = categoriesRef.current.find(c => c.id === id);
       if (!catToDelete) return;
 
@@ -144,9 +144,9 @@ export default function useCategories(
         await categoryService.deleteById(id);
         await loadCategories();
         showToast('ลบหมวดหมู่สำเร็จ', 'success');
-      } catch (err: any) {
+      } catch (err) {
         // the server answers 409 with the reason (e.g. rows outside the loaded period still use this category)
-        showToast('ไม่สามารถลบหมวดหมู่ได้: ' + err.message, 'error');
+        showToast('ไม่สามารถลบหมวดหมู่ได้: ' + (err as Error).message, 'error');
       }
     },
     [loadCategories, showToast]
@@ -179,9 +179,9 @@ export default function useCategories(
             });
           }
         });
-      } catch (err: any) {
+      } catch (err) {
         loadCategories();
-        showToast('ไม่สามารถเปลี่ยนลำดับหมวดหมู่ได้: ' + err.message, 'error');
+        showToast('ไม่สามารถเปลี่ยนลำดับหมวดหมู่ได้: ' + (err as Error).message, 'error');
       }
     },
     [inOrder, loadCategories, showToast]

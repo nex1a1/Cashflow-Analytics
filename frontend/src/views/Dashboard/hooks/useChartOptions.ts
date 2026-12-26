@@ -9,9 +9,17 @@ import { useDashboardContext } from '../context/DashboardContext';
 import { isSingleUnitPeriod } from '@/utils/payCycle';
 import { planTickStyle } from '../components/MainChart/futureZone';
 import { barTotals, resolveSpikeCap, spikeTagRoom } from '../components/MainChart/spikeCap';
+import type { ChartSeries } from '../components/MainChart/types';
+import type { SankeyFlow } from './useSankeyEngine';
 import { useFutureZone } from './useFutureZone';
 
 import { tc } from '@/constants/theme';
+/** What the tooltip callbacks read from Chart.js' context */
+interface SankeyTip { dataset?: { data?: SankeyFlow[] }; dataIndex: number; raw?: SankeyFlow }
+interface TooltipColorContext { tooltipItems: { element?: { options?: { backgroundColor?: string } } }[] }
+interface AxisTip { dataIndex: number; parsed: { y: number | null } }
+type AxisChartOptions = ReturnType<typeof getComboChartOptions> | ReturnType<typeof getLineChartOptions>;
+
 interface ChartOptionsProps {
   chartViewType: string;
   isBreakdown: boolean;
@@ -25,8 +33,8 @@ function formatAllocLine(label: string, amount: number, total: number, isCurrent
   return `  ${label}: ${formatBaht(amount)} (${pct}%)${marker}`;
 }
 
-function buildSankeyAllocLines(item: any): string[] {
-  const { need = 0, want = 0, savings = 0, total = item.flow } = item.allocBreakdown || {};
+function buildSankeyAllocLines(item: SankeyFlow): string[] {
+  const { need = 0, want = 0, savings = 0, total = item.flow } = item.allocBreakdown || ({} as Partial<NonNullable<SankeyFlow['allocBreakdown']>>);
   const allocCount = (need > 0 ? 1 : 0) + (want > 0 ? 1 : 0) + (savings > 0 ? 1 : 0);
   if (allocCount <= 1) return [];
 
@@ -47,7 +55,7 @@ function buildSankeyAllocLines(item: any): string[] {
   return lines;
 }
 
-function formatSankeyTooltipLabel(c: any): string[] {
+function formatSankeyTooltipLabel(c: SankeyTip): string[] {
   const item = c.dataset?.data?.[c.dataIndex];
   if (!item) return [];
 
@@ -66,7 +74,7 @@ function cleanSankeyNodeName(str: string): string {
     : str;
 }
 
-function formatSankeyTooltipTitle(tooltipItems: any[]): string {
+function formatSankeyTooltipTitle(tooltipItems: SankeyTip[]): string {
   const item = tooltipItems[0]?.raw;
   if (!item) return '';
   return `${cleanSankeyNodeName(item.from)} → ${cleanSankeyNodeName(item.to)}`;
@@ -80,7 +88,7 @@ interface ResolveBaseChartOptionsParams {
   autoSkip: boolean;
 }
 
-function resolveBaseChartOptions({ isBreakdown, chartViewType, mainChartType, yType, autoSkip }: ResolveBaseChartOptionsParams): any {
+function resolveBaseChartOptions({ isBreakdown, chartViewType, mainChartType, yType, autoSkip }: ResolveBaseChartOptionsParams): AxisChartOptions {
   if (isBreakdown) {
     return chartViewType === 'line'
       ? getLineChartOptions(yType, autoSkip)
@@ -114,7 +122,7 @@ export function useChartOptions({ chartViewType, isBreakdown, isLogScale }: Char
         plugins: {
           legend: { display: false },
           tooltip: {
-            backgroundColor: (ctx: any) => {
+            backgroundColor: (ctx: TooltipColorContext) => {
               const item = ctx.tooltipItems[0];
               if (item?.element?.options?.backgroundColor) {
                 return item.element.options.backgroundColor;
@@ -123,7 +131,7 @@ export function useChartOptions({ chartViewType, isBreakdown, isLogScale }: Char
             },
             titleColor: () => tc('ink-display'),
             bodyColor: () => tc('gray-300'),
-            borderColor: (ctx: any) => {
+            borderColor: (ctx: TooltipColorContext) => {
               const item = ctx.tooltipItems[0];
               return item?.element?.options?.backgroundColor || (tc('line'));
             },
@@ -131,9 +139,9 @@ export function useChartOptions({ chartViewType, isBreakdown, isLogScale }: Char
             padding: 12,
             cornerRadius: 0,
             callbacks: {
-              label: (c: any) => formatSankeyTooltipLabel(c),
-              title: (tooltipItems: any[]) => formatSankeyTooltipTitle(tooltipItems),
-              labelColor: (context: any) => {
+              label: (c: SankeyTip) => formatSankeyTooltipLabel(c),
+              title: (tooltipItems: SankeyTip[]) => formatSankeyTooltipTitle(tooltipItems),
+              labelColor: (context: SankeyTip) => {
                 const item = context.raw;
                 const flowColor = item?.color || (tc('ink-muted'));
                 return {
@@ -164,14 +172,14 @@ export function useChartOptions({ chartViewType, isBreakdown, isLogScale }: Char
     const spikeTotals = chartViewType === 'bar' && !isLogScale ? barTotals(analytics.mainChartData?.datasets, isStacked) : [];
     const cap = spikeTotals.length ? resolveSpikeCap(spikeTotals) : null;
     // the Cashflow line shares the axis: never cut it off along with a bar
-    const lineMax = Math.max(0, ...(analytics.mainChartData?.datasets ?? []).filter((ds: any) => ds.type === 'line').flatMap((ds: any) => ds.data ?? []));
+    const lineMax = Math.max(0, ...((analytics.mainChartData?.datasets ?? []) as ChartSeries[]).filter(ds => ds.type === 'line').flatMap(ds => ds.data ?? []));
     const spikeCap = cap && lineMax <= cap ? cap : null;
-    const basePad = (baseOptions as any).layout?.padding;
+    const basePad = (baseOptions as { layout?: { padding?: unknown } }).layout?.padding;
     return {
       ...baseOptions,
       // room above the plot for the tags of cut bars
       ...(spikeCap && {
-        layout: { ...(baseOptions as any).layout, padding: { ...(typeof basePad === 'object' ? basePad : {}), top: spikeTagRoom(spikeTotals, spikeCap) } },
+        layout: { ...(baseOptions as { layout?: { padding?: unknown } }).layout, padding: { ...(typeof basePad === 'object' ? basePad : {}), top: spikeTagRoom(spikeTotals, spikeCap) } },
       }),
       scales: {
         ...baseOptions.scales,
@@ -200,15 +208,15 @@ export function useChartOptions({ chartViewType, isBreakdown, isLogScale }: Char
           ...baseOptions.plugins?.tooltip,
           mode: 'index', intersect: false,
           // Hide empty series, but keep a negative one (Cashflow in a deficit month).
-          filter: (tooltipItem: any) => Boolean(Number(tooltipItem.raw)),
+          filter: (tooltipItem: { raw: unknown }) => Boolean(Number(tooltipItem.raw)),
           callbacks: {
             ...baseOptions.plugins?.tooltip?.callbacks,
-            afterTitle: (items: any[]) => {
+            afterTitle: (items: AxisTip[]) => {
               if (!futureZone || !items.length) return '';
               if (items[0].dataIndex >= futureZone.futureFrom) return 'แผน · ยังไม่ถึง';
               return items[0].dataIndex === futureZone.currentIdx ? (planUnit === 'month' ? 'เดือนนี้' : 'วันนี้') : '';
             },
-            footer: (tooltipItems: any[]) => {
+            footer: (tooltipItems: AxisTip[]) => {
               if (!isBreakdown || tooltipItems.length <= 1) return '';
               const sum = tooltipItems.reduce((acc, item) => acc + (item.parsed.y || 0), 0);
               return `รวม: ${formatBaht(sum)}`;

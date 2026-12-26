@@ -7,7 +7,7 @@ import { CashflowTableGroupCells } from './CashflowTableGroupCells';
 import { CashflowTableRowSummaryCells } from './CashflowTableSummaryCells';
 import { calculateAdjustedGroupsTotal, findPreviousActiveMonth } from './helpers';
 import { MONTH_COL_CLS } from './constants';
-import { RowProps } from './types';
+import { MonthRow, RowProps } from './types';
 
 export const CashflowTableRow = React.memo(({
   row, activeIncomeGroups, activeExpenseGroups, expandedGroups,
@@ -20,7 +20,7 @@ export const CashflowTableRow = React.memo(({
 }: RowProps) => {
   // Fix #2: memoize all three adjusted totals so they don't recompute on unrelated state changes
   const prevMonth = useMemo(
-    () => findPreviousActiveMonth(analytics.sortedCashflow, row.monthStr, excludedMonths),
+    () => findPreviousActiveMonth(analytics.sortedCashflow as MonthRow[], row.monthStr, excludedMonths),
     [analytics.sortedCashflow, row.monthStr, excludedMonths],
   );
 

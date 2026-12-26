@@ -1,5 +1,6 @@
 // src/views/Dashboard/components/MainChart/index.tsx
 import { useState, useRef, useEffect } from 'react';
+import type { ChartData, ChartOptions, ChartType } from 'chart.js';
 import { Chart } from 'react-chartjs-2';
 import '@/utils/chartSetup';
 
@@ -130,9 +131,9 @@ export default function MainChart() {
             // keyed per mode: a fresh canvas replays Chart.js's grow-in instead of morphing the old bars
             <div key={isBreakdown ? 'breakdown' : 'standard'} className="absolute inset-0 m-fade-in">
               <Chart
-                type={chartViewType === 'sankey' ? 'sankey' : 'bar' as any}
-                data={displayChartData as any}
-                options={options}
+                type={chartViewType === 'sankey' ? 'sankey' : 'bar' as ChartType}
+                data={displayChartData as ChartData}
+                options={options as ChartOptions}
                 plugins={CHART_PLUGINS}
                 aria-label={chartLabel}
               />
@@ -151,7 +152,7 @@ export default function MainChart() {
           setDashboardCategory={setDashboardCategory}
           categories={categories}
           categoriesWithData={categoriesWithData}
-          hasPlan={Boolean(futureZone && futureZone.futureFrom < (displayChartData?.labels?.length ?? 0))}
+          hasPlan={Boolean(futureZone && futureZone.futureFrom < ((displayChartData as { labels?: string[] } | null)?.labels?.length ?? 0))}
         />}
       </div>
     </div>

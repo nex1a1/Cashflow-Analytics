@@ -1,4 +1,5 @@
 // src/utils/chartOptions.ts
+import type { TooltipItem } from 'chart.js';
 import { formatBaht } from './formatters';
 import { tc } from '@/constants/theme';
 
@@ -47,7 +48,7 @@ const getScaleOptions = (beginAtZero = false, yType = 'linear', autoSkip = true)
       font: { size: 11, weight: '500' },
       padding: 8,
       maxTicksLimit: 12,
-      callback: (v: any) => typeof v === 'number' ? formatTickValue(v) : v,
+      callback: (v: number | string) => typeof v === 'number' ? formatTickValue(v) : v,
     },
     grid: { 
       color: tc('ink-body', 0.12),
@@ -72,7 +73,7 @@ export const getComboChartOptions = (yType = 'linear', autoSkip = true) => {
       tooltip: {
         ...getTooltipOptions(),
         callbacks: {
-          label: (ctx: any) => ` ${ctx.dataset.label}: ${formatBaht(ctx.parsed.y)}`,
+          label: (ctx: TooltipItem<'bar' | 'line'>) => ` ${ctx.dataset.label}: ${formatBaht(ctx.parsed.y as number)}`,
         },
       },
     },
@@ -94,7 +95,7 @@ export const getLineChartOptions = (yType = 'linear', autoSkip = true) => ({
     tooltip: {
       ...getTooltipOptions(),
       callbacks: {
-        label: (ctx: any) => ` ${ctx.dataset.label}: ${formatBaht(ctx.parsed.y)}`,
+        label: (ctx: TooltipItem<'bar' | 'line'>) => ` ${ctx.dataset.label}: ${formatBaht(ctx.parsed.y as number)}`,
       },
     },
   },

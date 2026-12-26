@@ -247,9 +247,9 @@ export function useLedgerStats({
     displayTransactions.forEach(t => {
       const cat = categories.find(c => c.id === t.category_id) || categories.find(c => c.name === t.category);
       if (cat) {
-        const groupId = cat.cashflow_group_id || (cat as any).cashflowGroup;
+        const groupId = cat.cashflow_group_id || cat.cashflowGroup;
         if (groupId && breakdowns[groupId]) {
-          const amt = Number.parseFloat(t.amount as any) || 0;
+          const amt = Number.parseFloat(String(t.amount)) || 0;
           breakdowns[groupId].total += amt;
           breakdowns[groupId].txCount += 1;
           

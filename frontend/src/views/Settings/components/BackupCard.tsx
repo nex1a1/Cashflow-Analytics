@@ -26,8 +26,8 @@ export default function BackupCard() {
       const { filename } = await backupService.create();
       const files = await backupService.list().catch(() => []);
       setS(prev => ({ at: files[0]?.createdAt ?? prev.at, done: filename }));
-    } catch (err: any) {
-      setS(prev => ({ at: prev.at, error: `สำรองไม่สำเร็จ: ${err.message}` }));
+    } catch (err) {
+      setS(prev => ({ at: prev.at, error: `สำรองไม่สำเร็จ: ${(err as Error).message}` }));
     }
   };
 

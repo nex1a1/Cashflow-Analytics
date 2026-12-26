@@ -37,7 +37,7 @@ export function useHeatmapEngine(
     let hiddenFixedTotal = 0;
     const expenseTransactions = displayTransactions.filter(t => {
       const cat = categories.find(c => c.name === t.category || c.id === t.category_id);
-      const isExpense = (cat as any)?.type === 'expense' || t.group_type === 'expense';
+      const isExpense = cat?.type === 'expense' || t.group_type === 'expense';
       if (!isExpense) return false;
       
       const catName = cat?.name || t.category;
@@ -51,7 +51,7 @@ export function useHeatmapEngine(
 
       // 2. Allocation filter (need / want)
       if (allocationFilter !== 'ALL') {
-        const aType = t.allocation_type || (cat as any)?.allocation_type || 'want';
+        const aType = t.allocation_type || cat?.allocation_type || 'want';
         if (aType !== allocationFilter) return false;
       }
 
@@ -65,7 +65,7 @@ export function useHeatmapEngine(
       // 4. Fixed costs, last so the amount left out is under the same filters as the rest
       const isExplicitlySelected = Array.isArray(selectedCategories) && selectedCategories.includes(catName);
       if (!includeFixedCosts && !isExplicitlySelected && EXCLUDED_HEATMAP_CATEGORIES.includes(catName)) {
-        hiddenFixedTotal += Number.parseFloat(t.amount as any) || 0;
+        hiddenFixedTotal += Number.parseFloat(String(t.amount)) || 0;
         return false;
       }
       return true;
@@ -76,7 +76,7 @@ export function useHeatmapEngine(
   const activeCategories = useMemo(() => {
     const usedCatNames = new Set(expenseTransactions.map(t => t.category));
     return categories.filter(c => 
-      ((c as any).type === 'expense' || expenseTransactions.some(t => t.category_id === c.id)) && 
+      (c.type === 'expense' || expenseTransactions.some(t => t.category_id === c.id)) &&
       usedCatNames.has(c.name) &&
       (includeFixedCosts || !EXCLUDED_HEATMAP_CATEGORIES.includes(c.name) || (Array.isArray(selectedCategories) && selectedCategories.includes(c.name)))
     );
@@ -124,7 +124,7 @@ export function useHeatmapEngine(
     });
     expenseTransactions.forEach(t => {
       if (totals[t.date] !== undefined) {
-        totals[t.date] += Number.parseFloat(t.amount as any) || 0;
+        totals[t.date] += Number.parseFloat(String(t.amount)) || 0;
       }
     });
     return totals;
@@ -137,14 +137,14 @@ export function useHeatmapEngine(
     });
     expenseTransactions.forEach(t => {
       if (totals[t.category] !== undefined) {
-        totals[t.category] += Number.parseFloat(t.amount as any) || 0;
+        totals[t.category] += Number.parseFloat(String(t.amount)) || 0;
       }
     });
     return totals;
   }, [activeCategories, expenseTransactions]);
 
   const grandTotal = useMemo(() =>
-    expenseTransactions.reduce((sum, t) => sum + (Number.parseFloat(t.amount as any) || 0), 0),
+    expenseTransactions.reduce((sum, t) => sum + (Number.parseFloat(String(t.amount)) || 0), 0),
     [expenseTransactions]);
 
   const maxDailyTotal = useMemo(() => {
@@ -158,7 +158,7 @@ export function useHeatmapEngine(
     sortedDates.forEach(date => {
       activeCategories.forEach(cat => {
         const items = cellMap[date]?.[cat.name] || [];
-        const sum = items.reduce((s, t) => s + (Number.parseFloat(t.amount as any) || 0), 0);
+        const sum = items.reduce((s, t) => s + (Number.parseFloat(String(t.amount)) || 0), 0);
         if (sum > max) max = sum;
       });
     });

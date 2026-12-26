@@ -26,7 +26,7 @@ export default function useDayTypes() {
     setDayTypes(prev => ({ ...prev, [dateStr]: type }));
     try {
       await calendarService.save(dateStr, type);
-    } catch (err: any) {
+    } catch (err) {
       console.error('Failed to save day type to DB:', err);
       setDayTypes(prev => {
         if (prev[dateStr] !== type) return prev; // a newer change owns this day now
@@ -35,7 +35,7 @@ export default function useDayTypes() {
         else next[dateStr] = before;
         return next;
       });
-      triggerToast('บันทึกประเภทวันไม่สำเร็จ: ' + err.message, 'error');
+      triggerToast('บันทึกประเภทวันไม่สำเร็จ: ' + (err as Error).message, 'error');
     }
   }, [triggerToast]);
 
@@ -69,7 +69,7 @@ export default function useDayTypes() {
     }
   }, [dayNotes, dayTypes, dayTypeConfig]);
 
-  const handleDayTypeConfigChange = useCallback(async (id: string, field: string, value: any) => {
+  const handleDayTypeConfigChange = useCallback(async (id: string, field: string, value: unknown) => {
     const dt = dayTypeConfig.find(d => d.id === id);
     if (!dt) return false;
     const updatedDt = { ...dt, [field]: value };
@@ -77,11 +77,11 @@ export default function useDayTypes() {
     try {
       await dayTypeService.save(updatedDt);
       return true;
-    } catch (err: any) {
+    } catch (err) {
       // roll back only this field, and only while it still holds this edit
       setDayTypeConfig(prev => prev.map(d =>
-        (d.id === id && (d as any)[field] === value ? { ...d, [field]: (dt as any)[field] } : d)));
-      triggerToast('อัปเดตประเภทวันไม่สำเร็จ: ' + err.message, 'error');
+        (d.id === id && d[field as keyof typeof d] === value ? { ...d, [field]: dt[field as keyof typeof dt] } : d)));
+      triggerToast('อัปเดตประเภทวันไม่สำเร็จ: ' + (err as Error).message, 'error');
       return false;
     }
   }, [dayTypeConfig, triggerToast]);
@@ -98,8 +98,8 @@ export default function useDayTypes() {
       await dayTypeService.save(newDt);
       setDayTypeConfig(prev => [...prev, newDt]);
       triggerToast('เพิ่มประเภทวันสำเร็จ', 'success');
-    } catch (err: any) {
-      triggerToast('ไม่สามารถเพิ่มประเภทวันได้: ' + err.message, 'error');
+    } catch (err) {
+      triggerToast('ไม่สามารถเพิ่มประเภทวันได้: ' + (err as Error).message, 'error');
     }
   }, [dayTypeConfig.length, triggerToast]);
 
@@ -108,8 +108,8 @@ export default function useDayTypes() {
       await dayTypeService.deleteById(id);
       setDayTypeConfig(prev => prev.filter(d => d.id !== id));
       triggerToast('ลบประเภทวันสำเร็จ', 'success');
-    } catch (err: any) {
-      triggerToast('ไม่สามารถลบประเภทวันได้: ' + err.message, 'error');
+    } catch (err) {
+      triggerToast('ไม่สามารถลบประเภทวันได้: ' + (err as Error).message, 'error');
     }
   }, [triggerToast]);
 
@@ -123,8 +123,8 @@ export default function useDayTypes() {
           if (dayTypeConfig.find(o => o.id === dt.id)?.order_index !== dt.order_index) await dayTypeService.save(dt);
         }
       });
-    } catch (err: any) {
-      triggerToast('ไม่สามารถบันทึกลำดับได้: ' + err.message, 'error');
+    } catch (err) {
+      triggerToast('ไม่สามารถบันทึกลำดับได้: ' + (err as Error).message, 'error');
       // rows are saved one by one: the ones before the failure are already stored, so show the server's order
       const fresh = await dayTypeService.getAll().catch(() => null);
       setDayTypeConfig(fresh?.length ? fresh : dayTypeConfig);

@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { PlusCircle, Check, RotateCcw, ChevronLeft, ChevronRight } from 'lucide-react';
-import { useForm, UseFormSetValue, UseFormSetFocus, UseFormWatch } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import DatePicker from '../../ui/DatePicker';
@@ -10,7 +10,7 @@ import { PendingBatchItem } from './types';
 import CategorySelect from '@/components/shared/CategorySelect';
 import FieldError from '../../shared/FieldError';
 import InvestFields from '@/components/shared/InvestFields';
-import { AmountInput, EMPTY_ENTRY, EntryTypeToggle, NeedWantToggle, entrySchema, submitOnEnter, useEntryForm } from '@/components/shared/entryForm';
+import { AmountInput, EMPTY_ENTRY, EntryTypeToggle, ExternalFormControls, NeedWantToggle, entrySchema, submitOnEnter, useEntryForm } from '@/components/shared/entryForm';
 
 const getLocalDateString = (dateObj = new Date()) => {
   const year = dateObj.getFullYear();
@@ -35,12 +35,6 @@ export interface BatchFormValues {
   assetId?: string;
   side?: 'buy' | 'sell';
   units?: string;
-}
-
-export interface ExternalFormControls {
-  setValue: UseFormSetValue<BatchFormValues>;
-  setFocus: UseFormSetFocus<BatchFormValues>;
-  watch: UseFormWatch<BatchFormValues>;
 }
 
 export interface BatchFormProps {

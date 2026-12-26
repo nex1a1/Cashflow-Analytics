@@ -20,16 +20,16 @@ export interface SettingsViewProps {
   categories: Category[];
   cashflowGroups: CashflowGroup[];
   setCashflowGroups: React.Dispatch<React.SetStateAction<CashflowGroup[]>>;
-  handleAddCategory: (type?: string, groupId?: string) => Promise<any> | void;
-  handleCategoryChange: (catId: string, field: string, value: any) => void;
+  handleAddCategory: (type?: string, groupId?: string) => Promise<string | undefined> | void;
+  handleCategoryChange: (catId: string, field: string, value: unknown) => void;
   handleDeleteCategory: (id: string) => void;
   handleReorderCategories: (ids: string[]) => void;
   handleAddCashflowGroup: (type?: CashflowGroup['type']) => Promise<string | undefined> | void;
-  handleUpdateCashflowGroup: (group: any, options?: { silent?: boolean }) => void | Promise<any>;
+  handleUpdateCashflowGroup: (group: CashflowGroup, options?: { silent?: boolean }) => void | Promise<void>;
   handleDeleteCashflowGroup: (id: string) => void;
   handleReorderCashflowGroups: (ids: string[]) => void;
   dayTypeConfig: DayType[];
-  handleDayTypeConfigChange: (id: string, field: string, value: any) => void;
+  handleDayTypeConfigChange: (id: string, field: string, value: unknown) => void;
   handleAddDayType: () => void;
   handleDeleteDayType: (id: string) => void;
   handleReorderDayTypes: (ids: string[]) => void;
@@ -74,7 +74,7 @@ const SettingsView = memo(function SettingsView({
     if (id) setNewGroupId(id);
   }, [handleAddCashflowGroup]);
 
-  const handleChangeCashflowGroup = useCallback(async (id: string, field: string, value: any) => {
+  const handleChangeCashflowGroup = useCallback(async (id: string, field: string, value: unknown) => {
     // 1. Optimistic Update
     setCashflowGroups(prev => prev.map(g => g.id === id ? { ...g, [field]: value } : g));
 
@@ -86,7 +86,7 @@ const SettingsView = memo(function SettingsView({
       } catch {
         // Roll back only this field, and only while it still holds this edit — newer edits (any group, any field) stay
         setCashflowGroups(prev => prev.map(g =>
-          g.id === id && (g as any)[field] === value ? { ...g, [field]: (group as any)[field] } : g));
+          g.id === id && g[field as keyof typeof g] === value ? { ...g, [field]: group[field as keyof typeof group] } : g));
         return false;
       }
     }

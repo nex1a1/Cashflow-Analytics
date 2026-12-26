@@ -32,7 +32,7 @@ export interface LedgerViewProps {
   searchQuery: string;
   setSearchQuery: (q: string) => void;
   handleOpenAddModal: (date: string, type: string) => void;
-  handleUpdateTransaction: (id: string, field: string, value: any) => Promise<boolean> | void;
+  handleUpdateTransaction: (id: string, field: string, value: unknown) => Promise<boolean> | void;
   handleDeleteTransaction: (id: string) => void;
   handleMoveTransactions?: (moves: { id: string; date: string }[]) => Promise<boolean> | void;
   categories: Category[];

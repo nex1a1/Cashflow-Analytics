@@ -6,7 +6,7 @@ import { parseLooseDate } from '../utils/dateHelpers';
 import { splitImportDuplicates } from '../utils/importDedupe';
 import { calendarService, categoryService, dayTypeService, transactionService } from '../services/api';
 import { useToast } from '../context/ToastContext';
-import { CashflowGroup, Category, DayType, GroupType } from '../types';
+import { CashflowGroup, Category, DayType, GroupType, ImportItem, ImportPreview, TransactionPayload } from '../types';
 
 /** Descriptions of the long table, sent to /predict so rows without a category can take the one history suggests. */
 function extractUniqueDescriptions(parsedRows: string[][], headers: string[]): Set<string> {
@@ -24,7 +24,11 @@ function extractUniqueDescriptions(parsedRows: string[][], headers: string[]): S
   return uniqueDescriptions;
 }
 
-async function fetchSharkBrainPredictions(uniqueDescriptions: Set<string>): Promise<Record<string, any>> {
+type Predictions = Record<string, { name: string } | undefined>;
+/** Rows as parsed: the amount is still a number, the preview can turn it into text. */
+type ParsedItem = ImportItem & { amount: number };
+
+async function fetchSharkBrainPredictions(uniqueDescriptions: Set<string>): Promise<Predictions> {
   if (!uniqueDescriptions || uniqueDescriptions.size === 0) return {};
   try {
     const res = await fetch(PREDICT_API_URL, {
@@ -39,7 +43,7 @@ async function fetchSharkBrainPredictions(uniqueDescriptions: Set<string>): Prom
   return {};
 }
 
-function parseLongCsvRow(row: string[], headers: string[], context: any) {
+function parseLongCsvRow(row: string[], headers: string[], context: RowContext) {
   const { dateStr, predictions, getOrCreateDayType, getOrCreateCategory, newDayTypes, updatedCategories } = context;
   let catName = '';
   let desc = '';
@@ -69,7 +73,7 @@ function parseLongCsvRow(row: string[], headers: string[], context: any) {
   }
 
   if ((!catName || catName === 'อื่นๆ') && predictions[desc]) {
-    catName = predictions[desc].name;
+    catName = predictions[desc]!.name;
   }
 
   const finalCatName = getOrCreateCategory(catName, typeStr);
@@ -77,7 +81,7 @@ function parseLongCsvRow(row: string[], headers: string[], context: any) {
   if (amount === 0) return null;
 
   // หมวดลงทุน/ออม: ยอดติดลบ = ขาย (ส่งออกแล้วนำเข้ากลับต้องคงเครื่องหมาย) หมวดอื่นใช้ค่าสัมบูรณ์เหมือนเดิม
-  const isSavingsCat = updatedCategories?.find((c: Category) => c.name === finalCatName)?.type === 'savings';
+  const isSavingsCat = updatedCategories?.find(c => c.name === finalCatName)?.type === 'savings';
 
   return {
     id: crypto.randomUUID(),
@@ -94,12 +98,12 @@ const isNoteHeader = (h: string) => /note|หมายเหตุ/i.test(h || '
 
 // Wide table = one column per category (the Import guide's template uses the user's own category names as headers):
 // the header IS the category, created like any new category of the long format when it does not exist yet.
-function parseWideCsvRow(row: string[], headers: string[], context: any) {
+function parseWideCsvRow(row: string[], headers: string[], context: RowContext) {
   const { dateStr, getOrCreateCategory, updatedCategories } = context;
   const noteColIndex = headers.findIndex(isNoteHeader); // -1: the file has no notes column
   const note = noteColIndex > 0 ? row[noteColIndex] || '' : '';
-  const isKnown = (name: string) => updatedCategories.some((c: Category) => c.name === name);
-  const rowItems: any[] = [];
+  const isKnown = (name: string) => updatedCategories.some(c => c.name === name);
+  const rowItems: ParsedItem[] = [];
 
   for (let j = 1; j < Math.min(row.length, headers.length); j++) {
     if (j === noteColIndex) continue;
@@ -151,12 +155,23 @@ interface ImportCreations {
   missingGroupTypes: Set<GroupType>;
 }
 
+interface Resolvers {
+  getOrCreateDayType: (label: string) => string | null;
+  getOrCreateCategory: (name: string, typeStr?: string) => string;
+}
+interface ImportContext extends Resolvers {
+  predictions: Predictions;
+  newDayTypes: Record<string, string>;
+  updatedCategories: Category[];
+}
+interface RowContext extends ImportContext { dateStr: string }
+
 function createConfigAndCategoryResolvers(
   updatedDayTypeConfig: DayType[],
   updatedCategories: Category[],
   groups: CashflowGroup[],
   created: ImportCreations
-) {
+): Resolvers {
   const getOrCreateDayType = (label: string): string | null => {
     if (!label || label.trim() === '') return null;
     const trimmed = label.trim();
@@ -197,8 +212,8 @@ function createConfigAndCategoryResolvers(
   return { getOrCreateDayType, getOrCreateCategory };
 }
 
-function parseImportRows(parsedRows: string[][], headers: string[], isCsvLong: boolean, baseContext: any) {
-  const items: any[] = [];
+function parseImportRows(parsedRows: string[][], headers: string[], isCsvLong: boolean, baseContext: ImportContext) {
+  const items: ParsedItem[] = [];
   let invalidDates = 0;
   for (let i = 1; i < parsedRows.length; i++) {
     const row = parsedRows[i];
@@ -232,7 +247,7 @@ export interface UseImportCSVProps {
   dayTypeConfig: DayType[];
   setDayTypeConfig: React.Dispatch<React.SetStateAction<DayType[]>>;
   setCategories: React.Dispatch<React.SetStateAction<Category[]>>;
-  saveToDb: (items: any) => Promise<any>;
+  saveToDb: (items: TransactionPayload[]) => Promise<unknown>;
 }
 
 export default function useImportCSV({
@@ -245,7 +260,7 @@ export default function useImportCSV({
   setCategories,
   saveToDb,
 }: UseImportCSVProps) {
-  const [importPreview, setImportPreview] = useState<any>(null);
+  const [importPreview, setImportPreview] = useState<ImportPreview | null>(null);
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const { showToast } = useToast();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -333,9 +348,9 @@ export default function useImportCSV({
         } else {
           showToast('ไม่พบข้อมูลที่จะบันทึก ตรวจสอบรูปแบบข้อมูลอีกครั้ง', 'error');
         }
-      } catch (err: any) {
+      } catch (err) {
         console.error(err);
-        showToast('เกิดข้อผิดพลาดในการประมวลผลไฟล์: ' + err.message, 'error');
+        showToast('เกิดข้อผิดพลาดในการประมวลผลไฟล์: ' + (err as Error).message, 'error');
       } finally {
         setIsProcessing(false);
       }
@@ -352,20 +367,20 @@ export default function useImportCSV({
       try {
         // Persist what the file introduces BEFORE the rows that point at it. Only what the (possibly trimmed)
         // preview still uses; the server refuses a row whose category does not exist.
-        const usedCategories = new Set<string>(items.map((i: any) => i.category));
-        const categoriesToCreate: Category[] = newCategories.filter((c: Category) => usedCategories.has(c.name));
+        const usedCategories = new Set<string>(items.map(i => i.category));
+        const categoriesToCreate: Category[] = newCategories.filter(c => usedCategories.has(c.name));
         for (const c of categoriesToCreate) {
           await categoryService.save({
             id: c.id, name: c.name, icon: c.icon, color: c.color, cashflow_group_id: c.cashflowGroup, order_index: c.order_index,
           });
         }
         const usedDayTypes = new Set<string>(Object.values(newDayTypes));
-        const dayTypesToCreate: DayType[] = newDayTypeConfigs.filter((d: DayType) => usedDayTypes.has(d.id));
+        const dayTypesToCreate: DayType[] = newDayTypeConfigs.filter(d => usedDayTypes.has(d.id));
         for (const d of dayTypesToCreate) await dayTypeService.save(d);
 
-        const idByName = new Map<string, string>(updatedCategories.map((c: Category) => [c.name, c.id]));
+        const idByName = new Map<string, string>(updatedCategories.map(c => [c.name, c.id]));
         // amount: the preview's number field hands back text once the user has retyped it
-        await saveToDb(items.map((i: any) => ({ ...i, amount: Number(i.amount), category_id: idByName.get(i.category) })));
+        await saveToDb(items.map(i => ({ ...i, amount: Number(i.amount), category_id: idByName.get(i.category) })));
 
         // Only the days whose type actually changes (the map also holds every day that was already set)
         const savedDays: Record<string, string> = {};
@@ -391,8 +406,8 @@ export default function useImportCSV({
           showToast(`นำเข้าข้อมูล ${items.length} รายการสำเร็จ`, 'success');
         }
         onSuccess?.();
-      } catch (err: any) {
-        showToast('เกิดข้อผิดพลาด: ' + err.message, 'error');
+      } catch (err) {
+        showToast('เกิดข้อผิดพลาด: ' + (err as Error).message, 'error');
       } finally {
         setIsProcessing(false);
       }

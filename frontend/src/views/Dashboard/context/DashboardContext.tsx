@@ -1,18 +1,9 @@
 import { createContext, use, ReactNode } from 'react';
 import { TransactionDisplay, Category, CashflowGroup, DayType } from '@/types';
+import type { AnalyticsResult } from '@/hooks/useAnalytics';
 
-export interface DashboardAnalyticsResult {
-  mainChartType?: string;
-  mainChartData?: {
-    labels: string[];
-    datasets: any[];
-  };
-  sortedMonthsKeys?: string[];
-  monthlyCatMap?: Record<string, Record<string, number>>;
-  datesInPeriod?: string[];
-  dailyCatMap?: Record<string, Record<string, number>>;
-  [key: string]: any;
-}
+/** Partial: the first render and the tests may lack some figures */
+export type DashboardAnalyticsResult = Partial<AnalyticsResult>;
 
 export interface DashboardContextValue {
   transactions: TransactionDisplay[];
@@ -21,21 +12,21 @@ export interface DashboardContextValue {
   filterPeriod: string;
   getFilterLabel: (period?: string) => string;
   hideFixedExpenses: boolean;
-  setHideFixedExpenses: (val: any) => void;
+  setHideFixedExpenses: React.Dispatch<React.SetStateAction<boolean>>;
   hideWantExpenses: boolean;
-  setHideWantExpenses: (val: any) => void;
+  setHideWantExpenses: React.Dispatch<React.SetStateAction<boolean>>;
   dashboardCategory: string | string[];
-  setDashboardCategory: (val: any) => void;
+  setDashboardCategory: React.Dispatch<React.SetStateAction<string[]>>;
   chartGroupBy: string;
-  setChartGroupBy: (val: any) => void;
+  setChartGroupBy: React.Dispatch<React.SetStateAction<string>>;
   /** false when the period is too long for the รายวัน chart (chartGroupBy is then already 'monthly') */
   dailyChartAllowed?: boolean;
   topXLimit: number;
-  setTopXLimit: (val: any) => void;
+  setTopXLimit: React.Dispatch<React.SetStateAction<number>>;
   analytics: DashboardAnalyticsResult;
   isLoading: boolean;
   dayTypeConfig: DayType[];
-  dayTypes: Record<string, any>;
+  dayTypes: Record<string, string>;
   showSkeleton?: boolean;
 }
 

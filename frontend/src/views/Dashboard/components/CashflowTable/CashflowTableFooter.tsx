@@ -36,7 +36,7 @@ export const CashflowTableFooter = React.memo(({
   }, [activeMonths, activeIncomeGroups, activeExpenseGroups, excludedGroups, excludedCategories, categories, filteredGroupMap, filteredCatMap, analytics]);
 
   // Fix #13: แสดง message แทนการหาย เมื่อมีแค่เดือนเดียว (moved after hooks — Rules of Hooks)
-  if (analytics.numMonths <= 1) {
+  if ((analytics.numMonths as number) <= 1) {
     return (
       <tfoot>
         <tr>

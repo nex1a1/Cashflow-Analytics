@@ -1,5 +1,5 @@
 import React, { createContext, use, useState, useEffect, useCallback, useMemo, useRef, ReactNode } from 'react';
-import { AppDataContextValue, CashflowGroup } from '../types';
+import { AppDataContextValue, CashflowGroup, TransactionPayload } from '../types';
 import { DEFAULT_CATEGORIES } from '../constants';
 import { getPeriodDateRange, rowsFetchEnd } from '../utils/dateHelpers';
 import { latestOnly } from '../utils/latestOnly';
@@ -146,13 +146,13 @@ export const AppDataProvider: React.FC<AppDataProviderProps> = ({ children }) =>
   }, [bootstrap]);
 
   // Handlers
-  const handleSaveBatch = useCallback(async (finalItems: any[]) => {
+  const handleSaveBatch = useCallback(async (finalItems: TransactionPayload[]) => {
     setTxProcessing(true);
     try {
       await saveToDb(finalItems);
       await refreshData();
       triggerToast('ทำรายการสำเร็จ!', 'success');
-    } catch (err: any) {
+    } catch (err) {
       // saveToDb already toasted; rethrow so BatchAddModal keeps the cart and shows the error inline
       console.error(err);
       throw err;
@@ -162,7 +162,7 @@ export const AppDataProvider: React.FC<AppDataProviderProps> = ({ children }) =>
   }, [saveToDb, refreshData, setTxProcessing, triggerToast]);
 
   const handleCategoryChange = useCallback(
-    (catId: string, field: string, value: any) => _handleCategoryChange(catId, field, value),
+    (catId: string, field: string, value: unknown) => _handleCategoryChange(catId, field, value),
     [_handleCategoryChange]
   );
 

@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, flush, act } from '@/test-utils/renderHook';
 import useTransactionData, { UseTransactionDataProps } from '../useTransactionData';
 import { ToastProvider, useToast } from '../../context/ToastContext';
-import type { Category, TransactionDisplay } from '@/types';
+import type { Category, TransactionDisplay, TransactionPayload } from '@/types';
 
 const api = vi.hoisted(() => ({
   transactionService: {
@@ -262,7 +262,7 @@ describe('saving', () => {
   it('saveToDb returns the API answer', async () => {
     const { result } = mount();
     let res: unknown;
-    await act(async () => { res = await result.current.d.saveToDb([{ id: 'x' }]); });
+    await act(async () => { res = await result.current.d.saveToDb([{ id: 'x' }] as TransactionPayload[]); });
     expect(res).toEqual({ success: true, count: 1 });
   });
 
@@ -270,14 +270,14 @@ describe('saving', () => {
     api.transactionService.save.mockRejectedValue(new Error('400 bad'));
     const { result } = mount();
     let caught: unknown;
-    await act(async () => { await result.current.d.saveToDb([{ id: 'x' }]).catch(e => { caught = e; }); });
+    await act(async () => { await result.current.d.saveToDb([{ id: 'x' }] as TransactionPayload[]).catch(e => { caught = e; }); });
     expect((caught as Error).message).toBe('400 bad');
     expect(result.current.toast).toMatchObject({ visible: true, type: 'error', message: 'บันทึกไม่สำเร็จ: 400 bad' });
   });
 
   it('handleSaveTransaction saves one item as a list, then refreshes', async () => {
     const { result } = mount();
-    await act(async () => { await result.current.d.handleSaveTransaction({ id: 'n' }); });
+    await act(async () => { await result.current.d.handleSaveTransaction({ id: 'n' } as TransactionPayload); });
     expect(api.transactionService.save).toHaveBeenCalledWith([{ id: 'n' }]);
     expect(api.transactionService.getCount).toHaveBeenCalled();
   });

@@ -3,17 +3,19 @@ import { useDashboardContext } from '../context/DashboardContext';
 import { isDateInFilter } from '@/utils/dateHelpers';
 import { isSingleUnitPeriod } from '@/utils/payCycle';
 import { applyPlanStyle } from '../components/MainChart/futureZone';
+import type { ChartSeries, PlannedSeries } from '../components/MainChart/types';
+import type { SankeyChartData } from './useSankeyEngine';
 import { useFutureZone } from './useFutureZone';
 
 import { tc } from '@/constants/theme';
 interface ChartDataEngineProps {
   chartViewType: string;
   isBreakdown: boolean;
-  sankeyData: any;
+  sankeyData: SankeyChartData | null;
   hiddenDatasets: string[];
 }
 
-function resolveDatasetBgColor(ds: any, chartViewType: string, borderColor: string): string {
+function resolveDatasetBgColor(ds: ChartSeries, chartViewType: string, borderColor?: string): string | undefined {
   if (chartViewType !== 'bar') return ds.backgroundColor;
   if (ds.borderColor && !ds.backgroundColor?.includes('0.6')) return ds.borderColor;
   if (ds.backgroundColor?.includes('rgba')) return borderColor;
@@ -25,7 +27,7 @@ function resolveDatasetBorderWidth(chartViewType: string, dashboardCategory: str
   return (Array.isArray(dashboardCategory) && dashboardCategory.length > 1 && !dashboardCategory.includes('ALL')) ? 3 : 4;
 }
 
-function processStandardDataset(ds: any, { chartViewType, hiddenDatasets, dashboardCategory }: { chartViewType: string, hiddenDatasets: string[], dashboardCategory: string | string[] }): any {
+function processStandardDataset(ds: ChartSeries, { chartViewType, hiddenDatasets, dashboardCategory }: { chartViewType: string, hiddenDatasets: string[], dashboardCategory: string | string[] }): ChartSeries {
   if (ds.label === 'Cashflow') {
     return {
       ...ds,
@@ -53,7 +55,7 @@ function processStandardDataset(ds: any, { chartViewType, hiddenDatasets, dashbo
     pointBackgroundColor: borderColor,
     pointBorderWidth: 2,
     pointBorderColor: tc('line'),
-    hidden: hiddenDatasets?.includes(ds.label)
+    hidden: hiddenDatasets?.includes(ds.label as string)
   };
 }
 
@@ -80,7 +82,7 @@ export function useChartDataEngine({ chartViewType, isBreakdown, sankeyData, hid
     });
 
     if (withData.size === 0) {
-      categories.filter(c => (c as any).type === 'expense').forEach(c => withData.add(c.name));
+      categories.filter(c => c.type === 'expense').forEach(c => withData.add(c.name));
     }
     return withData;
   }, [transactions, categories, filterPeriod]);
@@ -95,7 +97,7 @@ export function useChartDataEngine({ chartViewType, isBreakdown, sankeyData, hid
     if (isBreakdown) {
       const activeCats = Array.isArray(dashboardCategory) ? dashboardCategory : [dashboardCategory];
       let catsToRender = activeCats.includes('ALL')
-        ? categories.filter(c => (c as any).type === 'expense' && categoriesWithData.has(c.name))
+        ? categories.filter(c => c.type === 'expense' && categoriesWithData.has(c.name))
         : categories.filter(c => (activeCats.includes(c.name) || activeCats.includes(c.id)) && categoriesWithData.has(c.name));
 
       if (hideFixedExpenses) {
@@ -133,7 +135,7 @@ export function useChartDataEngine({ chartViewType, isBreakdown, sankeyData, hid
       return { labels: xLabels, datasets };
     }
 
-    const processedDatasets = analytics.mainChartData.datasets.map((ds: any) =>
+    const processedDatasets = analytics.mainChartData.datasets.map(ds =>
       applyPlanStyle(processStandardDataset(ds, { chartViewType, hiddenDatasets, dashboardCategory }), futureZone)
     );
 
@@ -143,7 +145,7 @@ export function useChartDataEngine({ chartViewType, isBreakdown, sankeyData, hid
   const legendDatasets = useMemo(() => {
     if (!displayChartData?.datasets) return [];
     if (chartViewType === 'sankey') return [];
-    return displayChartData.datasets.filter((ds: any) => {
+    return (displayChartData.datasets as PlannedSeries[]).filter(ds => {
       return ds.data?.some((v: number) => v > 0);
     });
   }, [displayChartData, chartViewType]);

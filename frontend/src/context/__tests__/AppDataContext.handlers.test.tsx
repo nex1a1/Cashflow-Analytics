@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { Mock } from 'vitest';
+import type { TransactionPayload } from '@/types';
 type AnyMock = Mock<(...args: any[]) => any>;
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -442,7 +443,7 @@ describe('batch save and category delete', () => {
     const save = deferred<unknown>();
     api.transactionService.save.mockImplementationOnce(() => save.promise);
     let p!: Promise<void>;
-    act(() => { p = result.current.app.handleSaveBatch([{ id: 'a' }]); });
+    act(() => { p = result.current.app.handleSaveBatch([{ id: 'a' }] as TransactionPayload[]); });
     expect(result.current.app.isProcessing).toBe(true);
     await act(async () => { save.resolve({ success: true }); await p; });
     expect(result.current.app.isProcessing).toBe(false);
@@ -450,7 +451,7 @@ describe('batch save and category delete', () => {
 
   it('handleSaveBatch: saves, refreshes, toasts, clears busy', async () => {
     const { result } = await mount();
-    await act(async () => { await result.current.app.handleSaveBatch([{ id: 'a' }, { id: 'b' }]); });
+    await act(async () => { await result.current.app.handleSaveBatch([{ id: 'a' }, { id: 'b' }] as TransactionPayload[]); });
     expect(api.transactionService.save).toHaveBeenCalledWith([{ id: 'a' }, { id: 'b' }]);
     expect(result.current.toast.message).toBe('ทำรายการสำเร็จ!');
     expect(result.current.app.isProcessing).toBe(false);
@@ -460,7 +461,7 @@ describe('batch save and category delete', () => {
     const { result } = await mount();
     api.transactionService.save.mockRejectedValue(new Error('bad'));
     let caught: unknown;
-    await act(async () => { await result.current.app.handleSaveBatch([{ id: 'a' }]).catch(e => { caught = e; }); });
+    await act(async () => { await result.current.app.handleSaveBatch([{ id: 'a' }] as TransactionPayload[]).catch(e => { caught = e; }); });
     expect((caught as Error).message).toBe('bad');
     expect(result.current.app.isProcessing).toBe(false);
   });

@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle, Pencil, Zap } from 'lucide-react';
-import { useForm } from 'react-hook-form';
+import { useForm, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Category, CashflowGroup, AllocationType } from '../../../types';
 import CategorySelect from '@/components/shared/CategorySelect';
 import FieldError from '../../shared/FieldError';
 import InvestFields from '@/components/shared/InvestFields';
-import { AmountInput, EMPTY_ENTRY, EntryType, EntryTypeToggle, NeedWantToggle, entrySchema, submitOnEnter, useEntryForm } from '@/components/shared/entryForm';
+import { AmountInput, EMPTY_ENTRY, EntryType, EntryTypeToggle, ExternalFormControls, NeedWantToggle, entrySchema, submitOnEnter, useEntryForm } from '@/components/shared/entryForm';
 
 const dailyAddSchema = entrySchema({ required: 'ระบุจำนวนเงิน', positive: 'ต้องมากกว่า 0' });
 
@@ -24,13 +24,13 @@ export interface DailyFormValues {
 
 export interface DailyFormProps {
   /** resolve false when the save failed: the typed values stay and an inline error shows */
-  onSubmitItem: (item: any) => Promise<boolean> | void;
+  onSubmitItem: (item: DailyFormValues) => Promise<boolean> | void;
   categories?: Category[];
   cashflowGroups?: CashflowGroup[];
   defaultType?: 'income' | 'expense' | string;
   defaultCategoryId?: string;
   isProcessing?: boolean;
-  externalFormSetter?: (controls: { setValue: any; setFocus: any; watch: any }) => void;
+  externalFormSetter?: (controls: ExternalFormControls) => void;
   onTypeChange?: (type: string) => void;
   /** What the form starts with: the row being edited, or the draft put aside to edit one */
   initial?: DailyFormValues;
@@ -58,7 +58,7 @@ export default function DailyForm({
   onCancelEdit
 }: DailyFormProps) {
   const form = useForm<DailyFormValues>({
-    resolver: zodResolver(dailyAddSchema) as any,
+    resolver: zodResolver(dailyAddSchema) as unknown as Resolver<DailyFormValues>,
     defaultValues: initial ?? {
       ...EMPTY_ENTRY,
       type: (defaultType as DailyFormValues['type']) || 'expense',

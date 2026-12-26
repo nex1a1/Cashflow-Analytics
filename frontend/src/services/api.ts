@@ -6,7 +6,7 @@ import {
     CashflowGroup,
     Category,
     DayType,
-    CalendarDay,
+    GroupType,
     DashboardAnalytics,
     Portfolio,
     AssetInput,
@@ -33,7 +33,7 @@ const GENERIC_ERRORS: Record<string, (status: number) => string> = {
     'Internal Server Error': status => `เซิร์ฟเวอร์ขัดข้อง (HTTP ${status})`,
 };
 
-const request = async <T = any>(url: string, init?: RequestInit): Promise<T> => {
+const request = async <T>(url: string, init?: RequestInit): Promise<T> => {
     const response = await fetch(url, init).catch(() => {
         throw new Error('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้');
     });
@@ -45,7 +45,7 @@ const request = async <T = any>(url: string, init?: RequestInit): Promise<T> => 
     return response.json();
 };
 
-const postJson = <T = any>(url: string, body: unknown) => request<T>(url, {
+const postJson = <T>(url: string, body: unknown) => request<T>(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body)
@@ -81,8 +81,11 @@ export const analyticsService = {
         request<DashboardAnalytics>(withDates(ANALYTICS_API_URL, startDate, endDate))
 };
 
+/** what GET /calendar sends per day */
+interface CalendarRow { date: string; type_id: string; note?: string | null; note_icon?: string | null }
+
 export const calendarService = {
-    getAll: () => request<CalendarDay[]>(CALENDAR_API_URL),
+    getAll: () => request<CalendarRow[]>(CALENDAR_API_URL),
     /** note / note_icon: undefined = ไม่ส่งไป (backend คงของเดิม — เปลี่ยนแค่ประเภทวันต้องไม่ลบโน้ต), '' = ลบ */
     save: (date: string, type_id: string, note?: string, note_icon?: string) =>
         postJson<{ success: boolean }>(CALENDAR_API_URL, { date, type_id, note, note_icon })
@@ -95,12 +98,15 @@ export const dayTypeService = {
 };
 
 export const settingsService = {
-    getAll: () => request<Record<string, any>>(SETTINGS_API_URL),
-    save: (key: string, value: any) => postJson<{ success: boolean }>(SETTINGS_API_URL, { key, value })
+    getAll: () => request<Record<string, unknown>>(SETTINGS_API_URL),
+    save: (key: string, value: unknown) => postJson<{ success: boolean }>(SETTINGS_API_URL, { key, value })
 };
 
+/** what GET /categories sends: the type comes from the group */
+export type CategoryRow = Omit<Category, 'type' | 'cashflowGroup'> & { group_type?: GroupType };
+
 export const categoryService = {
-    getAll: () => request<Category[]>(CATEGORIES_API_URL),
+    getAll: () => request<CategoryRow[]>(CATEGORIES_API_URL),
     save: (category: Partial<Category>) => postJson<{ success: boolean }>(CATEGORIES_API_URL, category),
     deleteById: (id: string) => del(`${CATEGORIES_API_URL}/${id}`)
 };

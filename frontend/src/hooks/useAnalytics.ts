@@ -18,6 +18,9 @@ export interface UseAnalyticsProps {
   summaryData?: AnalyticsSummary | null;
 }
 
+/** Every figure the dashboard cards, chart and table read */
+export type AnalyticsResult = ReturnType<typeof useAnalytics>;
+
 export default function useAnalytics({
   transactions = [],
   categories = [],

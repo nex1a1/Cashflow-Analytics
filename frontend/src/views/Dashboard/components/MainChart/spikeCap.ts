@@ -1,6 +1,7 @@
 // src/views/Dashboard/components/MainChart/spikeCap.ts
 // One big day (an SSD, the rent) flattens every other bar to the floor. When the tallest bar dwarfs the usual ones,
 // the y axis stops just above the usual range and the cut bars carry their real total on top.
+import type { Chart, ChartType, Element } from 'chart.js';
 import { tc, FONT_MONO } from '@/constants/theme';
 import { formatBahtShort } from '@/utils/formatters';
 
@@ -116,18 +117,24 @@ export function layoutTags(
   return slots;
 }
 
+declare module 'chart.js' {
+  interface PluginOptionsByType<TType extends ChartType> {
+    spikeCap?: { cap: number | null; totals: number[]; stacked: boolean };
+  }
+}
+
 interface DrawnBar { x: number; width: number; value: number }
 
 /**
  * The drawn bars at an index that run past the cap: the stack as one bar (its parts share x and width), or each
  * side-by-side bar that is itself over the cap.
  */
-function cutBarsAt(chart: any, i: number, cap: number, stacked: boolean): DrawnBar[] {
+function cutBarsAt(chart: Chart, i: number, cap: number, stacked: boolean): DrawnBar[] {
   const bars: DrawnBar[] = [];
-  chart.data?.datasets?.forEach((ds: any, di: number) => {
+  chart.data?.datasets?.forEach((ds, di) => {
     if (ds.type && ds.type !== 'bar') return;
     if (chart.isDatasetVisible ? !chart.isDatasetVisible(di) : chart.getDatasetMeta(di).hidden) return;
-    const el = chart.getDatasetMeta(di).data?.[i];
+    const el = chart.getDatasetMeta(di).data?.[i] as (Element & { width: number }) | undefined;
     const value = Number(ds.data?.[i]);
     if (el && Number.isFinite(el.x)) bars.push({ x: el.x, width: el.width, value: Number.isFinite(value) ? value : 0 });
   });
@@ -164,8 +171,8 @@ function drawBreak(ctx: CanvasRenderingContext2D, x: number, barWidth: number, t
  */
 export const spikeCapPlugin = {
   id: 'spikeCap',
-  afterDatasetsDraw(chart: any) {
-    const cfg = chart.options?.plugins?.spikeCap;
+  afterDatasetsDraw(chart: Chart) {
+    const cfg = chart.options?.plugins?.spikeCap as { cap: number; totals: number[]; stacked: boolean } | undefined;
     if (!cfg?.cap || !cfg.totals) return;
     const { ctx, chartArea } = chart;
     if (!chartArea) return;

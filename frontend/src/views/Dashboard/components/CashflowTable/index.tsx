@@ -261,7 +261,7 @@ export default function CashflowTable() {
           <table className="w-full min-w-full text-right text-[13px] whitespace-nowrap border-separate border-spacing-0">
             <CashflowTableHeader {...segmentProps} />
             <tbody className="divide-y divide-line/40">
-              {analytics.sortedCashflow.map((row: MonthRow) => (
+              {(analytics.sortedCashflow as MonthRow[]).map((row: MonthRow) => (
                 <CashflowTableRow
                   key={row.monthStr}
                   row={row}

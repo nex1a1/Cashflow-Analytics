@@ -32,21 +32,21 @@ describe('applyPlanStyle', () => {
   it('stays scripted when nothing is planned, every index solid', () => {
     const ds = { type: 'bar', data: [1, 2], backgroundColor: '#10B981' };
     for (const z of [{ ...zone, futureFrom: 2 }, null]) {
-      const out = applyPlanStyle(ds, z);
+      const out = applyPlanStyle(ds, z) as any;
       expect([0, 1].map(dataIndex => out.backgroundColor({ dataIndex }))).toEqual(['#10B981', '#10B981']);
     }
-    const line = applyPlanStyle({ type: 'line', data: [1, 2], borderColor: '#fff' }, null);
+    const line = applyPlanStyle({ type: 'line', data: [1, 2], borderColor: '#fff' }, null) as any;
     expect(line.segment.borderDash({ p1DataIndex: 1 })).toBeUndefined(); // replaces a stale dashed segment
   });
 
   it('bars: solid before the boundary, plan fill after', () => {
-    const ds = applyPlanStyle({ type: 'bar', data: [1, 2, 3], backgroundColor: '#10B981', borderColor: '#10B981' }, zone);
+    const ds = applyPlanStyle({ type: 'bar', data: [1, 2, 3], backgroundColor: '#10B981', borderColor: '#10B981' }, zone) as any;
     expect(ds.backgroundColor({ dataIndex: 1 })).toBe('#10B981');
     expect(ds.backgroundColor({ dataIndex: 2 })).not.toBe('#10B981'); // pattern or translucent fallback
   });
 
   it('lines: dashed only into the plan, hollow points after', () => {
-    const ds = applyPlanStyle({ type: 'line', data: [1, 2, 3], borderColor: '#fff', backgroundColor: '#fff' }, zone);
+    const ds = applyPlanStyle({ type: 'line', data: [1, 2, 3], borderColor: '#fff', backgroundColor: '#fff' }, zone) as any;
     expect(ds.segment.borderDash({ p1DataIndex: 1 })).toBeUndefined();
     expect(ds.segment.borderDash({ p1DataIndex: 2 })).toEqual([6, 6]);
     expect(ds.pointBackgroundColor({ dataIndex: 1 })).toBe('#fff');

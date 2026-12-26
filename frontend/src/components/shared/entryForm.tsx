@@ -1,7 +1,7 @@
 // What the two "add a transaction" forms share (DailyForm in the day modal, BatchForm in the batch modal):
 // the schema, the form logic around type / category / allocation, and the type, NEED/WANT and amount controls.
 import React, { useCallback, useEffect, useRef } from 'react';
-import { FieldValues, UseFormReturn } from 'react-hook-form';
+import { FieldValues, SetValueConfig, UseFormReturn } from 'react-hook-form';
 import { z } from 'zod';
 import { AllocationType, Category } from '@/types';
 
@@ -18,6 +18,19 @@ export interface EntryValues extends FieldValues {
   assetId?: string;
   side?: 'buy' | 'sell';
   units?: string;
+}
+
+/** setValue options plus the flag QuickSuggest sends: the suggestion's own NEED/WANT must win over the category's */
+export type EntrySetValueOptions = SetValueConfig & { skipAllocationDefault?: boolean };
+
+/** Fields a parent may fill or focus (`date` is BatchForm's own) */
+type EntryField = 'type' | 'date' | 'categoryId' | 'description' | 'amount' | 'allocation_type' | 'assetId' | 'side' | 'units';
+
+/** What a form hands its parent (hotkeys, QuickSuggest, the draft kept while editing). */
+export interface ExternalFormControls {
+  setValue: (name: EntryField, value: unknown, options?: EntrySetValueOptions) => void;
+  setFocus: (name: EntryField) => void;
+  watch: UseFormReturn<EntryValues>['watch'];
 }
 
 const entryShape = (amountMsg: { required: string; positive: string }) => ({
@@ -60,7 +73,7 @@ export const EMPTY_ENTRY = {
 export function useEntryForm<T extends EntryValues>({ form, categories, externalFormSetter, onTypeChange, isEditing = false }: {
   form: UseFormReturn<T>;
   categories: Category[];
-  externalFormSetter?: (controls: { setValue: any; setFocus: any; watch: any }) => void;
+  externalFormSetter?: (controls: ExternalFormControls) => void;
   onTypeChange?: (type: string) => void;
   isEditing?: boolean;
 }) {
@@ -75,7 +88,7 @@ export function useEntryForm<T extends EntryValues>({ form, categories, external
 
   const isApplyingSuggestionRef = useRef(false);
 
-  const customSetValue = useCallback((name: any, value: any, options?: any) => {
+  const customSetValue = useCallback((name: EntryField, value: unknown, options?: EntrySetValueOptions) => {
     // only when the category really changes: the same category never re-runs the effect, so the flag would stick
     // and swallow the default of the next category the user picks by hand
     if (name === 'categoryId' && options?.skipAllocationDefault && value !== getValues('categoryId')) {

@@ -16,7 +16,7 @@ export interface DayTypesCardProps {
   counts: Record<string, number> | null;
   handleAddDayType: () => void;
   handleReorderDayTypes: (ids: string[]) => void;
-  handleDayTypeConfigChange: (id: string, field: string, value: any) => unknown;
+  handleDayTypeConfigChange: (id: string, field: string, value: unknown) => unknown;
   handleDeleteDayType: (id: string) => void;
 }
 

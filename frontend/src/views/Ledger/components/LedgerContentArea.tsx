@@ -32,7 +32,7 @@ export interface LedgerContentAreaProps {
   sortConfig: { key: string; direction: 'asc' | 'desc' };
   handleSort: (key: string) => void;
   isDateSorted: boolean;
-  handleUpdateTransaction: (id: string, field: string, value: any) => Promise<boolean> | void;
+  handleUpdateTransaction: (id: string, field: string, value: unknown) => Promise<boolean> | void;
   handleDeleteTransaction: (id: string) => void;
   handleMoveTransactions?: (moves: { id: string; date: string }[]) => Promise<boolean> | void;
   handleOpenAddModal: (date: string, type: string) => void;

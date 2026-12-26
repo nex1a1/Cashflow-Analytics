@@ -341,9 +341,9 @@ export default function ActivityTimeline() {
 
   const getDayType = useCallback((dateStr: string): DayType => {
     const dow = parseDateStrToObj(dateStr).getDay();
-    const configuredId = dayTypes[dateStr]?.id || dayTypes[dateStr];
+    const configuredId = dayTypes[dateStr];
     const id = configuredId || resolveDefaultDayTypeId(dayTypeConfig, dow === 0 || dow === 6);
-    return dayTypeMap.get(id) || { id: 'unknown', name: 'unknown', label: 'ทั่วไป', color: tc('ink-muted'), order_index: 0 } as DayType;
+    return dayTypeMap.get(id as string) || { id: 'unknown', name: 'unknown', label: 'ทั่วไป', color: tc('ink-muted'), order_index: 0 } as DayType;
   }, [dayTypeMap, dayTypes, dayTypeConfig]);
 
   const handleMouseEnter = useCallback((e: React.MouseEvent | React.FocusEvent, dateStr: string) => {
@@ -391,7 +391,7 @@ export default function ActivityTimeline() {
           {showSkeleton ? (
             <div className="h-4 w-64 animate-pulse bg-surface-elevated" />
           ) : viewMode === 'dayType' ? (
-            <TimelineDayTypeLegend dayTypeConfig={dayTypeConfig} dayTypeCounts={analytics.dayTypeCounts} />
+            <TimelineDayTypeLegend dayTypeConfig={dayTypeConfig} dayTypeCounts={analytics.dayTypeCounts as Record<string, number>} />
           ) : (
             <TimelineHeatmapLegend globalMaxThreshold={globalMaxThreshold} />
           )}

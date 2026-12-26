@@ -11,14 +11,20 @@ const ALLOC_COLORS: Record<string, string> = {
   savings: tc('savings')
 };
 
+/** A category as the modals' catMap holds it: with its group attached */
+type SuggestCategory = Category & { _group?: CashflowGroup };
+/** What picking a suggestion (or a recurring row) fills into the form */
+export type EntrySuggestion = Pick<FrequentItem, 'categoryId' | 'description' | 'amount'> & { allocation_type: string | null };
+type SuggestionGroupInfo = Pick<CashflowGroup, 'id' | 'name'> & Partial<CashflowGroup>;
+
 export interface QuickSuggestProps {
   transactions?: TransactionDisplay[];
   categories?: Category[];
-  catMap?: Record<string, any>;
+  catMap?: Record<string, SuggestCategory>;
   formType: string;
   suggCatFilter?: string | string[];
-  setSuggCatFilter?: React.Dispatch<React.SetStateAction<any>>;
-  onApplySuggestion: (item: any) => void;
+  setSuggCatFilter?: React.Dispatch<React.SetStateAction<string | string[]>>;
+  onApplySuggestion: (item: EntrySuggestion) => void;
   isProcessing?: boolean;
   frequentItems?: FrequentItem[];
   className?: string;
@@ -101,9 +107,9 @@ function QuickSuggest({
     return [raw];
   }, [suggCatFilter, localCatIds]);
 
-  const setSelectedCatIds = (updater: any) => {
+  const setSelectedCatIds = (updater: string[] | ((prev: string[]) => string[])) => {
     if (setSuggCatFilter !== undefined) {
-      setSuggCatFilter((prev: any) => {
+      setSuggCatFilter(prev => {
         const current = Array.isArray(prev) ? prev : (!prev || prev === 'ALL' ? [] : [prev]);
         return typeof updater === 'function' ? updater(current) : updater;
       });
@@ -153,36 +159,36 @@ function QuickSuggest({
   const activeCategories = useMemo(() => categories.filter(c => c.type === formType), [categories, formType]);
 
   // Groups of this form type; derived from the categories when no group list is given
-  const activeGroups = useMemo<any[]>(() => {
+  const activeGroups = useMemo<SuggestionGroupInfo[]>(() => {
     if (cashflowGroups && cashflowGroups.length > 0) {
       const filtered = cashflowGroups.filter(g => g.type === formType);
       if (filtered.length > 0) {
         return [...filtered].sort((a, b) => (a.order_index ?? 999) - (b.order_index ?? 999));
       }
     }
-    const groupDict: Record<string, any> = {};
+    const groupDict: Record<string, SuggestionGroupInfo> = {};
     activeCategories.forEach(cat => {
-      const g = catMap[cat.id]?._group || (cat as any)._group;
+      const g = catMap[cat.id]?._group || (cat as SuggestCategory)._group;
       if (g && g.id) {
         groupDict[g.id] = g;
       } else if (cat.cashflowGroup) {
         groupDict[cat.cashflowGroup] = { id: cat.cashflowGroup, name: cat.cashflowGroup, type: cat.type };
       }
     });
-    return (Object.values(groupDict) as any[]).sort((a, b) => (a.order_index ?? 999) - (b.order_index ?? 999));
+    return (Object.values(groupDict)).sort((a, b) => (a.order_index ?? 999) - (b.order_index ?? 999));
   }, [cashflowGroups, activeCategories, catMap, formType]);
 
   const groupCategories = useMemo(() => {
     if (selectedGroup === null) return [];
     return activeCategories.filter(c => {
-      const gId = c.cashflowGroup || catMap[c.id]?._group?.id || (c as any)._group?.id;
+      const gId = c.cashflowGroup || catMap[c.id]?._group?.id || (c as SuggestCategory)._group?.id;
       return String(gId) === String(selectedGroup);
     });
   }, [activeCategories, selectedGroup, catMap]);
 
   // Fast O(1) category lookup map
   const catLookup = useMemo(() => {
-    const map: Record<string, any> = { ...catMap };
+    const map: Record<string, SuggestCategory> = { ...catMap };
     categories.forEach(c => {
       if (!map[c.id]) map[c.id] = c;
       if (!map[String(c.id)]) map[String(c.id)] = c;
@@ -364,7 +370,7 @@ function QuickSuggest({
                   aria-pressed={on}
                   style={on
                     ? { borderColor: c.color || tc('expense'), backgroundColor: `rgba(${rgb}, 0.25)`, color: tc('ink-display') }
-                    : ({ ['--chip-rgb' as any]: rgb } as React.CSSProperties)}
+                    : ({ ['--chip-rgb' as string]: rgb } as React.CSSProperties)}
                   className={`${chipBase} ${on ? 'm-pick' : 'cat-chip-btn'}`}
                 >
                   {on && <Check className="m-pop-in w-2.5 h-2.5 shrink-0" />}
@@ -412,7 +418,7 @@ function QuickSuggest({
                     onClick={() => { const { totalCount: _n, variants: _v, ...plain } = s; onApplySuggestion(plain); }}
                     disabled={isProcessing}
                     style={{
-                      ['--cat-rgb' as any]: hexToRgb(catColor),
+                      ['--cat-rgb' as string]: hexToRgb(catColor),
                     }}
                     className="sugg-item col-start-1 row-start-1 col-span-2 row-span-2 grid grid-cols-subgrid grid-rows-subgrid duration-75 active:translate-none rounded-none border relative overflow-hidden text-left text-slate-200 select-none group cursor-pointer"
                   >

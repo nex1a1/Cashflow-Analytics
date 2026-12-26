@@ -35,6 +35,30 @@ export interface TransactionPayload {
   dayNote?: string;
 }
 
+/** One row read from a CSV file; the preview's amount field hands back text once retyped */
+export interface ImportItem {
+  id: string;
+  date: string;
+  category: string;
+  description: string;
+  amount: number | string;
+  dayNote: string;
+}
+
+/** What the import preview shows and confirmImport saves */
+export interface ImportPreview {
+  items: ImportItem[];
+  updatedDayTypeConfig: DayType[];
+  updatedCategories: Category[];
+  newCategories: Category[];
+  newDayTypeConfigs: DayType[];
+  isConfigChanged: boolean;
+  isCategoryChanged: boolean;
+  newDayTypes: Record<string, string>;
+  skippedDuplicates: number;
+  skippedInvalid: number;
+}
+
 export interface FrequentItem {
   categoryId: string;
   categoryName: string;
@@ -129,7 +153,6 @@ export interface DashboardAnalytics {
   categories: AnalyticsCategoryBreakdown[];
   monthly: AnalyticsMonthlyAggregation[];
   workLife: AnalyticsWorkLife[];
-  [key: string]: any;
 }
 
 export interface GroupedPeriodOption {
@@ -207,12 +230,12 @@ export interface AppDataContextValue {
   dayTypeConfig: DayType[];
   setDayTypeConfig: React.Dispatch<React.SetStateAction<DayType[]>>;
   frequentItems: FrequentItem[];
-  summaryData: any;
+  summaryData: DashboardAnalytics | null;
   dbStatus: string;
   isProcessing: boolean;
   isCsvProcessing: boolean;
-  importPreview: any;
-  setImportPreview: (preview: any) => void;
+  importPreview: ImportPreview | null;
+  setImportPreview: React.Dispatch<React.SetStateAction<ImportPreview | null>>;
   fileInputRef: React.RefObject<HTMLInputElement | null>;
   masterPeriods: string[];
   // CRUD Actions
@@ -220,29 +243,29 @@ export interface AppDataContextValue {
   loadPeriodData: (period: string) => Promise<void>;
   /** the date window `transactions` holds (null = not loaded yet; null bounds = everything) */
   rowsRange: { start: string | null; end: string | null } | null;
-  handleSaveTransaction: (tx: any) => Promise<any>;
-  handleUpdateTransaction: (id: string, field: string, value: any) => Promise<boolean>;
-  handleDeleteTransaction: (id: string) => Promise<any>;
+  handleSaveTransaction: (tx: TransactionPayload) => Promise<void>;
+  handleUpdateTransaction: (id: string, field: string, value: unknown) => Promise<boolean>;
+  handleDeleteTransaction: (id: string) => Promise<void>;
   handleMoveTransactions: (moves: { id: string; date: string }[]) => Promise<boolean>;
   handleDeleteMonth: (month: string) => Promise<boolean>;
   handleDeleteAllData: () => Promise<void>;
-  handleSaveBatch: (items: any[]) => Promise<void>;
+  handleSaveBatch: (items: TransactionPayload[]) => Promise<void>;
   handleFileUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  confirmImport: (opts?: any) => Promise<void>;
-  handleCategoryChange: (catId: string, field: string, value: any) => Promise<boolean | void>;
+  confirmImport: (opts?: { onSuccess?: () => void }) => Promise<void>;
+  handleCategoryChange: (catId: string, field: string, value: unknown) => Promise<boolean | void>;
   handleDeleteCategory: (id: string) => Promise<void>;
-  handleAddCategory: (type?: string, groupId?: string) => Promise<any>;
+  handleAddCategory: (type?: string, groupId?: string) => Promise<string | undefined>;
   /** some rows (of one group / type) in their new order */
   handleReorderCategories: (ids: string[]) => Promise<void>;
   handleDayTypeChange: (dateStr: string, type: string) => Promise<void>;
   /** โน้ตประจำวัน (วันละ 1 อัน) — มีเฉพาะวันที่เคยจด; text '' = ลบโน้ต (ไอคอนหายตาม), คืน false เมื่อบันทึกไม่สำเร็จ (rollback แล้ว) */
   dayNotes: Record<string, DayNote>;
   handleDayNoteChange: (dateStr: string, text: string, icon: string) => Promise<boolean>;
-  handleDayTypeConfigChange: (id: string, field: string, value: any) => Promise<boolean | void>;
+  handleDayTypeConfigChange: (id: string, field: string, value: unknown) => Promise<boolean | void>;
   handleAddDayType: () => Promise<void>;
   handleDeleteDayType: (id: string) => Promise<void>;
   handleReorderDayTypes: (ids: string[]) => Promise<void>;
-  handleUpdateCashflowGroup: (group: any, options?: { silent?: boolean }) => Promise<void>;
+  handleUpdateCashflowGroup: (group: Partial<CashflowGroup>, options?: { silent?: boolean }) => Promise<void>;
   handleAddCashflowGroup: (type?: CashflowGroup['type']) => Promise<string | undefined>;
   handleDeleteCashflowGroup: (id: string) => Promise<void>;
   handleReorderCashflowGroups: (ids: string[]) => Promise<void>;

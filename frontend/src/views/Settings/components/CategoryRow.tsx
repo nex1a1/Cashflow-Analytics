@@ -15,7 +15,7 @@ export interface CategoryRowProps {
   count?: number;
   /** groups of the same type */
   groups: CashflowGroup[];
-  onChange: (id: string, field: string, value: any) => unknown;
+  onChange: (id: string, field: string, value: unknown) => unknown;
   onDelete: (id: string) => void;
 }
 

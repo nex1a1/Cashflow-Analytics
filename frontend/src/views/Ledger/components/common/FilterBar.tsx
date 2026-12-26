@@ -192,9 +192,9 @@ export default function FilterBar({
             className="flex-1 min-w-0"
             categories={categories}
             cashflowGroups={cashflowGroups}
-            selectedCategories={advancedFilterCategory as any}
-            onChange={setAdvancedFilterCategory as any}
-            activeCategoryNames={activeCategoryNames as any}
+            selectedCategories={advancedFilterCategory as 'ALL' | string[]}
+            onChange={setAdvancedFilterCategory}
+            activeCategoryNames={activeCategoryNames}
             typeFilter={typeFilter}
             popoverClassName="right-0 w-[min(46rem,90vw)]"
           />

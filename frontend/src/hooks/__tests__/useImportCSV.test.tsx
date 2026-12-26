@@ -63,8 +63,8 @@ describe('useImportCSV — building the preview', () => {
         '1/2,ทำงาน,รายจ่าย,อาหาร,วันที่เสีย,10', // no year
       ].join('\n')));
     });
-    const p = result.current.importPreview;
-    expect(p.items.map((i: any) => [i.date, i.description])).toEqual([['2026-10-05', 'ข้าวมันไก่']]);
+    const p = result.current.importPreview!;
+    expect(p.items.map(i => [i.date, i.description])).toEqual([['2026-10-05', 'ข้าวมันไก่']]);
     expect(p.skippedDuplicates).toBe(1);
     expect(p.skippedInvalid).toBe(1);
     expect(p.newDayTypes['2026-10-05']).toBe('dt-hol'); // keyed by the ISO date, not the raw "5/10/2569"
@@ -75,7 +75,7 @@ describe('useImportCSV — building the preview', () => {
     await act(async () => {
       await result.current.handleFileUpload(upload([HEADER, '5/10/2026,ทำงาน,รายจ่าย,ค่าใหม่,ของใหม่,100'].join('\n')));
     });
-    const created = result.current.importPreview.updatedCategories.find((c: any) => c.name === 'ค่าใหม่');
+    const created = result.current.importPreview!.updatedCategories.find(c => c.name === 'ค่าใหม่')!;
     expect(created.cashflowGroup).toBe('g-misc');
     expect(created.type).toBe('expense');
     expect(created.icon).toBe('tag');

@@ -8,7 +8,7 @@ export interface MonthRow {
   groups: Record<string, number>;
 }
 
-/** Alias — DashboardAnalyticsResult carries sortedCashflow / numMonths / monthlyCatMap via its index signature */
+/** Alias: the table reads sortedCashflow / numMonths / monthlyCatMap */
 export type Analytics = DashboardAnalyticsResult;
 
 export interface HoveredGroupState {

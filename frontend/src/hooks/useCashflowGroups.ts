@@ -22,15 +22,15 @@ export default function useCashflowGroups({ cashflowGroups, setCashflowGroups, c
     categoriesRef.current = categories;
   }, [categories]);
 
-  const handleUpdateCashflowGroup = useCallback(async (group: any, options?: { silent?: boolean }) => {
+  const handleUpdateCashflowGroup = useCallback(async (group: Partial<CashflowGroup>, options?: { silent?: boolean }) => {
     try {
       await groupService.save(group);
       await loadGroups();
       if (!options?.silent) {
         triggerToast('อัปเดตกลุ่มสำเร็จ', 'success');
       }
-    } catch (err: any) {
-      triggerToast('ไม่สามารถอัปเดตกลุ่มได้: ' + err.message, 'error');
+    } catch (err) {
+      triggerToast('ไม่สามารถอัปเดตกลุ่มได้: ' + (err as Error).message, 'error');
       throw err;
     }
   }, [loadGroups, triggerToast]);
@@ -52,8 +52,8 @@ export default function useCashflowGroups({ cashflowGroups, setCashflowGroups, c
       await loadGroups();
       triggerToast('เพิ่มกลุ่มสำเร็จ', 'success');
       return g.id; // so the view can focus its name
-    } catch (err: any) {
-      triggerToast('ไม่สามารถเพิ่มกลุ่มได้: ' + err.message, 'error');
+    } catch (err) {
+      triggerToast('ไม่สามารถเพิ่มกลุ่มได้: ' + (err as Error).message, 'error');
       return undefined;
     }
   }, [cashflowGroups, loadGroups, triggerToast]);
@@ -67,8 +67,8 @@ export default function useCashflowGroups({ cashflowGroups, setCashflowGroups, c
       await groupService.deleteById(id);
       await loadGroups();
       triggerToast('ลบกลุ่มสำเร็จ', 'success');
-    } catch (err: any) {
-      triggerToast('ไม่สามารถลบกลุ่มได้: ' + err.message, 'error');
+    } catch (err) {
+      triggerToast('ไม่สามารถลบกลุ่มได้: ' + (err as Error).message, 'error');
     }
   }, [loadGroups, triggerToast]);
 
@@ -84,9 +84,9 @@ export default function useCashflowGroups({ cashflowGroups, setCashflowGroups, c
           if (before.find(o => o.id === group.id)?.order_index !== group.order_index) await groupService.save(group);
         }
       });
-    } catch (err: any) {
+    } catch (err) {
       console.error('Failed to save groups order:', err);
-      triggerToast('ไม่สามารถจัดเรียงลำดับกลุ่มได้: ' + err.message, 'error');
+      triggerToast('ไม่สามารถจัดเรียงลำดับกลุ่มได้: ' + (err as Error).message, 'error');
       await loadGroups();
     }
   }, [cashflowGroups, setCashflowGroups, inOrder, loadGroups, triggerToast]);

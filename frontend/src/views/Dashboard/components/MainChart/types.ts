@@ -73,14 +73,36 @@ export interface BreakdownLegendProps {
   setDashboardCategory: (v: string[]) => void;
 }
 
-export interface LegendDataset {
+/** One series of the main chart, before the plan look is applied. */
+export interface ChartSeries {
   label?: string;
   type?: string;
+  data?: number[];
   borderColor?: string;
   backgroundColor?: string;
-  data?: number[];
-  [key: string]: any;
+  borderWidth?: number;
+  borderRadius?: number;
+  tension?: number;
+  fill?: boolean;
+  pointRadius?: number;
+  pointBackgroundColor?: string;
+  pointBorderColor?: string;
+  pointBorderWidth?: number;
+  yAxisID?: string;
+  hidden?: boolean;
 }
+
+type PerPoint<T> = T | ((ctx: { dataIndex: number }) => T);
+
+/** After applyPlanStyle: colours of a series with a "now" are picked per point. */
+export interface PlannedSeries extends Omit<ChartSeries, 'backgroundColor' | 'pointBackgroundColor' | 'pointBorderColor'> {
+  backgroundColor?: PerPoint<string | CanvasPattern | undefined>;
+  pointBackgroundColor?: PerPoint<string | undefined>;
+  pointBorderColor?: PerPoint<string | undefined>;
+  segment?: { borderDash: (ctx: { p1DataIndex: number }) => number[] | undefined };
+}
+
+export type LegendDataset = PlannedSeries;
 
 export interface StandardLegendItemProps {
   dataset: LegendDataset;

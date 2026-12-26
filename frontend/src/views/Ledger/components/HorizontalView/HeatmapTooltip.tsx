@@ -111,7 +111,7 @@ const HeatmapTooltip = memo(function HeatmapTooltip({ tooltip, pinned = false, o
                 {item.description || <span style={{ opacity: 0.3, fontStyle: 'italic' }}>ไม่มีรายละเอียด</span>}
               </p>
               <p style={{ margin: 0, fontSize: 11, fontWeight: 900, color: tc('expense'), whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', fontFamily: FONT_MONO }}>
-                {formatBaht(Number.parseFloat(item.amount as any) || 0)}
+                {formatBaht(Number.parseFloat(String(item.amount)) || 0)}
               </p>
             </div>
           ))}
@@ -129,7 +129,7 @@ const HeatmapTooltip = memo(function HeatmapTooltip({ tooltip, pinned = false, o
               รวม {tooltip.items.length} รายการ
             </p>
             <p style={{ margin: 0, fontSize: 12, fontWeight: 900, color: tc('expense'), fontVariantNumeric: 'tabular-nums', fontFamily: FONT_MONO }}>
-              {formatBaht(tooltip.items.reduce((s, t) => s + (Number.parseFloat(t.amount as any) || 0), 0))}
+              {formatBaht(tooltip.items.reduce((s, t) => s + (Number.parseFloat(String(t.amount)) || 0), 0))}
             </p>
           </div>
         )}

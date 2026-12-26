@@ -1,7 +1,7 @@
 // src/views/Dashboard/index.tsx
 import { useEffect, useMemo, useState } from 'react';
 import { Inbox, RotateCcw, WifiOff } from 'lucide-react';
-import { DashboardProvider } from './context/DashboardContext';
+import { DashboardProvider, type DashboardAnalyticsResult } from './context/DashboardContext';
 import DashboardSkeleton from './components/DashboardSkeleton';
 
 // Components
@@ -22,19 +22,19 @@ export interface DashboardViewProps {
   filterPeriod: string;
   getFilterLabel: (period?: string) => string;
   hideFixedExpenses: boolean;
-  setHideFixedExpenses: (val: any) => void;
+  setHideFixedExpenses: React.Dispatch<React.SetStateAction<boolean>>;
   hideWantExpenses: boolean;
-  setHideWantExpenses: (val: any) => void;
+  setHideWantExpenses: React.Dispatch<React.SetStateAction<boolean>>;
   dashboardCategory: string | string[];
-  setDashboardCategory: (val: any) => void;
+  setDashboardCategory: React.Dispatch<React.SetStateAction<string[]>>;
   chartGroupBy: string;
-  setChartGroupBy: (val: any) => void;
+  setChartGroupBy: React.Dispatch<React.SetStateAction<string>>;
   topXLimit: number;
-  setTopXLimit: (val: any) => void;
-  analytics: Record<string, any>;
+  setTopXLimit: React.Dispatch<React.SetStateAction<number>>;
+  analytics: DashboardAnalyticsResult;
   isLoading: boolean;
   dayTypeConfig: DayType[];
-  dayTypes: Record<string, any>;
+  dayTypes: Record<string, string>;
   showPortfolio?: boolean;
   /** The last row load failed: `transactions` is empty because nothing arrived, not because nothing was recorded. */
   loadFailed?: boolean;

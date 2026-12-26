@@ -120,12 +120,12 @@ const periodUnitStart = (d: Date, period: string): Date => {
 };
 
 /** earliest and latest row inside the period, or null when it has none */
-const txSpan = (rows: any[], period: string): { min: Date; max: Date } | null => {
-  const times = rows.filter(t => isDateInFilter(t.date, period)).map(t => parseDateStrToObj(t.date).getTime());
+const txSpan = (rows: { date?: string | null }[], period: string): { min: Date; max: Date } | null => {
+  const times = rows.filter(t => isDateInFilter(t.date as string, period)).map(t => parseDateStrToObj(t.date as string).getTime());
   return times.length ? { min: new Date(Math.min(...times)), max: new Date(Math.max(...times)) } : null;
 };
 
-export const generateDatesForPeriod = (period: string, allTransactions: any[]): string[] => {
+export const generateDatesForPeriod = (period: string, allTransactions: { date?: string | null }[]): string[] => {
   const cycle = isCyclePeriod(period);
   if (period.includes(',')) {
     const keys = stripCycle(period).split(',').sort((x, y) => x.localeCompare(y));

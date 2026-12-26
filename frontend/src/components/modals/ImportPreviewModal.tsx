@@ -1,16 +1,17 @@
 // src/components/ImportPreviewModal.jsx
 import { useState, useEffect, useMemo } from 'react';
 import { X, Trash2, ChevronLeft, ChevronRight, CheckCircle, Zap, ClipboardList } from 'lucide-react';
+import type { Category, ImportItem, ImportPreview } from '@/types';
 import FieldError from '../shared/FieldError';
 import { CATEGORY_ICON_MAP } from '../../constants/categoryIcons';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 
 export interface ImportPreviewModalProps {
-  importPreview: any;
-  setImportPreview: (val: any) => void;
+  importPreview: ImportPreview | null;
+  setImportPreview: React.Dispatch<React.SetStateAction<ImportPreview | null>>;
   confirmImport: () => void;
   isProcessing?: boolean;
-  categories: any[];
+  categories: Category[];
 }
 
 export default function ImportPreviewModal({ importPreview, setImportPreview, confirmImport, isProcessing, categories }: ImportPreviewModalProps) {
@@ -29,8 +30,8 @@ export default function ImportPreviewModal({ importPreview, setImportPreview, co
     return () => window.removeEventListener('keydown', handleEsc);
   }, [importPreview, setImportPreview]);
 
-  const updateItem  = (id: string, field: string, value: any) => setImportPreview((prev: any) => ({ ...prev, items: prev.items.map((i: any) => i.id === id ? { ...i, [field]: value } : i) }));
-  const deleteItem  = (id: string) => setImportPreview((prev: any) => ({ ...prev, items: prev.items.filter((i: any) => i.id !== id) }));
+  const updateItem  = (id: string, field: keyof ImportItem, value: string) => setImportPreview(prev => prev && ({ ...prev, items: prev.items.map(i => i.id === id ? { ...i, [field]: value } : i) }));
+  const deleteItem  = (id: string) => setImportPreview(prev => prev && ({ ...prev, items: prev.items.filter(i => i.id !== id) }));
 
   const allItems = importPreview?.items ?? [];
   const allCats  = importPreview?.updatedCategories || categories;
@@ -54,8 +55,8 @@ export default function ImportPreviewModal({ importPreview, setImportPreview, co
 
   // A blank or zero amount would be saved as a ฿0 row, and a negative one on an expense is refused by the server (failing the whole file).
   // Only a savings row may be negative: that is a sell.
-  const kindOf = (name: string) => allCats.find((c: any) => c.name === name)?.type;
-  const isBadAmount = (i: any) => {
+  const kindOf = (name: string) => allCats.find(c => c.name === name)?.type;
+  const isBadAmount = (i: ImportItem) => {
     const n = Number(i.amount);
     return !Number.isFinite(n) || n === 0 || (n < 0 && kindOf(i.category) !== 'savings');
   };
@@ -107,8 +108,8 @@ export default function ImportPreviewModal({ importPreview, setImportPreview, co
           {pageItems.length === 0 ? (
             <div className="p-8 text-center text-xs font-mono text-slate-500">ไม่มีรายการข้อมูล</div>
           ) : (
-            pageItems.map((item: any, idx: number) => {
-              const catObj = allCats.find((c: any) => c.name === item.category);
+            pageItems.map((item, idx) => {
+              const catObj = allCats.find(c => c.name === item.category);
               const isInc  = catObj?.type === 'income';
               const isSav  = catObj?.type === 'savings';
               const bad    = isBadAmount(item);
@@ -136,7 +137,7 @@ export default function ImportPreviewModal({ importPreview, setImportPreview, co
                       onChange={e => updateItem(item.id, 'category', e.target.value)}
                       className="text-[11px] font-bold py-1.5 px-1.5 rounded-none border outline-hidden cursor-pointer w-full bg-surface border-line-strong text-slate-300 focus:border-accent-ink transition-colors"
                     >
-                      {allCats.map((c: any) => (
+                      {allCats.map(c => (
                         <option key={c.id} value={c.name}>
                           {c.icon && !CATEGORY_ICON_MAP[c.icon] ? `${c.icon} ` : ''}{c.name}
                         </option>

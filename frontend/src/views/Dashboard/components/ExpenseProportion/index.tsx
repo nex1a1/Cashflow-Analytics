@@ -6,6 +6,7 @@ import {
   DisplayMode,
   SortMode,
   AllocationItemData,
+  ProportionItem,
   CategoryItemData,
 } from './types';
 import {
@@ -82,7 +83,7 @@ export function ExpenseProportion() {
     totalIncome = 0,
     netCashflow = 0,
     allocationEvolution,
-  } = analytics;
+  } = analytics as Omit<typeof analytics, 'sortedCats' | 'sortedAllocation'> & { sortedCats?: CategoryItemData[]; sortedAllocation?: AllocationItemData[] };
 
   const evolutionData = (allocationEvolution as AllocationEvolutionData | undefined) || { eligible: false, hasData: false, months: [], label: '' };
 
@@ -130,7 +131,7 @@ export function ExpenseProportion() {
   }, []);
 
   const activeItems = useMemo(() => {
-    return sortProportionItems(rawItems, sortMode, isAllocationMode);
+    return sortProportionItems<ProportionItem>(rawItems, sortMode, isAllocationMode);
   }, [rawItems, sortMode, isAllocationMode]);
 
   // Sorted independently of the active mode, since the Grid always mounts both

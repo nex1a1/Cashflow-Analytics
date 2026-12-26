@@ -71,7 +71,7 @@ export const ToolbarAllocationSelector = memo(({
       <button
         disabled={showSkeleton}
         onClick={() => { setHideFixedExpenses(true); setHideWantExpenses(false); }}
-        style={isWantOnly ? { ['--tint-border-color' as any]: tc('warn', 0.3) } : undefined}
+        style={isWantOnly ? { ['--tint-border-color' as string]: tc('warn', 0.3) } : undefined}
         className={`px-3 py-1.5 text-[11px] font-bold transition-all ${
           isWantOnly ? 'bg-amber-950/40 text-amber-400 shadow-xs border tint-border' : 'bg-canvas text-slate-400 hover:text-slate-200 hover:bg-surface-elevated/50'
         }`}
@@ -82,7 +82,7 @@ export const ToolbarAllocationSelector = memo(({
       <button
         disabled={showSkeleton}
         onClick={() => { setHideFixedExpenses(false); setHideWantExpenses(true); }}
-        style={isNeedOnly ? { ['--tint-border-color' as any]: tc('alloc-need', 0.3) } : undefined}
+        style={isNeedOnly ? { ['--tint-border-color' as string]: tc('alloc-need', 0.3) } : undefined}
         className={`px-3 py-1.5 text-[11px] font-bold transition-all ${
           isNeedOnly ? 'bg-rose-950/40 text-rose-400 shadow-xs border tint-border' : 'bg-canvas text-slate-400 hover:text-slate-200 hover:bg-surface-elevated/50'
         }`}

@@ -1,6 +1,8 @@
 // src/views/Dashboard/components/MainChart/futureZone.ts
 // "ตอนนี้" marker + plan (future) styling for the main chart: actual = solid, plan = hatched bars,
 // dashed line, hollow points, muted tick labels, a faint zone behind the future part.
+import type { Chart, ChartType } from 'chart.js';
+import type { ChartSeries, PlannedSeries } from './types';
 import { tc } from '@/constants/theme';
 import { localTodayIso, monthKeyOf } from '@/utils/payCycle';
 
@@ -81,8 +83,8 @@ export function withAlpha(color: string, alpha: number): string {
  * period with a plan to one without would leave each bar its old hatch until hovered. react-chartjs-2 also merges
  * the new dataset into the old one, so every key set here must be set every time (a dropped `segment` would stay).
  */
-export function applyPlanStyle(ds: any, zone: FutureZone | null): any {
-  const base: string = ds.borderColor || ds.backgroundColor;
+export function applyPlanStyle(ds: ChartSeries, zone: FutureZone | null): PlannedSeries {
+  const base = ds.borderColor || ds.backgroundColor;
   if (typeof base !== 'string') return ds;
   const futureFrom = zone?.futureFrom ?? Infinity;
 
@@ -91,7 +93,7 @@ export function applyPlanStyle(ds: any, zone: FutureZone | null): any {
     const hasPlan = futureFrom < (ds.data?.length ?? 0);
     return {
       ...ds,
-      backgroundColor: (ctx: any) => (ctx.dataIndex >= futureFrom ? planFill(base) : solid),
+      backgroundColor: ctx => (ctx.dataIndex >= futureFrom ? planFill(base) : solid),
       borderWidth: hasPlan ? ds.borderWidth || 1 : ds.borderWidth,
     };
   }
@@ -99,11 +101,17 @@ export function applyPlanStyle(ds: any, zone: FutureZone | null): any {
   const solidPoint = ds.pointBackgroundColor ?? base;
   return {
     ...ds,
-    segment: { borderDash: (ctx: any) => (ctx.p1DataIndex >= futureFrom ? [6, 6] : undefined) },
-    pointBackgroundColor: (ctx: any) => (ctx.dataIndex >= futureFrom ? tc('canvas') : solidPoint),
-    pointBorderColor: (ctx: any) => (ctx.dataIndex >= futureFrom ? base : (ds.pointBorderColor ?? base)),
+    segment: { borderDash: ctx => (ctx.p1DataIndex >= futureFrom ? [6, 6] : undefined) },
+    pointBackgroundColor: ctx => (ctx.dataIndex >= futureFrom ? tc('canvas') : solidPoint),
+    pointBorderColor: ctx => (ctx.dataIndex >= futureFrom ? base : (ds.pointBorderColor ?? base)),
     pointBorderWidth: 2,
   };
+}
+
+declare module 'chart.js' {
+  interface PluginOptionsByType<TType extends ChartType> {
+    futureZone?: { zone: FutureZone | null };
+  }
 }
 
 /** Chart.js inline plugin: faint zone behind the plan + a dashed "ตอนนี้" line on the current unit. */
@@ -111,8 +119,8 @@ export function applyPlanStyle(ds: any, zone: FutureZone | null): any {
 // `options.plugins.futureZone.zone` (which does follow period / view changes).
 export const futureZonePlugin = {
     id: 'futureZone',
-    beforeDatasetsDraw(chart: any) {
-      const zone: FutureZone | null = chart.options?.plugins?.futureZone?.zone ?? null;
+    beforeDatasetsDraw(chart: Chart) {
+      const zone = (chart.options?.plugins?.futureZone?.zone ?? null) as FutureZone | null;
       if (!zone) return;
       const { ctx, chartArea, scales } = chart;
       const x = scales?.x;
@@ -124,8 +132,8 @@ export const futureZonePlugin = {
       ctx.fillRect(left, chartArea.top, chartArea.right - left, chartArea.bottom - chartArea.top);
       ctx.restore();
     },
-    afterDatasetsDraw(chart: any) {
-      const zone: FutureZone | null = chart.options?.plugins?.futureZone?.zone ?? null;
+    afterDatasetsDraw(chart: Chart) {
+      const zone = (chart.options?.plugins?.futureZone?.zone ?? null) as FutureZone | null;
       if (!zone || zone.currentIdx < 0) return;
       const { ctx, chartArea, scales } = chart;
       const x = scales?.x;
@@ -145,7 +153,7 @@ export const futureZonePlugin = {
       // today's bar cut by the spike cap: its break and value tag sit where the badge would go, and the bold
       // accent tick already marks today
       const spike = chart.options?.plugins?.spikeCap;
-      if (spike?.cap && spike.totals?.[zone.currentIdx] > spike.cap) { ctx.restore(); return; }
+      if (spike?.cap && (spike.totals?.[zone.currentIdx] as number) > spike.cap) { ctx.restore(); return; }
       const text = zone.unit === 'month' ? 'เดือนนี้' : 'วันนี้';
       ctx.font = '600 11px Inter, "Bai Jamjuree", sans-serif';
       const w = ctx.measureText(text).width + 12;
@@ -163,12 +171,12 @@ export const futureZonePlugin = {
 /** x tick colour/weight: current unit accent + bold, plan muted */
 export function planTickStyle(zone: FutureZone | null) {
   return {
-    color: (ctx: any) => {
+    color: (ctx: { index: number }) => {
       if (!zone) return tc('ink-body');
       if (ctx.index === zone.currentIdx) return tc('accent-ink');
       return ctx.index >= zone.futureFrom ? tc('ink-muted') : tc('ink-body');
     },
     // `weight` is scriptable on its own, so `font.size` stays a plain number (11px floor)
-    font: { size: 11, weight: (ctx: any) => (zone && ctx.index === zone.currentIdx ? '700' : '400') },
+    font: { size: 11, weight: (ctx: { index: number }) => (zone && ctx.index === zone.currentIdx ? '700' : '400') },
   };
 }

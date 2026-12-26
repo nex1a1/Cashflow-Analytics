@@ -92,8 +92,8 @@ export const PortfolioProvider: React.FC<{ children: ReactNode }> = ({ children 
       // สินทรัพย์ใหม่ หรือเปลี่ยนประเภท/สัญลักษณ์ → ราคาเดิมใช้ไม่ได้ ดึงใหม่ทันทีโดยไม่บล็อก UI
       if (!prev || prev.kind !== asset.kind || (prev.symbol ?? null) !== (asset.symbol?.trim() || null)) refreshPrices();
       return id;
-    } catch (err: any) {
-      showToast('บันทึกสินทรัพย์ไม่สำเร็จ: ' + err.message, 'error');
+    } catch (err) {
+      showToast('บันทึกสินทรัพย์ไม่สำเร็จ: ' + (err as Error).message, 'error');
       return undefined;
     }
   }, [reload, refreshPrices, showToast]);
@@ -103,8 +103,8 @@ export const PortfolioProvider: React.FC<{ children: ReactNode }> = ({ children 
       await portfolioService.deleteAsset(id);
       await reload();
       return true;
-    } catch (err: any) {
-      showToast(err.message, 'error');
+    } catch (err) {
+      showToast((err as Error).message, 'error');
       return false;
     }
   }, [reload, showToast]);
@@ -114,8 +114,8 @@ export const PortfolioProvider: React.FC<{ children: ReactNode }> = ({ children 
       await portfolioService.setManualPrice(id, price);
       await reload();
       return true;
-    } catch (err: any) {
-      showToast('บันทึกราคาไม่สำเร็จ: ' + err.message, 'error');
+    } catch (err) {
+      showToast('บันทึกราคาไม่สำเร็จ: ' + (err as Error).message, 'error');
       return false;
     }
   }, [reload, showToast]);

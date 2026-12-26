@@ -9,7 +9,7 @@ import { RecurringRow } from '@/utils/recurring';
 import TransactionList from './TransactionList';
 import { rowCategory, rowType } from './dayRows';
 import DatePicker from '../../ui/DatePicker';
-import { Category, CashflowGroup, DayNote, DayType, FrequentItem, TransactionDisplay } from '../../../types';
+import { Category, CashflowGroup, DayNote, DayType, FrequentItem, TransactionDisplay, TransactionPayload } from '../../../types';
 import { resolveDefaultDayTypeId } from '@/utils/dayTypes';
 import { stepDate } from '@/utils/datePickerHelpers';
 import DayTypeSelect from '@/components/shared/DayTypeSelect';
@@ -17,7 +17,8 @@ import { signedTradeAmount } from '@/utils/portfolioHelpers';
 
 import { tc, readable } from '@/constants/theme';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
-import { suggestionKey } from '@/components/shared/QuickSuggest';
+import { suggestionKey, type EntrySuggestion } from '@/components/shared/QuickSuggest';
+import type { ExternalFormControls } from '@/components/shared/entryForm';
 import { useConfirmTimeout } from '@/hooks/useConfirmTimeout';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import useToday from '@/hooks/useToday';
@@ -28,7 +29,7 @@ export interface DayDetailModalProps {
   categories?: Category[];
   cashflowGroups?: CashflowGroup[];
   onClose: () => void;
-  onSave: (tx: any) => Promise<any> | void;
+  onSave: (tx: TransactionPayload) => Promise<void> | void;
   /** May return a promise: the deleted row stays faded out until it settles. */
   onDelete: (id: string) => unknown;
   dayTypes?: Record<string, string>;
@@ -80,7 +81,7 @@ export default function DayDetailModal({
   // Editing swaps the form's content for the row's; whatever was being typed waits in `draft` and comes back after.
   const [editing, setEditing] = useState<{ tx: TransactionDisplay; values: DailyFormValues } | null>(null);
   const [draft, setDraft] = useState<DailyFormValues | undefined>();
-  const formMethodsRef = useRef<any>(null);
+  const formMethodsRef = useRef<ExternalFormControls | null>(null);
   // Leaving unsaved input takes the same action twice; the first one only warns (Esc must reach our own handler)
   const { confirming: warnUnsaved, trigger: confirmLeave, cancel: cancelLeave } = useConfirmTimeout(4000, { escCancels: false });
 
@@ -132,9 +133,9 @@ export default function DayDetailModal({
 
   const defaultExpenseCatId = categories.find(c => c.type === 'expense')?.id || '';
 
-  const [localItems, setLocalItems]           = useState<any[]>([]);
+  const [localItems, setLocalItems]           = useState<TransactionDisplay[]>([]);
   const [isSaving, setIsSaving]               = useState(false);
-  const [suggCatFilter, setSuggCatFilter]     = useState('ALL');
+  const [suggCatFilter, setSuggCatFilter]     = useState<string | string[]>('ALL');
   const [currentFormType, setCurrentFormType] = useState('expense');
   const [sortBy, setSortByState] = useState<'category' | 'amount'>(() => {
     try { return localStorage.getItem(STORAGE_KEYS.DAY_SORT) === 'amount' ? 'amount' : 'category'; } catch { return 'category'; }
@@ -220,7 +221,7 @@ export default function DayDetailModal({
   const netSavings = savings.reduce((s, t) => s + (Number.parseFloat(String(t.amount)) || 0), 0); // ขาย = ลบ
   const net        = totalInc - totalExp; // money invested is still money left, same as the Calendar
 
-  const applySuggestion = (s: any) => {
+  const applySuggestion = (s: EntrySuggestion) => {
     if (formMethodsRef.current) {
       const { setValue, setFocus } = formMethodsRef.current;
       setValue('categoryId', s.categoryId, { skipAllocationDefault: !!s.allocation_type });
@@ -236,7 +237,7 @@ export default function DayDetailModal({
   const startEdit = (tx: TransactionDisplay) => {
     if (editing?.tx.id === tx.id || isSaving) return;
     guard(editChanged(), () => {
-      if (!editing) setDraft({ ...formMethodsRef.current?.watch() });
+      if (!editing) setDraft({ ...formMethodsRef.current?.watch() } as DailyFormValues);
       const cat = rowCategory(tx, catMap);
       const amount = Number.parseFloat(String(tx.amount)) || 0;
       setEditing({
@@ -255,7 +256,7 @@ export default function DayDetailModal({
     });
   };
 
-  const handleSave = async (data: any) => {
+  const handleSave = async (data: DailyFormValues) => {
     setIsSaving(true);
     cancelLeave();
 
@@ -284,7 +285,7 @@ export default function DayDetailModal({
       if (editing) setEditing(null);
       setLocalItems(prev => prev.filter(i => i.id !== newItem.id));
       return true;
-    } catch (err: any) {
+    } catch (err) {
       // The form keeps its values and shows the error inline (DailyForm); the global toast comes from saveToDb
       console.error('Save failed:', err);
       setLocalItems(prev => prev.filter(i => i.id !== newItem.id));
