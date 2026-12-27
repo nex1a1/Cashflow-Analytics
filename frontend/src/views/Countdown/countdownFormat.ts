@@ -13,5 +13,12 @@ export const scheduleLabel = ({ event, status }: CountdownRow) => {
   return status.round ? `รอบเดือนที่ ${status.round}` : 'ทุกเดือน';
 };
 
+/**
+ * one even tint of the event's colour, laid over the background so hover and selected fills still show through.
+ * Small text on it is ink-soft, to keep 4.5:1 on any colour
+ */
+export const colorWash = (color: string | null) =>
+  color ? { backgroundImage: `linear-gradient(${color}24, ${color}24)` } : undefined;
+
 /** the word in front of the day count */
 export const countWord = (row: CountdownRow) => (isOverdue(row) ? 'เลยกำหนด' : row.status.days > 0 ? 'อีก' : 'ผ่านมา');
