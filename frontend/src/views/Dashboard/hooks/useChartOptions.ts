@@ -119,6 +119,8 @@ export function useChartOptions({ chartViewType, isBreakdown, isLogScale }: Char
     if (chartViewType === 'sankey') {
       return {
         responsive: true, maintainAspectRatio: false, color: tc('ink-display'),
+        // sankey's own mode also hits the node bars, which the tooltip below can't describe (empty box)
+        interaction: { mode: 'nearest' as const, intersect: true },
         plugins: {
           legend: { display: false },
           tooltip: {
@@ -153,7 +155,7 @@ export function useChartOptions({ chartViewType, isBreakdown, isLogScale }: Char
             }
           }
         },
-        layout: { padding: { top: 10, bottom: 10 } }
+        layout: { padding: { top: 24, bottom: 10 } } // top: room for the total-cash label
       };
     }
     

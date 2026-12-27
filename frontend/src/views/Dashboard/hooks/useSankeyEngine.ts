@@ -610,11 +610,15 @@ export function useSankeyEngine({ chartViewType, sankeySortMode, sankeyMode = 's
         // Labels of the left-half columns sit right of their node, the middle column and everything
         // after it sit left. sankey 0.19's 'auto' compares the node's pixel x with the chart centre,
         // and the middle column lands a hair left of it, so its labels flipped right and ran into
-        // the next column's labels. Decide by column index instead.
+        // the next column's labels. Decide by column index instead. The total-cash bar spans the full
+        // height, so its label goes above it: beside it, it shares a gap with the next column's labels.
         nodeLabels: {
           color: tc('ink-display'),
           font: { family: "'Inter', 'Bai Jamjuree', sans-serif", size: 11, weight: 'bold' },
-          position: (node: { key: string }) => ((column[node.key] ?? 0) * 2 >= lastColumn ? 'left' : 'right'),
+          position: (node: { key: string }) => {
+            if (node.key === labelTotalCash) return 'top';
+            return (column[node.key] ?? 0) * 2 >= lastColumn ? 'left' : 'right';
+          },
         },
         nodeWidth: 15,
         nodePadding: 22,

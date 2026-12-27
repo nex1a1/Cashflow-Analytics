@@ -17,7 +17,7 @@ services:
   #    เริ่ม: docker compose up -d dev  ·  หยุด: docker compose stop dev  ·  ดู log: docker logs -f expense_dev (แยกด้วย [api] / [web])
   dev:
     profiles: ["dev"]
-    image: node:24.22.1-alpine
+    image: node:26.15.1-alpine
     container_name: expense_dev
     working_dir: /workspace
     volumes:
