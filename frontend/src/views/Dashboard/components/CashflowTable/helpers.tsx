@@ -1,6 +1,5 @@
 // src/views/Dashboard/components/CashflowTable/helpers.tsx
 import React from 'react';
-import { hexToRgb } from '@/utils/formatters';
 import { CashflowGroup } from '@/types';
 import {
   AdjustedGroupValueParams,
@@ -10,44 +9,9 @@ import {
 } from './types';
 
 import { tc } from '@/constants/theme';
-// ─── Shared highlight helpers (single source of truth) ────────────────────────
-
-export function resolveTableHighlightOpacity(isColHovered: boolean, isRowHovered: boolean): number {
-  if (isColHovered && isRowHovered) return 0.22;
-  if (isColHovered) return 0.14;
-  if (isRowHovered) return 0.12;
-  return 0; // at rest the column is neutral; group color lives in the header's top bar
-}
-
-export function resolveTableSubHighlightOpacity(isColHovered: boolean, isRowHovered: boolean): number {
-  if (isColHovered && isRowHovered) return 0.18;
-  if (isColHovered) return 0.12;
-  if (isRowHovered) return 0.10;
-  return 0;
-}
-
-export function getHighlightBgColor(
-  group: CashflowGroup,
-  isColHovered: boolean,
-  isRowHovered: boolean,
-): string {
-  const hexColor = group.color || (group.type === 'income' ? tc('income') : tc('ink-muted'));
-  const rgb = hexToRgb(hexColor);
-  const opacity = resolveTableHighlightOpacity(isColHovered, isRowHovered);
-  return `rgba(${rgb}, ${opacity})`;
-}
-
-export function getSubHighlightBgColor(
-  group: CashflowGroup,
-  subColor: string | null | undefined,
-  isColHovered: boolean,
-  isRowHovered: boolean,
-): string {
-  const hexColor = subColor || group.color || tc('ink-muted');
-  const rgb = hexToRgb(hexColor);
-  const opacity = resolveTableSubHighlightOpacity(isColHovered, isRowHovered);
-  return `rgba(${rgb}, ${opacity})`;
-}
+/** Colour of a group's hover tint; the opacities live with `.cashflow-tint` in index.css. */
+export const groupTintColor = (group: CashflowGroup): string =>
+  group.color || tc(group.type === 'income' ? 'income' : 'ink-muted');
 
 // ─── Calculation helpers ───────────────────────────────────────────────────────
 
@@ -156,12 +120,8 @@ export function renderMoMBadge(currentAdjustedExpense: number, prevAdjustedExpen
   );
 }
 
-// Sticky cells: backgrounds stay opaque so columns scrolled under them never show through.
-// ─── Shared summary-cell background helper ─────────────────────────────────────
-
-export function getSummaryCellBg(isExcluded: boolean, isColHover: boolean, isRowHovered: boolean): string {
-  if (isExcluded) return 'text-ink-muted bg-canvas select-none line-through';
-  if (isColHover) return 'bg-surface-hover';
-  if (isRowHovered) return 'bg-surface-hover';
-  return 'bg-canvas group-hover:bg-surface-hover';
-}
+/** Sticky cells: backgrounds stay opaque so columns scrolled under them never show through. */
+export const summaryCellBg = (isExcluded: boolean): string =>
+  isExcluded
+    ? 'text-ink-muted bg-canvas select-none line-through'
+    : 'bg-canvas group-hover:bg-surface-hover data-colhover:bg-surface-hover';

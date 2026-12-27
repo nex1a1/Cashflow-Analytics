@@ -3,7 +3,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import KakeiboView from '../index';
-import MonthReflection from '../MonthReflection';
+import MonthReflection, { parseReflections } from '../MonthReflection';
+import useJsonSetting from '@/hooks/useJsonSetting';
 import { flush, q } from '@/test-utils/dom';
 import type { CashflowGroup, Category } from '@/types';
 
@@ -17,9 +18,12 @@ const h = vi.hoisted(() => ({
   categories: [] as Category[],
   store: {} as Record<string, unknown>,
   save: vi.fn(),
+  filters: { clearFilters: vi.fn(), setAdvancedFilterCategory: vi.fn(), setAdvancedFilterGroup: vi.fn(), setAllocationFilter: vi.fn(), setSearchQuery: vi.fn() },
+  setActiveTab: vi.fn(),
 }));
 vi.mock('@/context/AppDataContext', () => ({ useAppData: () => ({ transactions: h.transactions, categories: h.categories, cashflowGroups: h.groups, dayTypes: {}, dayTypeConfig: [] }) }));
-vi.mock('@/context/AppFilterContext', () => ({ useAppFilter: () => ({ filterPeriod: h.period, setFilterPeriod: h.setPeriod, getFilterLabel: (p: string) => p }) }));
+vi.mock('@/context/AppFilterContext', () => ({ useAppFilter: () => ({ filterPeriod: h.period, setFilterPeriod: h.setPeriod, getFilterLabel: (p: string) => p, ...h.filters }) }));
+vi.mock('@/context/AppUIContext', () => ({ useAppUI: () => ({ setActiveTab: h.setActiveTab }) }));
 vi.mock('@/services/api', () => ({
   settingsService: { getAll: () => Promise.resolve({ ...h.store }), save: (...a: unknown[]) => h.save(...a) },
 }));
@@ -91,6 +95,17 @@ describe('KakeiboView', () => {
     expect(head.textContent).toContain('ที่เหลือเป็นแผนล่วงหน้า ฿15,500.00');
     expect(head.querySelector('h2')).not.toBeNull();
     expect(q('[data-goal-result]')).toBe(verdict); // only one verdict on the page
+  });
+
+  it('a category row opens the ledger filtered to the rows behind its number', async () => {
+    await mount(<KakeiboView />);
+    act(() => section('ค่าใช้จ่ายตามใจ (WANT)').querySelector<HTMLButtonElement>('li button')!.click());
+    expect(h.filters.clearFilters).toHaveBeenCalled();
+    expect(h.filters.setAdvancedFilterCategory).toHaveBeenCalledWith(['c-shop']);
+    expect(h.filters.setAllocationFilter).toHaveBeenCalledWith('want');
+    expect(h.setActiveTab).toHaveBeenCalledWith('ledger');
+    act(() => section('งบซอง').querySelector<HTMLButtonElement>('li button')!.click());
+    expect(h.filters.setAdvancedFilterGroup).toHaveBeenCalledWith('g-food');
   });
 
   it('rows with a future-dated part say how much of the total is plan; footers carry the same note', async () => {
@@ -168,6 +183,22 @@ describe('KakeiboView', () => {
     }
   });
 
+  it('income still to come is named in the header and does not raise the weekly budgets', async () => {
+    const tx = h.transactions;
+    await mount(<KakeiboView />);
+    const budgets = () => [...document.querySelectorAll('[data-week]')].map((li) => li.textContent!.split(' / ')[1].slice(0, 9));
+    const before = budgets();
+    act(() => root!.unmount()); container!.remove();
+    h.transactions = [...tx, row('2026-10-20', 'c-sal', 34_000)];
+    try {
+      await mount(<KakeiboView />);
+      expect(budgets()).toEqual(before);
+      expect(section('Kakeibo').textContent).toContain('รอเข้า ฿34,000.00');
+    } finally {
+      h.transactions = tx;
+    }
+  });
+
   it('header: a planned cycle says "ตามแผน" next to the real-to-date leftover, and under-goal-but-positive is warn, not danger', async () => {
     await mount(<KakeiboView />);
     const header = section('Kakeibo');
@@ -190,9 +221,8 @@ describe('KakeiboView', () => {
       expect([...q('[data-hints]')!.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['ค่าใช้จ่ายจิปาถะ เกินงบ ฿100.00 (10%)']);
       act(() => root!.unmount());
       container!.remove();
-      vi.setSystemTime(new Date(2026, 9, 22, 12)); // last week of the cycle (18–24 Oct): the comparison joins in
+      vi.setSystemTime(new Date(2026, 9, 22, 12)); // last week of the cycle (18–24 Oct): the comparison joins in, and the card opens by itself
       await mount(<KakeiboView />);
-      act(() => q<HTMLButtonElement>('[data-reflection-toggle]')!.click());
       expect([...q('[data-hints]')!.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
         'ค่าใช้จ่ายจิปาถะ เกินงบ ฿13,100.00 (1310%)',
         'ค่ากิน เกินงบ ฿500.00 (17%)',
@@ -202,6 +232,55 @@ describe('KakeiboView', () => {
     } finally {
       h.transactions = tx;
     }
+  });
+
+  const type = async (el: HTMLInputElement | HTMLTextAreaElement, value: string) => {
+    const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value')!.set!;
+    act(() => { el.focus(); setter.call(el, value); el.dispatchEvent(new Event('input', { bubbles: true })); });
+    act(() => el.blur());
+    await flush(); await flush();
+  };
+
+  it('a goal the user sets replaces the 20% in the verdict and the weekly budgets; junk is refused and kept in the field', async () => {
+    await mount(<KakeiboView />);
+    const goal = () => q<HTMLInputElement>('[data-plan-strip] input')!;
+    await type(goal(), 'abc');
+    expect(h.save).not.toHaveBeenCalled();
+    expect(goal().value).toBe('abc');
+    expect(goal().getAttribute('aria-invalid')).toBe('true');
+    const weekly = () => [...document.querySelectorAll('[data-week]')].map((li) => li.textContent!.split(' / ')[1].slice(0, 9));
+    const before = weekly();
+    await type(goal(), '2,000');
+    expect(h.save).toHaveBeenLastCalledWith('kakeibo_plans', { 'cycle:2026-09': { goal: 200_000 } });
+    expect(q('[data-goal-result]')!.getAttribute('data-goal-result')).toBe('met'); // leaves 2,900
+    expect(weekly()).not.toEqual(before);
+    await type(goal(), ''); // blank = back to 20%
+    expect(q('[data-goal-result]')!.getAttribute('data-goal-result')).toBe('short');
+  });
+
+  it('a week note is saved under its week without touching the rest of the plan, and shows up in the review', async () => {
+    await mount(<KakeiboView />);
+    await type(q<HTMLTextAreaElement>('[data-plan-strip] textarea')!, 'ทำกับข้าวเอง');
+    await type(q<HTMLTextAreaElement>('[data-week] textarea')!, 'งานเร่ง');
+    const [key, value] = h.save.mock.lastCall as [string, Record<string, object>];
+    expect(key).toBe('kakeibo_plans');
+    expect(value['cycle:2026-09']).toMatchObject({ intent: 'ทำกับข้าวเอง', weeks: { '2026-09-25': 'งานเร่ง' } });
+    act(() => q<HTMLButtonElement>('[data-reflection-toggle]')!.click());
+    expect(q('[data-review]')!.textContent).toContain('ทำกับข้าวเอง');
+    expect(q('[data-week-notes]')!.textContent).toContain('งานเร่ง');
+  });
+
+  it('picking a category for the 4-way split moves its money there and keeps the total', async () => {
+    await mount(<KakeiboView />);
+    const panel = () => section('รายจ่าย 4 หมวด');
+    expect(panel().querySelector('[data-four="want"]')!.textContent).toContain('฿14,100.00');
+    act(() => panel().querySelector<HTMLButtonElement>('button')!.click());
+    await act(async () => { q<HTMLButtonElement>('button[aria-label="ช้อปปิ้ง: ไม่คาดคิด"]')!.click(); });
+    await flush();
+    expect(h.save).toHaveBeenLastCalledWith('kakeibo_four', { 'c-shop': 'unexpected' });
+    expect(panel().querySelector('[data-four="unexpected"]')!.textContent).toContain('฿14,100.00');
+    expect(panel().querySelector('[data-four="want"]')!.textContent).toContain('฿0.00');
+    expect(panel().textContent).toContain('฿22,100.00');
   });
 
 });
@@ -217,7 +296,10 @@ describe('KakeiboView — several months', () => {
     expect(rows.map((r) => r.textContent!.slice(0, 13))).toEqual(['cycle:2026-09', 'cycle:2026-08']);
     expect(rows[1].textContent).toContain('฿20,000.00');
     expect(rows[1].textContent).toContain('90%'); // 18,000 left of 20,000
-    expect(section('สรุปช่วงเวลา').textContent).toContain('฿45,000.00'); // 25,000 + 20,000 income
+    // the running cycle (Sep) stays out of the totals: its salary is in but most of its spending is not
+    expect(document.querySelector('tfoot tr')!.textContent).toContain('฿20,000.00');
+    expect(section('สรุปช่วงเวลา').textContent).toContain('เหลือ 90%');
+    expect(section('สรุปช่วงเวลา').textContent).toContain('ไม่นับ 1 รอบที่ยังไม่จบ');
     act(() => rows[1].querySelector('button')!.click());
     expect(h.setPeriod).toHaveBeenCalledWith('cycle:2026-08');
     h.transactions = h.transactions.slice(0, -2);
@@ -256,7 +338,11 @@ describe('MonthReflection', () => {
   };
   const blur = async (el: HTMLTextAreaElement) => { act(() => el.blur()); await flush(); await flush(); };
   const toggle = () => q<HTMLButtonElement>('[data-reflection-toggle]')!;
-  const mountOpen = async () => { await mount(<MonthReflection />); act(() => toggle().click()); };
+  const Card = () => {
+    const [all, update] = useJsonSetting('month_reflections', parseReflections);
+    return <MonthReflection all={all} update={update} />;
+  };
+  const mountOpen = async () => { await mount(<Card />); act(() => toggle().click()); };
 
   it('a failed save keeps what the user typed (the error says so)', async () => {
     await mountOpen();
@@ -272,6 +358,19 @@ describe('MonthReflection', () => {
     expect(q<HTMLTextAreaElement>('textarea')!.value).toBe('ค่ากินใช้น้อยดี');
     act(() => toggle().click()); // cannot fold away a failed save
     expect(q<HTMLTextAreaElement>('textarea')!.value).toBe('ค่ากินใช้น้อยดี');
+  });
+
+  it('typing the stored text back after a failed save clears the error', async () => {
+    await mountOpen();
+    h.save.mockRejectedValueOnce(new Error('offline'));
+    const box = q<HTMLTextAreaElement>('textarea')!;
+    setText(box, 'ใหม่');
+    await blur(box);
+    expect(q('#reflection-error')).not.toBeNull();
+    setText(box, '');
+    await blur(box);
+    expect(q('#reflection-error')).toBeNull();
+    expect(toggle().disabled).toBe(false);
   });
 
   it('a successful save stores the trimmed text under the period and keeps showing it', async () => {

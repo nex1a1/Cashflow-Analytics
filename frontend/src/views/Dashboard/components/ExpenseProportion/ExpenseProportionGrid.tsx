@@ -14,7 +14,7 @@ import {
 
 const EMPTY_CELL_KEYS = ['prop-empty-0', 'prop-empty-1', 'prop-empty-2', 'prop-empty-3'];
 
-/** ranked list columns; rows fill top to bottom, then the next column */
+/** ranked list columns; items fill left to right, then the next row */
 const CATEGORY_COLUMNS = 4;
 
 interface CategoryGridProps {
@@ -93,7 +93,7 @@ const CategoryGrid = React.memo<CategoryGridProps>((props) => {
       <ProportionStrip {...props} />
       <div
         // rows share the height the taller mode (50/30/20) sets, so the stacked views never leave a gap
-        className="flex-1 grid grid-flow-col gap-px bg-line"
+        className="flex-1 grid grid-flow-row gap-px bg-line"
         style={{ gridTemplateColumns: `repeat(${CATEGORY_COLUMNS}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${rows}, minmax(2rem, 1fr))` }}
       >
         {items.map((cat, idx) => (

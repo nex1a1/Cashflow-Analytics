@@ -15,6 +15,16 @@ import useToday from '@/hooks/useToday';
 
 const EMPTY_SET: Set<string> = new Set();
 
+/** Marks the hovered column's cells for CSS (`data-colhover`). Kept out of React state on purpose:
+ *  as state, every mouse move across the table re-rendered every row. The row half is `tr:hover`. */
+function highlightColumn(table: HTMLTableElement, col: string | undefined) {
+  if (table.dataset.hoverCol === col) return;
+  if (col) table.dataset.hoverCol = col; else delete table.dataset.hoverCol;
+  table.querySelectorAll<HTMLElement>('[data-col]').forEach((cell) => {
+    cell.toggleAttribute('data-colhover', cell.dataset.col === col);
+  });
+}
+
 export default function CashflowTable() {
   const { analytics, transactions = [], cashflowGroups = [], categories = [], showSkeleton, filterPeriod } =
     useDashboardContext();
@@ -43,9 +53,6 @@ export default function CashflowTable() {
 
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   const [hoveredGroup, setHoveredGroup] = useState<HoveredGroupState | null>(null);
-
-  const [hoveredCol, setHoveredCol] = useState<string | null>(null);
-  const [hoveredRow, setHoveredRow] = useState<string | null>(null);
 
   const [excludedMonths, setExcludedMonths] = useState<Set<string>>(new Set());
   const [excludedGroups, setExcludedGroups] = useState<Set<string>>(new Set());
@@ -229,7 +236,6 @@ export default function CashflowTable() {
     activeIncomeGroups, activeExpenseGroups, expandedGroups, toggleGroup,
     getActiveCatsForGroup, analytics, thinBorder, boundaryBorder, boxBorder,
     handleMouseEnter, handleCategoryMouseEnter, handleMouseLeave,
-    hoveredCol, setHoveredCol,
     excludedMonths: effectiveExcludedMonths, toggleMonth,
     excludedGroups, toggleGroupExclusion,
     excludedCategories, toggleCategoryExclusion,
@@ -258,15 +264,17 @@ export default function CashflowTable() {
             <div className="h-40 w-full rounded-none animate-pulse bg-surface-elevated/40" />
           </div>
         ) : (
-          <table className="w-full min-w-full text-right text-[13px] whitespace-nowrap border-separate border-spacing-0">
+          <table
+            onMouseOver={(e) => highlightColumn(e.currentTarget, (e.target as Element).closest<HTMLElement>('[data-col]')?.dataset.col)}
+            onMouseLeave={(e) => highlightColumn(e.currentTarget, undefined)}
+            className="w-full min-w-full text-right text-[13px] whitespace-nowrap border-separate border-spacing-0"
+          >
             <CashflowTableHeader {...segmentProps} />
             <tbody className="divide-y divide-line/40">
               {(analytics.sortedCashflow as MonthRow[]).map((row: MonthRow) => (
                 <CashflowTableRow
                   key={row.monthStr}
                   row={row}
-                  isRowHovered={hoveredRow === row.monthStr}
-                  setHoveredRow={setHoveredRow}
                   isExcluded={excludedMonths.has(row.monthStr)}
                   isPartial={partialKeys.has(row.monthStr)}
                   isCurrent={row.monthStr === currentKey}

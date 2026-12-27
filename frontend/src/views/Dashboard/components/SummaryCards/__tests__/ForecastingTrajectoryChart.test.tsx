@@ -13,8 +13,8 @@ globalThis.ResizeObserver = class {
   disconnect() { ro.disconnect(); }
 } as unknown as typeof ResizeObserver;
 
-// Geometry of the chart at its default 800-unit width: plot runs x 54 → 664, y 20 → 176.
-const PAD_L = 54, PLOT_W = 610, BASE = 176;
+// Geometry of the chart at its default 800-unit width: plot runs x 54 → 664, y 20 → 210.
+const PAD_L = 54, PLOT_W = 610, BASE = 210;
 const dayX = (d: number, days = 30) => PAD_L + (d / days) * PLOT_W;
 
 const SERIES = [1000, 1000, 2500, 3000, 3000, 4000, 5000, 5200, 6000, 7000];
@@ -56,8 +56,8 @@ describe('ForecastingTrajectoryChart: 20% target line', () => {
     expect(texts()).toContain('เป้าเหลือ 20% ฿24,000.00');
     expect(container.textContent).toContain('เส้นเป้าเหลือ 20%');
     const line = container.querySelector('line[data-target]')!;
-    // maxY = 30000 * 1.12 = 33600, plot height 156 → 24000 sits at 176 - (24000 / 33600) * 156
-    expect(Number(line.getAttribute('y1'))).toBeCloseTo(BASE - (24000 / 33600) * 156);
+    // maxY = 30000 * 1.12 = 33600, plot height 190 → 24000 sits at 210 - (24000 / 33600) * 190
+    expect(Number(line.getAttribute('y1'))).toBeCloseTo(BASE - (24000 / 33600) * 190);
   });
 
   it('no income, no target: nothing to draw', () => {
@@ -68,6 +68,14 @@ describe('ForecastingTrajectoryChart: 20% target line', () => {
 });
 
 describe('ForecastingTrajectoryChart', () => {
+  it('draws the tried-out daily amount to its own month end, and nothing when none is tried', () => {
+    mount();
+    expect(container.querySelector('[data-trial]')).toBeNull();
+    act(() => root!.unmount());
+    mount({ trialExpense: 24000 } as Partial<Props>);
+    expect(Number(container.querySelector('[data-trial] circle')!.getAttribute('cy'))).toBeCloseTo(BASE - (24000 / 33600) * 190);
+  });
+
   it('labels spend to date, the month-end projection and the ceiling, with quarter marks of the ceiling on the axis', () => {
     mount();
     const all = texts();

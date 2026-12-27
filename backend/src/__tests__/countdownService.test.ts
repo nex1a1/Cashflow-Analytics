@@ -17,7 +17,7 @@ describe('countdown events', () => {
 
   it('saves, edits and reads back an event with pinned as a boolean', () => {
     countdownService.upsert(countdownEventSchema.parse({ id: ID, title: ' ต่อประกันรถ ', date: '2027-03-15', repeat: 'yearly', color: '#3B82F6', pinned: true }));
-    expect(row()).toEqual({ id: ID, title: 'ต่อประกันรถ', date: '2027-03-15', repeat: 'yearly', icon: null, color: '#3B82F6', note: null, pinned: true, everyMonths: null });
+    expect(row()).toEqual({ id: ID, title: 'ต่อประกันรถ', date: '2027-03-15', repeat: 'yearly', icon: null, color: '#3B82F6', note: null, pinned: true, everyMonths: null, endDate: null, doneThrough: null, isTask: false });
     countdownService.upsert(countdownEventSchema.parse({ id: ID, title: 'ต่อประกันรถ', date: '2027-03-16', repeat: 'none', note: 'กรมธรรม์ 123' }));
     expect(row()).toMatchObject({ date: '2027-03-16', repeat: 'none', note: 'กรมธรรม์ 123', color: null, pinned: false });
   });
@@ -40,15 +40,28 @@ describe('countdown events', () => {
     }
   });
 
-  it('adds every_months to an older table without touching its rows', () => {
+  it('saves a range, clears it again, and rejects ranges that make no sense', () => {
+    const tax = { id: ID, title: 'ยื่นภาษี', date: '2027-01-01', repeat: 'yearly' };
+    countdownService.upsert(countdownEventSchema.parse({ ...tax, endDate: '2027-04-08', doneThrough: '2027-04-08', isTask: true }));
+    expect(row()).toMatchObject({ date: '2027-01-01', endDate: '2027-04-08', repeat: 'yearly', doneThrough: '2027-04-08', isTask: true });
+    countdownService.upsert(countdownEventSchema.parse({ ...tax, endDate: null }));
+    expect(row()).toMatchObject({ endDate: null, doneThrough: null });
+    for (const bad of [
+      { endDate: '2027-01-01' }, { endDate: '2026-12-31' }, { endDate: '2027-02-30' }, { endDate: '2028-01-01' },
+      { endDate: '2027-01-05', repeat: 'monthly' }, { endDate: '2027-01-05', repeat: 'none', everyMonths: 6 },
+    ]) expect(countdownEventSchema.safeParse({ ...tax, ...bad }).success).toBe(false);
+    expect(countdownEventSchema.safeParse({ ...tax, repeat: 'none', endDate: '2029-01-01' }).success).toBe(true);
+  });
+
+  it('adds the newer columns to an older table without touching its rows', () => {
     const old = new Database(':memory:');
     old.exec(`CREATE TABLE countdown_events (id TEXT PRIMARY KEY, title TEXT NOT NULL, date TEXT NOT NULL,
       repeat TEXT NOT NULL DEFAULT 'none', icon TEXT, color TEXT, note TEXT, pinned INTEGER NOT NULL DEFAULT 0, created_at TEXT) STRICT;
       INSERT INTO countdown_events (id, title, date, repeat, color, pinned) VALUES ('a', 'วันเกิด', '2027-03-18', 'yearly', '#D7A2EB', 1);`);
     ensureCountdownSchema(old);
     ensureCountdownSchema(old); // runs on every start
-    expect(old.prepare('SELECT id, title, date, repeat, color, pinned, every_months FROM countdown_events').all())
-      .toEqual([{ id: 'a', title: 'วันเกิด', date: '2027-03-18', repeat: 'yearly', color: '#D7A2EB', pinned: 1, every_months: null }]);
+    expect(old.prepare('SELECT id, title, date, repeat, color, pinned, every_months, end_date, done_through, is_task FROM countdown_events').all())
+      .toEqual([{ id: 'a', title: 'วันเกิด', date: '2027-03-18', repeat: 'yearly', color: '#D7A2EB', pinned: 1, every_months: null, end_date: null, done_through: null, is_task: 0 }]);
     old.close();
   });
 

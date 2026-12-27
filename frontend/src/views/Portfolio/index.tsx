@@ -6,8 +6,9 @@ import { formatMoney } from '@/utils/formatters';
 import PortfolioSummary from './PortfolioSummary';
 import AssetRow from './AssetRow';
 import AssetsModal from './AssetsModal';
-import { AssetSort, AssetSortKey, describePriceAge, formatSignedPct, plColor, sortAssets } from '@/utils/portfolioHelpers';
+import { AssetSort, AssetSortKey, formatSignedPct, plColor, sortAssets } from '@/utils/portfolioHelpers';
 import { assetColorMap, buildAllocation } from './portfolioCharts';
+import usePriceAge from '@/hooks/usePriceAge';
 import { tc } from '@/constants/theme';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
 
@@ -56,11 +57,12 @@ const PortfolioView = memo(function PortfolioView() {
     return sortAssets(shown, sort, weights);
   }, [portfolio, hideInactive, sort, weights]);
 
+  const age = usePriceAge(portfolio?.totals.oldestPriceAt ?? null, portfolio?.totals.oldestCheckedAt ?? null);
+
   if (!portfolio) {
     return <p className="py-20 text-center text-sm text-ink-muted">กำลังโหลดพอร์ต…</p>;
   }
 
-  const age = describePriceAge(portfolio.totals.oldestPriceAt, undefined, portfolio.totals.oldestCheckedAt);
   const offline = priceStatus === 'offline' || priceStatus === 'partial';
   const failedNames = portfolio.assets.filter(a => failedPrices[a.id]).map(a => a.name);
   const { totals } = portfolio;

@@ -14,7 +14,7 @@ const mount = (props: Partial<Parameters<typeof SpendingCalendar>[0]> = {}) => {
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
-  act(() => root!.render(<SpendingCalendar rows={[]} period="2026-10" dayTypes={{}} dayTypeConfig={[WORK, HOL, OT]} {...props} />));
+  act(() => root!.render(<SpendingCalendar rows={[]} period="2026-10" dayTypes={{}} dayTypeConfig={[WORK, HOL, OT]} onSelectDate={() => {}} {...props} />));
 };
 const day = (iso: string) => container!.querySelector<HTMLElement>(`[data-day="${iso}"]`)!;
 const card = () => document.querySelector<HTMLElement>('[data-hover-card]');
@@ -46,6 +46,20 @@ describe('SpendingCalendar — hover card', () => {
     expect(card()!.querySelector('ul')).toBeNull();
     act(() => { day('2026-10-03').closest('[role="row"]')!.parentElement!.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body })); });
     expect(card()).toBeNull();
+  });
+
+  it('a day opens on click; arrow keys walk the days from one Tab stop', () => {
+    const onSelectDate = vi.fn();
+    mount({ onSelectDate });
+    act(() => day('2026-10-02').click());
+    expect(onSelectDate).toHaveBeenCalledWith('2026-10-02');
+    expect([...container!.querySelectorAll<HTMLElement>('[data-day][tabindex="0"]')].map((el) => el.dataset.day)).toEqual(['2026-10-14']); // today
+    const press = (key: string) => act(() => { document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })); });
+    act(() => day('2026-10-14').focus());
+    press('ArrowDown');
+    expect((document.activeElement as HTMLElement).dataset.day).toBe('2026-10-21');
+    press('ArrowLeft');
+    expect((document.activeElement as HTMLElement).dataset.day).toBe('2026-10-20');
   });
 
 });

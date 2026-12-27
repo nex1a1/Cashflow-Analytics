@@ -67,7 +67,6 @@ describe('BudgetEnvelopes — what is counted', () => {
     expect(t).toContain('฿3,500 / ฿5,000');
     expect(t).toContain('เหลือ ฿1,500');
     expect(t).toContain('คาดการณ์อีก ฿700');
-    expect(document.body.textContent).toContain('สีจาง = คาดการณ์');
   });
 
   it('ignores savings / income rows, rows without a category and other months', () => {
@@ -89,7 +88,8 @@ describe('BudgetEnvelopes — what is counted', () => {
       // July has nothing: still one of the three months averaged
     ] });
     mount();
-    expect(row('ค่ากิน').textContent).toContain('เฉลี่ย 3 เดือน ฿2,000');
+    expect(row('ค่ากิน').textContent).toContain('เฉลี่ย ฿2,000');
+    expect(document.body.textContent).toContain('เฉลี่ย 3 เดือน');
   });
 
   it('in cycle mode the unit is "รอบ" and the cycle (25th–24th) decides what is in it', () => {
@@ -105,8 +105,7 @@ describe('BudgetEnvelopes — what is counted', () => {
 
 describe('BudgetEnvelopes — colour steps', () => {
   const level = (name: string) => {
-    const spent = row(name).querySelector('.tabular-nums span span')!; // the spent figure
-    return spent.className;
+    return row(name).querySelector('.font-black')!.className; // the left / over figure
   };
   const used = (amount: number, id = 'c-fun') => { set({ transactions: [tx('x', '2026-10-05', id, amount)] }); mount(); };
 

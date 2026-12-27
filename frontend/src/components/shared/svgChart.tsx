@@ -96,7 +96,7 @@ export function DayAxis({ f, today, live = true }: { f: DayFrame; today: number;
       {xEnd - xToday > 100 && <MonoText x={xEnd} y={baseY + 12} fill={tc('ink-muted')} textAnchor="end">วัน {totalDays}</MonoText>}
       {ticks.map(d => {
         const x = getX(d);
-        if (x < padL + 16 || x > xEnd - 16) return null;
+        if (x < padL + 16 || x > xEnd - (xEnd - xToday > 100 ? 48 : 16)) return null; // "วัน N" of the last day is right-aligned there
         if (Math.abs(x - xToday) < 60) return null; // "วัน N (วันนี้)" is ~95px wide, centered on today
         return (
           <g key={d}>

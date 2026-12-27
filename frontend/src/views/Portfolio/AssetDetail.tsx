@@ -3,8 +3,9 @@ import { AlertTriangle, Pencil } from 'lucide-react';
 import { PortfolioAsset } from '@/types';
 import FieldError from '@/components/shared/FieldError';
 import { formatMoney, formatThaiDateShort } from '@/utils/formatters';
-import { describeHolding, describePriceAge, formatUnits, holdingSpan, plColor, summarizeTrades } from '@/utils/portfolioHelpers';
+import { describeHolding, formatUnits, holdingSpan, plColor, summarizeTrades } from '@/utils/portfolioHelpers';
 import useToday from '@/hooks/useToday';
+import usePriceAge from '@/hooks/usePriceAge';
 
 interface AssetDetailProps {
   asset: PortfolioAsset;
@@ -33,7 +34,7 @@ export default function AssetDetail({ asset, unit, onSetPrice, onEdit }: AssetDe
   const [priceError, setPriceError] = useState<string | null>(null);
   const sum = useMemo(() => summarizeTrades(asset.trades), [asset.trades]);
   const history = useMemo(() => [...sum.rows].reverse(), [sum.rows]);
-  const age = describePriceAge(asset.priceAt, undefined, asset.priceCheckedAt);
+  const age = usePriceAge(asset.priceAt, asset.priceCheckedAt);
   const held = asset.units > 0;
   const span = holdingSpan(sum.rows);
   const soldOn = held ? null : span?.to ?? sum.rows.at(-1)?.date ?? null; // ขายหมดแล้ว = นับถึงวันที่ขาย ไม่ใช่ถึงวันนี้

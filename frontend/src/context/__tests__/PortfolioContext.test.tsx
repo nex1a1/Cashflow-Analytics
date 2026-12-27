@@ -187,6 +187,51 @@ describe('PortfolioContext loading and refreshing', () => {
   });
 });
 
+describe('PortfolioContext left open', () => {
+  const HOUR = 3_600_000;
+  const visible = vi.spyOn(document, 'visibilityState', 'get');
+  const refreshes = () => api.portfolioService.refreshPrices.mock.calls.length;
+  const pass = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+  beforeEach(() => {
+    vi.useFakeTimers();
+    visible.mockReturnValue('visible');
+    api.portfolioService.refreshPrices.mockResolvedValue({ results: [] });
+  });
+  afterEach(() => { vi.useRealTimers(); visible.mockReturnValue('visible'); });
+  const open = async () => {
+    const wrapper = ({ children }: { children: React.ReactNode }) => <PortfolioProvider>{children}</PortfolioProvider>;
+    const h = renderHook(() => usePortfolio(), wrapper);
+    await pass(0);
+    return h;
+  };
+
+  it('fetches prices again once an hour, and stops after unmount', async () => {
+    const h = await open();
+    await pass(HOUR - 1);
+    expect(refreshes()).toBe(1);
+    await pass(1);
+    expect(refreshes()).toBe(2);
+    await pass(HOUR);
+    expect(refreshes()).toBe(3);
+    h.unmount();
+    await pass(2 * HOUR);
+    expect(refreshes()).toBe(3);
+  });
+
+  it('a hidden tab waits, then fetches as soon as it is shown; switching back and forth does not refetch', async () => {
+    const h = await open();
+    visible.mockReturnValue('hidden');
+    await pass(5 * HOUR);
+    expect(refreshes()).toBe(1);
+    visible.mockReturnValue('visible');
+    const show = () => act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+    await show();
+    await show();
+    expect(refreshes()).toBe(2);
+    h.unmount();
+  });
+});
+
 describe('PortfolioContext saving assets', () => {
   const calls = (fn: { mock: { calls: unknown[] } }) => fn.mock.calls.length;
   const loaded = { assets: [{ id: 'a1', kind: 'us_stock', symbol: 'AAPL' }, { id: 'a2', kind: 'gold_bar', symbol: null }] };

@@ -17,6 +17,13 @@ const activeOn = (rule: FixedRule, key: string, date: string) => {
   return !end || date < end;
 };
 
+/** กฎ Fix Cost ตามที่เป็นอยู่ ณ วันที่ date ใช้กับทุกช่วงเหมือนกัน (ไม่มี until) — เทียบสองช่วงต้องใช้กฎเดียว
+ *  ไม่งั้นรายการที่เพิ่งเอาออกจาก Fix Cost จะดูเหมือน "ช่วงก่อนไม่มี" */
+export const fixedRuleAt = (rule: FixedRule, date: string): FixedRule => ({
+  categoryIds: new Set([...rule.categoryIds].filter((k) => activeOn(rule, k, date))),
+  itemKeys: new Set([...rule.itemKeys].filter((k) => activeOn(rule, k, date))),
+});
+
 /** 'category' = ทั้งหมวดเป็น Fix Cost, 'item' = เฉพาะรายการนี้, null = ไม่ใช่.
  *  เฉพาะแถว NEED — Fix Cost คือ NEED ที่จ่ายประจำ; แถว WANT ในหมวดเดียวกันยังเป็น WANT */
 export const fixedMatch = (r: KakeiboRow, rule: FixedRule): 'category' | 'item' | null => {
@@ -37,6 +44,9 @@ export const findRentGroupId = (groups: readonly { id: string; name: string }[])
 
 /** เป้าเงินเหลือ (satang) = รายรับ × BUDGET_RULES.surplus.min % */
 export const surplusGoal = (income: number): number => Math.round((income * BUDGET_RULES.surplus.min) / 100);
+
+/** เป้าเงินเหลือที่ใช้จริง: ที่ผู้ใช้ตั้งเองของช่วงนั้น (own) ไม่งั้นตาม % ของรายรับ */
+export const goalOr = (income: number, own?: number): number => own ?? surplusGoal(income);
 
 export type GoalVerdict = 'met' | 'short' | 'deficit';
 export interface GoalResult { verdict: GoalVerdict; /** เงินเหลือ ÷ รายรับ, ปัดเป็น % */ pct: number; /** satang เหนือเป้า (met) หรือต่ำกว่าเป้า (short); deficit = ยอดขาด */ diff: number }
@@ -72,8 +82,6 @@ export interface KakeiboSummary {
   fixed: number;
   /** income − expense */
   left: number;
-  /** ใช้ได้อีกเท่าไรก่อนเงินเหลือต่ำกว่าเป้า (ติดลบ = เลยเป้าแล้ว) */
-  spendable: number;
   weeks: KakeiboWeek[];
 }
 
@@ -124,7 +132,57 @@ export function summarizeKakeibo(rows: KakeiboRow[], period: string, fixed: Fixe
   const expense = need + want;
   const goal = surplusGoal(income);
   const left = income - expense;
-  return { ...range, income, goal, need, want, invested, expense, fixed: fixedSum, left, spendable: left - goal, weeks };
+  return { ...range, income, goal, need, want, invested, expense, fixed: fixedSum, left, weeks };
+}
+
+/** อยู่ในช่วงทบทวนไหม: 5 วันสุดท้ายของเดือน/รอบ ถึง 7 วันหลังจบ */
+export const isReviewTime = (end: string, today: string): boolean => {
+  const daysLeft = (toUtc(end) - toUtc(today)) / DAY;
+  return daysLeft <= 4 && daysLeft >= -7;
+};
+
+/** 4 หมวดของ Kakeibo ต้นตำรับ: จำเป็น · อยากได้ · เรียนรู้/วัฒนธรรม · ไม่คาดคิด */
+export const FOUR_KINDS = ['need', 'want', 'culture', 'unexpected'] as const;
+export type FourKind = (typeof FOUR_KINDS)[number];
+
+/** รายจ่ายทั้งช่วง (รวม Fix Cost) แบ่ง 4 หมวด: หมวดที่ผู้ใช้เลือกไว้ (kindOf) มาก่อน ที่เหลือตาม NEED/WANT ของแถว; รวมกัน = expense */
+export function fourSplit(rows: KakeiboRow[], range: { start: string; end: string }, kindOf: Readonly<Record<string, FourKind>>): { totals: Record<FourKind, number>; byCategory: Map<string, number> } {
+  const totals: Record<FourKind, number> = { need: 0, want: 0, culture: 0, unexpected: 0 };
+  const byCategory = new Map<string, number>();
+  for (const r of rows) {
+    if (r.group_type !== 'expense' || r.date < range.start || r.date > range.end) continue;
+    const satang = Math.round(r.amount * 100);
+    const id = r.category_id ?? '';
+    totals[kindOf[id] ?? (r.allocation_type === 'need' ? 'need' : 'want')] += satang;
+    byCategory.set(id, (byCategory.get(id) ?? 0) + satang);
+  }
+  return { totals, byCategory };
+}
+
+/** งบใช้จ่ายผันแปรของทั้งช่วง = รายรับ − Fix Cost − เป้าเงินเหลือ จากรายรับที่เข้าแล้วเท่านั้น
+ *  (โบนัสที่ลงล่วงหน้าไม่ทำให้งบของสัปดาห์ก่อน ๆ พอง); ยังไม่มีรายรับเข้าเลย = ใช้รายรับตามแผน */
+export function spendingPool(plan: KakeiboSummary, actual: KakeiboSummary, ownGoal?: number): number {
+  const income = incomeInHand(plan, actual);
+  return income - plan.fixed - goalOr(income, ownGoal);
+}
+
+/** รายรับที่ใช้ตัดสิน: ที่เข้าแล้ว; ยังไม่มีเข้าเลย = ตามแผน */
+export const incomeInHand = (plan: KakeiboSummary, actual: KakeiboSummary): number => (actual.income > 0 ? actual.income : plan.income);
+
+/** คำตัดสินของเดือน/รอบ: รายรับที่เข้าแล้ว − รายจ่ายทั้งช่วง เทียบเป้า (หัวกระดาษและการ์ดทบทวนใช้ตัวเดียวกัน) */
+export function periodResult(plan: KakeiboSummary, actual: KakeiboSummary, ownGoal?: number): { income: number; left: number; goal: number; result: GoalResult | null } {
+  const income = incomeInHand(plan, actual);
+  const left = income - plan.expense;
+  const goal = goalOr(income, ownGoal);
+  return { income, left, goal, result: goalResult(income, left, goal) };
+}
+
+/** ใช้ได้อีกเท่าไรโดยยังถึงเป้าเงินเหลือ: หักรายจ่ายทั้งช่วงแล้ว รวมที่ลงล่วงหน้า (ติดลบ = เลยเป้า) + เฉลี่ยต่อวันที่เหลือ นับวันนี้ด้วย */
+export function safeToSpend(plan: KakeiboSummary, actual: KakeiboSummary, today: string, ownGoal?: number): { amount: number; daysLeft: number; perDay: number } {
+  const amount = spendingPool(plan, actual, ownGoal) - (plan.expense - plan.fixed);
+  const from = today > plan.start ? today : plan.start;
+  const daysLeft = Math.max(0, (toUtc(plan.end) - toUtc(from)) / DAY + 1);
+  return { amount, daysLeft, perDay: daysLeft > 0 ? Math.floor(Math.max(0, amount) / daysLeft) : 0 };
 }
 
 export type PlanSection = 'income' | 'fixed' | 'need' | 'want' | 'invest';

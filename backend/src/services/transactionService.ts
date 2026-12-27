@@ -2,6 +2,7 @@ import db from '../config/db';
 import crypto from 'node:crypto';
 import { ApiError } from '../middleware/ApiError';
 import { log } from '../utils/logger';
+import assetService from './assetService';
 import { createCategorySuggester } from './categorySuggestion';
 import { describeRow, ROW_COLUMNS, ROW_JOINS, type TransactionRow } from './transactionRows';
 import { normalizeDate, resolveAllocationType, resolveTrade, type CategoryGroup, type TransactionInput } from './transactionRules';
@@ -109,6 +110,8 @@ class TransactionService {
     };
     const assetExists = (id: string) => assetStmt.get(id) !== undefined;
 
+    const wasTrade = db.prepare('SELECT 1 FROM transactions WHERE id = ? AND asset_id IS NOT NULL');
+    let touchesTrades = false;
     const lines: string[] = [];
     const transactionAction = db.transaction((txs: TransactionInput[]) => {
       for (const tx of txs) {
@@ -118,6 +121,7 @@ class TransactionService {
         const allocationType = resolveAllocationType(group, tx.allocation_type);
         const trade = resolveTrade(tx, group, assetExists);
 
+        if (trade.assetId || (tx.id && wasTrade.get(tx.id))) touchesTrades = true;
         stmt.run(
           tx.id || crypto.randomUUID(),
           date,
@@ -142,16 +146,30 @@ class TransactionService {
     // Logged only after the batch committed, so a rejected batch prints nothing but its API error line.
     for (const line of lines) log.info('db', `บันทึก ${line}`);
     if (transactions.length > lines.length) log.info('db', `บันทึก … อีก ${transactions.length - lines.length} รายการ (รวม ${transactions.length})`);
+    if (touchesTrades) this.refreshPortfolioSnapshot();
+  }
+
+  /**
+   * Today's recorded portfolio value must follow today's trades, or the chart keeps a value without them for that day.
+   * The write has already committed, so a failure here must not turn into a failed save.
+   */
+  private refreshPortfolioSnapshot(): void {
+    try {
+      assetService.recordSnapshot();
+    } catch (e) {
+      log.warn('price', 'บันทึกรายการแล้ว แต่จดมูลค่าพอร์ตวันนี้ไม่สำเร็จ:', e);
+    }
   }
 
   delete(id: string) {
     const row = db.prepare(`
-      SELECT t.date, t.description, t.amount, t.allocation_type, t.units, t.trade_side, c.name AS category
+      SELECT t.date, t.description, t.amount, t.allocation_type, t.units, t.trade_side, t.asset_id, c.name AS category
       FROM transactions t LEFT JOIN categories c ON c.id = t.category_id
       WHERE t.id = ? AND t.is_deleted = 0
-    `).get(id) as Parameters<typeof describeRow>[0] | undefined;
+    `).get(id) as (Parameters<typeof describeRow>[0] & { asset_id: string | null }) | undefined;
     const result = db.prepare('UPDATE transactions SET is_deleted = 1, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(id);
     if (row) log.info('db', `ลบ ${describeRow(row)}`);
+    if (row?.asset_id) this.refreshPortfolioSnapshot();
     return result;
   }
 
@@ -164,11 +182,14 @@ class TransactionService {
     const startDate = `${yearStr}-${monthStr.padStart(2, '0')}-01`;
     const endDate = `${nextYear}-${String(nextMonth).padStart(2, '0')}-01`;
 
+    const hadTrades = db.prepare('SELECT 1 FROM transactions WHERE date >= ? AND date < ? AND is_deleted = 0 AND asset_id IS NOT NULL LIMIT 1')
+      .get(startDate, endDate) !== undefined;
     const result = db.prepare('UPDATE transactions SET is_deleted = 1, updated_at = CURRENT_TIMESTAMP WHERE date >= ? AND date < ? AND is_deleted = 0')
       .run(startDate, endDate);
 
     // One line (architecture rule 28); the rows can be undone from the frontend's snapshot.
     log.info('db', `ลบทั้งเดือน ${isoMonth}: ${result.changes} รายการ`);
+    if (hadTrades) this.refreshPortfolioSnapshot();
     return result;
   }
 

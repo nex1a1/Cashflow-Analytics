@@ -12,8 +12,6 @@ import { MonthRow, RowProps } from './types';
 export const CashflowTableRow = React.memo(({
   row, activeIncomeGroups, activeExpenseGroups, expandedGroups,
   getActiveCatsForGroup, analytics, thinBorder, boundaryBorder, boxBorder,
-  hoveredCol, setHoveredCol,
-  isRowHovered, setHoveredRow,
   isExcluded, isPartial, isCurrent = false, isCycleMode, excludedMonths, toggleMonth,
   excludedGroups, excludedCategories, categories,
   filteredCatMap = {}, filteredGroupMap = {},
@@ -42,15 +40,9 @@ export const CashflowTableRow = React.memo(({
     [activeExpenseGroups, prevMonth, adjustedTotalParams],
   );
 
-  const isMonthHovered = hoveredCol === 'month';
-  let monthCellBg = 'text-neutral-200 bg-canvas group-hover:bg-surface-hover';
-  if (isExcluded) {
-    monthCellBg = 'text-neutral-400 bg-canvas line-through decoration-neutral-600';
-  } else if (isMonthHovered) {
-    monthCellBg = 'text-white bg-surface-hover';
-  } else if (isRowHovered) {
-    monthCellBg = 'text-neutral-200 bg-surface-hover';
-  }
+  const monthCellBg = isExcluded
+    ? 'text-neutral-400 bg-canvas line-through decoration-neutral-600'
+    : 'text-neutral-200 bg-canvas group-hover:bg-surface-hover data-colhover:bg-surface-hover data-colhover:text-white';
 
   const groupCells = (groups: typeof activeIncomeGroups, isIncome: boolean) => groups.map((g, idx) => (
     <CashflowTableGroupCells
@@ -68,9 +60,6 @@ export const CashflowTableRow = React.memo(({
       filteredGroupMap={filteredGroupMap}
       filteredCatMap={filteredCatMap}
       analytics={analytics}
-      hoveredCol={hoveredCol}
-      setHoveredCol={setHoveredCol}
-      isRowHovered={isRowHovered}
       thinBorder={thinBorder}
       boundaryBorder={boundaryBorder}
       boxBorder={boxBorder}
@@ -90,16 +79,13 @@ export const CashflowTableRow = React.memo(({
 
   return (
     <tr
-      onMouseEnter={() => setHoveredRow(row.monthStr)}
-      onMouseLeave={() => setHoveredRow(null)}
-      className={`group hover:bg-surface-elevated/10 transition-colors ${isPartial ? 'opacity-40' : ''}`}
+      className={`group hover:bg-surface-elevated/10 ${isPartial ? 'opacity-40' : ''}`}
       title={isPartial ? `${isCycleMode ? 'รอบไม่เต็ม' : 'เดือนที่ยังไม่ถึง'} — ไม่นำไปรวมในยอดรวมและการเทียบช่วงก่อนหน้า` : undefined}
     >
       {/* Fix #9: เพิ่ม EyeOff icon บอก state ที่ถูก exclude + cursor hint */}
       <td
-        onMouseEnter={() => setHoveredCol('month')}
-        onMouseLeave={() => setHoveredCol(null)}
-        className={`p-0 font-bold text-center sticky left-0 z-10 border-l border-r border-b ${thinBorder} shadow-[4px_0_8px_-4px_rgb(0_0_0/calc(0.15*var(--shadow-k)))] transition-colors ${MONTH_COL_CLS} ${monthCellBg}`}
+        data-col="month"
+        className={`p-0 font-bold text-center sticky left-0 z-10 border-l border-r border-b ${thinBorder} shadow-[4px_0_8px_-4px_rgb(0_0_0/calc(0.15*var(--shadow-k)))] ${MONTH_COL_CLS} ${monthCellBg}`}
       >
         <button
           type="button"
@@ -127,9 +113,6 @@ export const CashflowTableRow = React.memo(({
         currentAdjustedExpense={currentAdjustedExpense}
         prevAdjustedExpense={prevAdjustedExpense}
         isExcluded={isExcluded}
-        isRowHovered={isRowHovered}
-        hoveredCol={hoveredCol}
-        setHoveredCol={setHoveredCol}
         thinBorder={thinBorder}
       />
     </tr>

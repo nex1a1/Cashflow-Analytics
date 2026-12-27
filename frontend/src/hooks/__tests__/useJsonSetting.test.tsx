@@ -40,6 +40,24 @@ describe('useJsonSetting', () => {
     expect(result.current[0]).toEqual([]);
   });
 
+  it('two quick edits: when the first save fails only that edit is undone, and the second is saved without it', async () => {
+    api.getAll.mockResolvedValue({ k: ['old'] });
+    let failFirst!: () => void;
+    api.save.mockImplementationOnce(() => new Promise((_, reject) => { failFirst = () => reject(new Error('offline')); }));
+    const { default: useJsonSetting } = await import('../useJsonSetting');
+    const { result } = renderHook(() => useJsonSetting('k', parse));
+    await flush();
+
+    let a!: Promise<boolean>, b!: Promise<boolean>;
+    await act(async () => { a = result.current[1]((cur) => [...cur, 'a']); b = result.current[1]((cur) => [...cur, 'b']); });
+    expect(result.current[0]).toEqual(['old', 'a', 'b']); // both show at once
+    expect(api.save).toHaveBeenCalledTimes(1); // one request at a time, in order
+    await act(async () => { failFirst(); await a; await b; });
+    expect([await a, await b]).toEqual([false, true]);
+    expect(api.save).toHaveBeenLastCalledWith('k', ['old', 'b']);
+    expect(result.current[0]).toEqual(['old', 'b']);
+  });
+
   it('hooks mounted together share one settings request', async () => {
     api.getAll.mockResolvedValue({ a: ['1'], b: ['2'] });
     const { default: useJsonSetting } = await import('../useJsonSetting');

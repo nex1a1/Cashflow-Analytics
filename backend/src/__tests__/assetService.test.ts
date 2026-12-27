@@ -118,6 +118,35 @@ describe('investment ledger (savings group + assets)', () => {
     expect(totals.marketValue).toBeGreaterThanOrEqual(1280);
   });
 
+  it('ซื้อ/แก้/ลบหลังจดมูลค่าไปแล้ว → มูลค่าที่จดของวันนี้ตามทัน (ไม่งั้นกราฟวันนั้นค้างเป็นขาดทุนปลอม)', () => {
+    const recorded = () => assetService.getPortfolio().history.at(-1)!;
+    assetService.setManualPrice(A, 320);
+    const base = recorded();
+    const buy = { id: 'test-inv-snap', date: '2099-05-20', amount: 600, category_id: C };
+    transactionService.upsertMany([{ ...buy, asset_id: A, units: 2 }]);
+    expect(recorded().marketValue).toBeCloseTo(base.marketValue + 640, 2);
+    expect(recorded().cost).toBeCloseTo(base.cost + 600, 2);
+    transactionService.upsertMany([buy]); // ปลดออกจากสินทรัพย์ = ไม่ใช่รายการซื้อแล้ว
+    expect(recorded().marketValue).toBeCloseTo(base.marketValue, 2);
+    transactionService.upsertMany([{ ...buy, asset_id: A, units: 2 }]);
+    transactionService.delete(buy.id);
+    expect(recorded().marketValue).toBeCloseTo(base.marketValue, 2);
+    transactionService.upsertMany([{ ...buy, date: '2099-07-20', asset_id: A, units: 2 }]);
+    transactionService.deleteByMonth('2099-07');
+    expect(recorded().marketValue).toBeCloseTo(base.marketValue, 2);
+  });
+
+  it('จดมูลค่าไม่สำเร็จ ไม่ทำให้การบันทึกรายการล้ม · รายจ่ายทั่วไปไม่จดใหม่', () => {
+    const spy = vi.spyOn(assetService, 'recordSnapshot').mockImplementation(() => { throw new Error('boom'); });
+    try {
+      transactionService.upsertMany([{ id: 'test-inv-exp', date: '2099-05-21', amount: 10, category_id: EXPENSE_C }]);
+      expect(spy).not.toHaveBeenCalled();
+      expect(() => transactionService.upsertMany([{ id: 'test-inv-snap2', date: '2099-05-21', amount: 10, category_id: C, asset_id: A, units: 1 }])).not.toThrow();
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally { spy.mockRestore(); }
+    transactionService.delete('test-inv-snap2');
+  });
+
   it('DB ปฏิเสธแถวซื้อขายที่ไม่สอดคล้องแม้ข้าม service (หน่วยลอย, หน่วยติดลบ, ขายนอกกลุ่มลงทุน/ออม)', () => {
     const ins = db.prepare('INSERT INTO transactions (id, date, amount, category_id, asset_id, units, trade_side) VALUES (?, ?, ?, ?, ?, ?, ?)');
     expect(() => ins.run('test-inv-t1', '2099-06-01', 100, C, null, 5, null)).toThrow(/ไม่สอดคล้อง/); // หน่วยโดยไม่มีสินทรัพย์

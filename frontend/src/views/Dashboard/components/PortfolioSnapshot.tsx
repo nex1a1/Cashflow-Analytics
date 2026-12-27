@@ -3,7 +3,8 @@ import { PiggyBank, ChevronRight, WifiOff, TrendingUp, TrendingDown } from 'luci
 import { usePortfolio } from '@/context/PortfolioContext';
 import { useAppUI } from '@/context/AppUIContext';
 import { formatMoney, formatBaht } from '@/utils/formatters';
-import { describePriceAge, plColor } from '@/utils/portfolioHelpers';
+import { plColor } from '@/utils/portfolioHelpers';
+import usePriceAge from '@/hooks/usePriceAge';
 
 interface StatProps {
   label: string;
@@ -27,10 +28,10 @@ const Stat = ({ label, value, valueClass = 'text-ink-display', cellClass = '', e
 const PortfolioSnapshot = memo(function PortfolioSnapshot() {
   const { portfolio, priceStatus } = usePortfolio();
   const { setActiveTab } = useAppUI();
+  const age = usePriceAge(portfolio?.totals.oldestPriceAt ?? null, portfolio?.totals.oldestCheckedAt ?? null);
   if (!portfolio || portfolio.assets.length === 0) return null;
 
   const { totals } = portfolio;
-  const age = describePriceAge(totals.oldestPriceAt, undefined, totals.oldestCheckedAt);
   const degraded = priceStatus === 'offline' || priceStatus === 'partial' || !!age?.stale;
   const pct = totals.cost > 0 ? (totals.unrealized / totals.cost) * 100 : null;
   const gain = totals.unrealized > 0;

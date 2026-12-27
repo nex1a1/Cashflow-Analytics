@@ -1,9 +1,13 @@
 import { memo, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import useJsonSetting from '@/hooks/useJsonSetting';
 import FieldError from '@/components/shared/FieldError';
 import { CYCLE_PREFIX, isCyclePeriod, isSingleUnitPeriod, shiftMonth, stripCycle } from '@/utils/payCycle';
+import { formatBaht } from '@/utils/formatters';
+import type { GoalVerdict } from '@/utils/kakeibo';
 import { useAppFilter } from '@/context/AppFilterContext';
+import { toggleCls } from './Panel';
+import type { Kept } from './plans';
+import useFieldDrafts from './useFieldDrafts';
 
 export interface Reflection { good?: string; next?: string; focus?: string }
 export type Reflections = Record<string, Reflection>;
@@ -31,51 +35,45 @@ const FIELDS = [
   { key: 'focus', label: 'เดือนหน้าโฟกัสอะไร' },
 ] as const;
 
-/** ทบทวนท้ายเดือนแบบ Kakeibo — แสดงเฉพาะตอนดูเดือนเดียว/รอบเดียว พร้อมสิ่งที่ตั้งใจไว้เมื่อเดือนก่อน (คำตัดสินเทียบเป้าอยู่ที่หัวกระดาษ) */
-const MonthReflection = memo(function MonthReflection({ hints = [] }: { /** ข้อสังเกตจากตัวเลข (reflectionHints) ไว้เป็นวัตถุดิบตอนเขียน */ hints?: string[] }) {
+const KEPT: readonly { value: Kept; label: string }[] = [
+  { value: 'yes', label: 'ทำได้' }, { value: 'partly', label: 'ได้บางส่วน' }, { value: 'no', label: 'ยังไม่ได้' },
+];
+
+export interface Review {
+  /** ตั้งใจเก็บ / เหลือจริง (satang) */ goal: number; ownGoal: boolean; left: number; verdict: GoalVerdict | null; closed: boolean;
+  intent: string; kept?: Kept; onKept: (kept: Kept | undefined) => Promise<boolean>;
+  weekNotes: { label: string; text: string }[];
+}
+
+const baht = (satang: number) => formatBaht(satang / 100);
+const VERDICT: Record<GoalVerdict, { label: string; tone: string }> = {
+  met: { label: 'ถึงเป้า', tone: 'text-income' }, short: { label: 'ต่ำกว่าเป้า', tone: 'text-warn' }, deficit: { label: 'ขาดดุล', tone: 'text-danger' },
+};
+
+/** ทบทวนท้ายเดือนแบบ Kakeibo — แสดงเฉพาะตอนดูเดือนเดียว/รอบเดียว: เทียบกับที่ตั้งใจไว้ก่อน แล้วค่อยเขียน */
+const MonthReflection = memo(function MonthReflection({ all, update, hints = [], due = false, review }: {
+  all: Reflections;
+  update: (fn: (current: Reflections) => Reflections) => Promise<boolean>;
+  /** ข้อสังเกตจากตัวเลข (reflectionHints) ไว้เป็นวัตถุดิบตอนเขียน */ hints?: string[];
+  /** ถึงเวลาทบทวน (isReviewTime): เปิดให้เอง */ due?: boolean;
+  review?: Review;
+}) {
   const { filterPeriod, getFilterLabel } = useAppFilter();
-  const [all, update] = useJsonSetting('month_reflections', parseReflections);
-  // ช่องที่บันทึกไม่สำเร็จ (id = ช่วงเวลา:ช่อง) — แต่ละช่องมีสถานะของตัวเอง ช่องอื่นบันทึกสำเร็จไม่ล้างคำเตือน
-  const [failed, setFailed] = useState<Record<string, true>>({});
-  // ช่องที่เพิ่งบันทึกสำเร็จ — ขึ้น "บันทึกแล้ว" จนกว่าจะพิมพ์ต่อ (บันทึกตอนออกจากช่อง จึงต้องบอกว่าเก็บแล้ว)
-  const [saved, setSaved] = useState<Record<string, true>>({});
-  // ข้อความที่พิมพ์แต่ยังไม่ได้บันทึก (หรือบันทึกพลาด) ต่อ "ช่วงเวลา:ช่อง" — ค่าที่โหลดมาหรือ rollback จึงไม่ทับสิ่งที่ผู้ใช้พิมพ์
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
-  // หุบช่องเขียนไว้ก่อน กดหัวการ์ดเมื่อจะเขียน (สิ่งที่ตั้งใจไว้รอบก่อนยังโชว์ตลอด)
-  const [open, setOpen] = useState(false);
+  const { drafts, errors, saved, change, commit } = useFieldDrafts();
+  // ผู้ใช้เปิด/หุบเองต่อช่วง; ยังไม่ได้กด = เปิดเมื่อถึงเวลาทบทวน
+  const [openBy, setOpenBy] = useState<Record<string, boolean>>({});
+  const [keptFailed, setKeptFailed] = useState<string | null>(null);
   if (!isSingleUnitPeriod(filterPeriod)) return null;
 
   const current = all[filterPeriod] ?? {};
-  const prev = all[previousPeriod(filterPeriod)];
-  const prevIntent = ([['โฟกัส', prev?.focus], ['ปรับ', prev?.next]] as const).filter(([, text]) => !!text);
-  const hasError = Object.keys(failed).some((k) => k.startsWith(`${filterPeriod}:`));
+  const hasError = Object.keys(errors).some((k) => k.startsWith(`${filterPeriod}:`));
   const unit = isCyclePeriod(filterPeriod) ? 'รอบ' : 'เดือน';
+  const open = openBy[filterPeriod] ?? due;
   // บันทึกพลาด: เปิดค้างไว้ ข้อความที่พิมพ์และคำเตือนต้องไม่หายไปจากตา (กดซ่อนแล้วช่องจะ blur → บันทึกก่อนหุบ)
   const expanded = open || hasError;
   const filled = FIELDS.filter(({ key }) => !!current[key]).length;
-  // ทิ้ง draft เมื่อบันทึกแล้ว — เฉพาะถ้ายังเป็นข้อความเดิม (ระหว่างรอ ผู้ใช้อาจกลับมาพิมพ์ต่อ)
-  const dropDraft = (id: string, text: string) => setDrafts((d) => {
-    if (d[id] !== text) return d;
-    const { [id]: _, ...rest } = d;
-    return rest;
-  });
-
-  const save = async (field: keyof Reflection, id: string) => {
-    const text = drafts[id];
-    if (text === undefined) return;
-    const value = text.trim();
-    if (value === (current[field] ?? '')) { dropDraft(id, text); return; }
-    const ok = await update((all) => ({ ...all, [filterPeriod]: { ...all[filterPeriod], [field]: value } }));
-    setFailed((f) => {
-      if (!ok) return { ...f, [id]: true };
-      const { [id]: _, ...rest } = f;
-      return rest;
-    });
-    if (ok) {
-      dropDraft(id, text);
-      setSaved((m) => ({ ...m, [id]: true }));
-    }
-  };
+  const write = (field: keyof Reflection) => async (value: string) =>
+    (await update((all) => ({ ...all, [filterPeriod]: { ...all[filterPeriod], [field]: value } }))) ? null : 'failed';
 
   return (
     <section aria-label={`ทบทวน${unit}`} className="border border-line bg-surface">
@@ -83,7 +81,7 @@ const MonthReflection = memo(function MonthReflection({ hints = [] }: { /** ข�
         <button
           type="button"
           data-reflection-toggle
-          onClick={() => setOpen((v) => !v)}
+          onClick={() => setOpenBy((m) => ({ ...m, [filterPeriod]: !open }))}
           aria-expanded={expanded}
           disabled={hasError}
           className="flex w-full items-center gap-2 px-4 py-1.5 text-left hover:bg-surface-elevated disabled:cursor-default"
@@ -95,18 +93,36 @@ const MonthReflection = memo(function MonthReflection({ hints = [] }: { /** ข�
           </span>
         </button>
       </h2>
-      {prevIntent.length > 0 && (
-        // แถบสีเป็น span แยก: border-left สีอื่นถูก border lock (darkMode.css) ทับเป็นสี line
-        <div data-prev-intent className="flex border-b border-line bg-surface-elevated">
-          <span aria-hidden className="w-0.5 shrink-0 bg-accent" />
-          <div className="flex flex-col gap-0.5 px-4 py-2 min-w-0">
-            <span className="text-[11px] font-black text-accent-ink">{unit}ก่อนตั้งใจไว้ · {getFilterLabel(previousPeriod(filterPeriod))}</span>
-            {prevIntent.map(([label, text]) => (
-              <p key={label} className="text-[13px] leading-snug text-ink-display whitespace-pre-line wrap-break-word">
-                <span className="mr-1.5 text-[11px] font-bold text-ink-muted">{label}</span>{text}
-              </p>
-            ))}
-          </div>
+      {expanded && review && (
+        <div data-review className="flex flex-col gap-2 px-4 py-3 border-b border-line text-[13px] text-ink-body">
+          <p className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
+            <span>{review.ownGoal ? 'ตั้งใจเก็บ' : 'เป้าเก็บ (ยังไม่ได้ตั้งเอง)'} <span className="font-mono tabular-nums font-bold text-ink-display">{baht(review.goal)}</span></span>
+            <span>{review.closed ? 'เหลือจริง' : 'ตามแผนจะเหลือ'} <span className="font-mono tabular-nums font-bold text-ink-display">{baht(review.left)}</span></span>
+            {review.verdict && <span className={`font-bold ${VERDICT[review.verdict].tone}`}>{VERDICT[review.verdict].label}</span>}
+          </p>
+          {review.intent && (
+            <div role="group" aria-label="ทำตามที่ตั้งใจได้ไหม" className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="min-w-0 wrap-break-word">ตั้งใจไว้ว่า <span className="text-ink-display">{review.intent}</span></span>
+              <span className="flex gap-1">
+                {KEPT.map(({ value, label }) => (
+                  <button
+                    key={value}
+                    aria-pressed={review.kept === value}
+                    onClick={async () => setKeptFailed((await review.onKept(review.kept === value ? undefined : value)) ? null : filterPeriod)}
+                    className={toggleCls(review.kept === value)}
+                  >{label}</button>
+                ))}
+              </span>
+              {keptFailed === filterPeriod && <FieldError id="kept-error" message="บันทึกไม่สำเร็จ ลองอีกครั้ง" />}
+            </div>
+          )}
+          {review.weekNotes.length > 0 && (
+            <dl data-week-notes className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 leading-snug">
+              {review.weekNotes.map((w) => (
+                <div key={w.label} className="contents"><dt className="text-[11px] font-bold text-ink-muted">{w.label}</dt><dd className="text-ink-display wrap-break-word">{w.text}</dd></div>
+              ))}
+            </dl>
+          )}
         </div>
       )}
       {expanded && hints.length > 0 && (
@@ -128,17 +144,13 @@ const MonthReflection = memo(function MonthReflection({ hints = [] }: { /** ข�
             </span>
             <textarea
               value={drafts[id] ?? current[key] ?? ''}
-              onChange={(e) => {
-                const text = e.currentTarget.value;
-                setDrafts((d) => ({ ...d, [id]: text }));
-                setSaved((m) => { if (!m[id]) return m; const { [id]: _, ...rest } = m; return rest; });
-              }}
+              onChange={(e) => change(id, e.currentTarget.value)}
               maxLength={500}
-              rows={6}
-              onBlur={() => save(key, id)}
-              aria-invalid={!!failed[id]}
-              aria-describedby={failed[id] ? 'reflection-error' : undefined}
-              className="min-h-36 resize-y bg-surface-elevated px-3 py-2 text-sm leading-relaxed font-normal text-ink-display"
+              rows={4}
+              onBlur={() => commit(id, current[key] ?? '', write(key))}
+              aria-invalid={!!errors[id]}
+              aria-describedby={errors[id] ? 'reflection-error' : undefined}
+              className="min-h-24 resize-y bg-surface-elevated px-3 py-2 text-sm leading-relaxed font-normal text-ink-display"
             />
           </label>
           );

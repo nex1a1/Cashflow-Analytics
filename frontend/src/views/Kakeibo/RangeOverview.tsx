@@ -5,7 +5,7 @@ import { readable, tc } from '@/constants/theme';
 import { BUDGET_RULES } from '@/constants/budgetRules';
 import { formatBaht } from '@/utils/formatters';
 import { isCyclePeriod } from '@/utils/payCycle';
-import { groupIdOf, rangeBreakdown, rangeTrend, unitRange, type KakeiboRow, type RangePoint } from '@/utils/kakeibo';
+import { goalOr, groupIdOf, rangeBreakdown, rangeTrend, unitRange, type KakeiboRow, type RangePoint } from '@/utils/kakeibo';
 import useToday from '@/hooks/useToday';
 import CategoryGlyph from '@/components/shared/CategoryGlyph';
 import type { CashflowGroup, Category } from '@/types';
@@ -33,12 +33,14 @@ interface Props {
   onOpenUnit: (period: string) => void;
   /** ปุ่มกลับไปเดือน/รอบปัจจุบัน */
   current: string;
+  /** เป้าเงินเหลือที่ตั้งเอง (satang) ต่อเดือน/รอบ; ไม่มี = ตาม % เริ่มต้น */
+  ownGoalOf: (period: string) => number | undefined;
   /** ใต้ตาราง (ปฏิทินการใช้จ่าย) */
   children?: ReactNode;
 }
 
 /** ภาพรวมหลายเดือน/รอบ: แถวละเดือน ดูแบบ NEED/WANT หรือแยกกลุ่มรายจ่าย (กดกลุ่มเพื่อกางหมวด) กดแถวเพื่อเปิดเดือนนั้น */
-const RangeOverview = memo(function RangeOverview({ rows, period, categories, groups, getFilterLabel, onOpenUnit, current, children }: Props) {
+const RangeOverview = memo(function RangeOverview({ rows, period, categories, groups, getFilterLabel, onOpenUnit, current, ownGoalOf, children }: Props) {
   const [mode, setMode] = useState<Mode>('split');
   // ล่าสุดบน (ค่าเริ่มต้น) หรือล่าสุดล่าง — จำไว้ข้ามการเปิดแอป
   const [order, setOrder] = useState<Order>(() => {
@@ -52,12 +54,16 @@ const RangeOverview = memo(function RangeOverview({ rows, period, categories, gr
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const points = useMemo(() => rangeTrend(rows, period), [rows, period]);
   const today = useToday();
-  // เดือน/รอบที่ยังไม่เริ่ม: มีแต่รายการลงล่วงหน้า จึงแยกให้เห็นและไม่นับในรวม/เฉลี่ย (ถ้าทั้งช่วงยังไม่ถึง ก็นับทั้งหมด)
+  // เดือน/รอบที่ยังไม่เริ่ม: มีแต่รายการลงล่วงหน้า จึงแยกให้เห็น
   const future = useMemo(() => new Set(points.filter((p) => (unitRange(p.period)?.start ?? '') > today).map((p) => p.period)), [points, today]);
+  // รวม/เฉลี่ยนับเฉพาะช่วงที่จบแล้ว: ช่วงที่เพิ่งเริ่มมีเงินเดือนเข้าครบแต่ยังแทบไม่ได้ใช้ จะดัน %เหลือให้สูงเกินจริง
+  // (ยังไม่มีช่วงที่จบ = นับช่วงที่เริ่มแล้ว)
   const counted = useMemo(() => {
-    const done = points.filter((p) => !future.has(p.period));
-    return done.length ? done : points;
-  }, [points, future]);
+    const done = points.filter((p) => (unitRange(p.period)?.end ?? '') < today);
+    if (done.length) return done;
+    const started = points.filter((p) => !future.has(p.period));
+    return started.length ? started : points;
+  }, [points, future, today]);
   const countedKeys = useMemo(() => new Set(counted.map((p) => p.period)), [counted]);
   const catById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
   const breakdown = useMemo(() => rangeBreakdown(rows, period, (id) => groupIdOf(catById.get(id))), [rows, period, catById]);
@@ -99,8 +105,14 @@ const RangeOverview = memo(function RangeOverview({ rows, period, categories, gr
   }
 
   const n = counted.length;
+  const goalOf = (p: RangePoint) => goalOr(p.income, ownGoalOf(p.period));
+  const totalGoal = counted.reduce((sum, p) => sum + goalOf(p), 0);
+  const hasOwnGoal = points.some((p) => ownGoalOf(p.period) !== undefined);
+  const totalTone = leftTone(total, totalGoal);
   const skipped = points.length - counted.length;
   const unit = isCyclePeriod(period) ? 'รอบ' : 'เดือน';
+  // ช่วงปัจจุบันถูกตัดออกด้วยไหม — เลือกคำให้ตรง
+  const onlyDone = points.some((p) => !future.has(p.period) && !countedKeys.has(p.period));
   const expense = total.need + total.want;
   const toggleGroup = (id: string) => setExpanded((prev) => {
     const next = new Set(prev);
@@ -145,7 +157,7 @@ const RangeOverview = memo(function RangeOverview({ rows, period, categories, gr
           aria-hidden
           data-col-bar
           className="block h-0.5 mt-0.5 ml-auto"
-          style={{ width: `${Math.max(4, (v / max) * 100)}%`, backgroundColor: `color-mix(in srgb, ${raw ?? tc('ink-body')} 70%, transparent)` }}
+          style={{ width: `${Math.min(100, Math.max(4, (v / max) * 100))}%`, backgroundColor: `color-mix(in srgb, ${raw ?? tc('ink-body')} 70%, transparent)` }}
         />
       )}
     </td>
@@ -155,7 +167,7 @@ const RangeOverview = memo(function RangeOverview({ rows, period, categories, gr
    *  unit = แถวรายเดือน (มีหลอดสัดส่วน / แถบใต้ตัวเลข) — แถวรวม/เฉลี่ยไม่ส่ง */
   const middleCells = (value: (g: GroupCol, cat?: string) => number, split: { need: number; want: number }, unit?: { point: RangePoint; planned: boolean }) =>
     mode === 'split'
-      ? <><td className="px-3 py-1.5 w-48">{unit && <IncomeSplitBar point={unit.point} planned={unit.planned} />}</td><td className={`${NUM} text-ink-body`}>{baht(split.need)}</td><td className={`${NUM} text-ink-body`}>{baht(split.want)}</td></>
+      ? <><td className="px-3 py-1.5 w-48">{unit && <IncomeSplitBar point={unit.point} goal={goalOf(unit.point)} planned={unit.planned} />}</td><td className={`${NUM} text-ink-body`}>{baht(split.need)}</td><td className={`${NUM} text-ink-body`}>{baht(split.want)}</td></>
       : groupCols.map((g) => {
         const open = expanded.has(g.id);
         const withBar = !!unit;
@@ -180,8 +192,8 @@ const RangeOverview = memo(function RangeOverview({ rows, period, categories, gr
         <td className={`${NUM} text-income`}>{baht(per(total.income))}</td>
         {middleCells((g, c) => per(c ? catSum[c] ?? 0 : g.total), { need: per(total.need), want: per(total.want) })}
         <td className={NUM}>{baht(per(expense))}</td>
-        <td className={`${NUM} ${leftTone(total)}`}>{baht(per(total.left))}</td>
-        <td className={`${NUM} ${leftTone(total)}`}>{pctText(pctLeft(total))}</td>
+        <td className={`${NUM} ${totalTone}`}>{baht(per(total.left))}</td>
+        <td className={`${NUM} ${totalTone}`}>{pctText(pctLeft(total))}</td>
       </tr>
     );
   };
@@ -192,15 +204,15 @@ const RangeOverview = memo(function RangeOverview({ rows, period, categories, gr
         <div className="flex flex-col gap-1 px-4 py-3 bg-surface">
           <h2 className="text-base font-black text-ink-display">{getFilterLabel(period)}</h2>
           <p className="flex flex-wrap items-baseline gap-x-2.5">
-            <span className={`text-2xl font-black font-mono tabular-nums ${leftTone(total)}`}>{pctLeft(total) === null ? '—' : `เหลือ ${pctText(pctLeft(total))}`}</span>
-            <span className="text-[13px] text-ink-body">เป้า {BUDGET_RULES.surplus.min}%</span>
+            <span className={`text-2xl font-black font-mono tabular-nums ${totalTone}`}>{pctLeft(total) === null ? '—' : `เหลือ ${pctText(pctLeft(total))}`}</span>
+            <span className="text-[13px] text-ink-body">เป้า{hasOwnGoal ? <>รวม <span className="font-mono tabular-nums">{baht(totalGoal)}</span></> : ` ${BUDGET_RULES.surplus.min}%`}</span>
           </p>
-          <span className="text-[11px] text-ink-body">{n} {unit}{skipped > 0 && ` (ไม่นับ ${skipped} ${unit}ที่ยังไม่ถึง)`} · กดแถวเพื่อดูทีละ{unit}</span>
+          <span className="text-[11px] text-ink-body">{n} {unit}{skipped > 0 && ` (ไม่นับ ${skipped} ${unit}ที่ยังไม่${onlyDone ? 'จบ' : 'ถึง'})`} · กดแถวเพื่อดูทีละ{unit}</span>
         </div>
         {[
           { k: 'รายรับรวม', v: total.income, tone: 'text-income', sub: `เฉลี่ย ${baht(Math.round(total.income / n))}` },
           { k: 'รายจ่ายรวม (NEED + WANT)', v: expense, tone: 'text-ink-display', sub: `เฉลี่ย ${baht(Math.round(expense / n))}` },
-          { k: 'เงินเหลือ', v: total.left, tone: leftTone(total), sub: total.invested ? `ในนี้ลงทุน/ออม ${baht(total.invested)}` : 'ลงทุนอยู่ในเงินเหลือ' },
+          { k: 'เงินเหลือ', v: total.left, tone: totalTone, sub: total.invested ? `ในนี้ลงทุน/ออม ${baht(total.invested)}` : 'ลงทุนอยู่ในเงินเหลือ' },
         ].map(({ k, v, tone, sub }) => (
           <div key={k} className="flex flex-col gap-0.5 px-4 py-3 bg-surface">
             <span className="text-[11px] font-bold text-ink-muted">{k}</span>
@@ -274,14 +286,14 @@ const RangeOverview = memo(function RangeOverview({ rows, period, categories, gr
                     <td className={`${NUM} text-income`}>{baht(p.income)}</td>
                     {middleCells((g, c) => (c ? b?.categories[c] : b?.groups[g.id]) ?? 0, p, { point: p, planned: isFuture })}
                     <td className={`${NUM} text-ink-display`}>{baht(p.need + p.want)}</td>
-                    <td className={`${NUM} ${leftTone(p)}`}>{baht(p.left)}</td>
-                    <td className={`${NUM} ${leftTone(p)}`}>{pctText(pctLeft(p))}</td>
+                    <td className={`${NUM} ${leftTone(p, goalOf(p))}`}>{baht(p.left)}</td>
+                    <td className={`${NUM} ${leftTone(p, goalOf(p))}`}>{pctText(pctLeft(p))}</td>
                   </tr>
                 );
               })}
             </tbody>
             <tfoot>
-              {footRow('รวม', 1)}
+              {footRow(onlyDone ? 'รวม (ที่จบแล้ว)' : 'รวม', 1)}
               {n > 1 && footRow(`เฉลี่ย/${unit}`, n)}
             </tfoot>
           </table>
@@ -291,11 +303,12 @@ const RangeOverview = memo(function RangeOverview({ rows, period, categories, gr
             {SPLIT.map((x) => (
               <li key={x.label} className="flex items-center gap-1.5"><span aria-hidden className="w-2 h-2 rounded-full" style={{ backgroundColor: x.color }} />{x.label}</li>
             ))}
-            <li>ขีด = เป้าเงินเหลือ {BUDGET_RULES.surplus.min}%</li>
-            {skipped > 0 && <li>ลายขีดเฉียง = {unit}ที่ยังไม่ถึง (มีแต่รายการลงล่วงหน้า ไม่นับในรวม/เฉลี่ย)</li>}
+            <li>ขีด = เป้าเงินเหลือ {hasOwnGoal ? `ของแต่ละ${unit}` : `${BUDGET_RULES.surplus.min}%`}</li>
+            {future.size > 0 && <li>ลายขีดเฉียง = {unit}ที่ยังไม่ถึง (มีแต่รายการลงล่วงหน้า)</li>}
+            {onlyDone && <li>รวม/เฉลี่ย นับเฉพาะ{unit}ที่จบแล้ว</li>}
           </ul>
         ) : (
-          <p className="px-4 py-2 border-t border-line text-[11px] text-ink-muted">กดชื่อกลุ่มเพื่อกางดูรายหมวด · ไม่รวมลงทุน/ออม (อยู่ในเงินเหลือ){skipped > 0 && ` · ลายขีดเฉียง = ${unit}ที่ยังไม่ถึง (ไม่นับในรวม/เฉลี่ย)`}</p>
+          <p className="px-4 py-2 border-t border-line text-[11px] text-ink-muted">กดชื่อกลุ่มเพื่อกางดูรายหมวด · ไม่รวมลงทุน/ออม (อยู่ในเงินเหลือ){future.size > 0 && ` · ลายขีดเฉียง = ${unit}ที่ยังไม่ถึง`}{onlyDone && ` · รวม/เฉลี่ย นับเฉพาะ${unit}ที่จบแล้ว`}</p>
         )}
       </Panel>
       {children}

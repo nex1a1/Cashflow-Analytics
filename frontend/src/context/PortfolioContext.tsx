@@ -21,6 +21,10 @@ export interface PortfolioContextValue {
   setManualPrice: (id: string, price: number) => Promise<boolean>;
 }
 
+/** เปิดแอปค้างไว้: ดึงราคาใหม่เมื่อครบเวลานี้นับจากรอบก่อน (เช็กทุก REFRESH_CHECK_MS และตอนกลับมาที่แท็บ) */
+const REFRESH_EVERY_MS = 60 * 60 * 1000;
+const REFRESH_CHECK_MS = 5 * 60 * 1000;
+
 const PortfolioContext = createContext<PortfolioContextValue | undefined>(undefined);
 
 export const PortfolioProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
@@ -44,7 +48,9 @@ export const PortfolioProvider: React.FC<{ children: ReactNode }> = ({ children 
     }
   }, []);
 
+  const lastRefreshAt = useRef(0);
   const refreshPrices = useCallback(async () => {
+    lastRefreshAt.current = Date.now();
     // เบราว์เซอร์รู้อยู่แล้วว่าออฟไลน์ → ไม่ต้องรอ timeout ของแหล่งราคา ใช้ราคาที่แคชไว้ทันที
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       setPriceStatus('offline');
@@ -82,6 +88,16 @@ export const PortfolioProvider: React.FC<{ children: ReactNode }> = ({ children 
   useEffect(() => {
     window.addEventListener('online', refreshPrices);
     return () => window.removeEventListener('online', refreshPrices);
+  }, [refreshPrices]);
+
+  // เปิดแอปค้างไว้ → ดึงเองเป็นระยะ เฉพาะตอนที่แท็บแสดงอยู่ (แท็บที่ซ่อนจะดึงเมื่อกลับมาดู)
+  useEffect(() => {
+    const refreshIfDue = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastRefreshAt.current >= REFRESH_EVERY_MS) refreshPrices();
+    };
+    const id = setInterval(refreshIfDue, REFRESH_CHECK_MS);
+    document.addEventListener('visibilitychange', refreshIfDue);
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', refreshIfDue); };
   }, [refreshPrices]);
 
   const saveAsset = useCallback(async (asset: AssetInput) => {

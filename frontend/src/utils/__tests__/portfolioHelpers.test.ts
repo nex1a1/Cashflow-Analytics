@@ -56,6 +56,20 @@ describe('portfolioHelpers', () => {
     expect([r.buyCount, r.sellCount, r.boughtAmount, r.soldAmount]).toEqual([2, 1, 2400, 700]);
   });
 
+  it('summarizeTrades: ซื้อแล้วขายวันเดียวกัน กำไรคิดจากต้นทุน ไม่ว่าบันทึกอันไหนก่อน (API ส่งใหม่สุดก่อน)', () => {
+    const t = (id: string, side: 'buy' | 'sell', units: number, amount: number) =>
+      ({ id, date: '2026-12-01', side, units, amount, pricePerUnit: amount / units, description: '' });
+    const buy = t('b', 'buy', 10, 1000);
+    const sell = t('s', 'sell', 10, 1100);
+    for (const fromApi of [[sell, buy], [buy, sell]]) {
+      expect(summarizeTrades(fromApi).rows.map(r => [r.id, r.balance, r.realized])).toEqual([['b', 10, null], ['s', 0, 100]]);
+    }
+    // ลำดับที่บันทึกใช้ได้อยู่แล้ว: ซื้อครั้งหลังต้องไม่ถูกเฉลี่ยเข้าต้นทุนของรายการขายก่อนหน้า
+    const rows = summarizeTrades([t('b2', 'buy', 10, 2000), sell, buy]).rows;
+    expect(rows.map(r => r.id)).toEqual(['b', 's', 'b2']);
+    expect(rows[1].realized).toBe(100);
+  });
+
   it('xirr: ลง 100 ครบ 1 ปีได้ 110 = 10% · ขาดทุน 90 = −10% · ไม่มีเงินเข้า = null', () => {
     expect(xirr([{ date: '2025-01-01', amount: -100 }, { date: '2026-01-01', amount: 110 }])!).toBeCloseTo(0.10, 4);
     expect(xirr([{ date: '2025-01-01', amount: -100 }, { date: '2026-01-01', amount: 90 }])!).toBeCloseTo(-0.10, 4);

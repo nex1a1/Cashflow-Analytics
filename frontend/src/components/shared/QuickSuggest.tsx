@@ -11,6 +11,8 @@ const ALLOC_COLORS: Record<string, string> = {
   savings: tc('savings')
 };
 
+const AMOUNT_TONE: Record<string, string> = { income: 'text-income', savings: 'text-savings', expense: 'text-expense' };
+
 /** A category as the modals' catMap holds it: with its group attached */
 type SuggestCategory = Category & { _group?: CashflowGroup };
 /** What picking a suggestion (or a recurring row) fills into the form */
@@ -34,7 +36,7 @@ export interface QuickSuggestProps {
   headerSlot?: React.ReactNode;
   /** ข้อความเมื่อไม่มีรายการให้แนะนำเลย (ไม่ใช่เพราะตัวกรอง) */
   emptyText?: string;
-  /** Day modal: filters folded behind a กรอง button, amounts in plain ink */
+  /** Day modal: filters folded behind a กรอง button */
   compact?: boolean;
   /** suggestionKey()s of rows already logged on the day: shown muted with ลงแล้ว, still clickable */
   recordedKeys?: Set<string>;
@@ -459,7 +461,7 @@ function QuickSuggest({
                     </div>
 
                     <div className={`row-span-2 flex items-center justify-end gap-1.5 pl-2 pr-3 border-l border-line/60 ${hasAlt ? '@md:row-span-1 @md:items-end @md:pt-1' : ''}`}>
-                      <span className={`text-xs font-bold tabular-nums tracking-tight ${compact ? (recorded ? 'text-ink-muted' : 'text-ink-display') : formType === 'expense' ? 'text-expense group-hover:text-red-300' : 'text-emerald-400 group-hover:text-emerald-300'} transition-colors`}>
+                      <span className={`text-xs font-bold tabular-nums tracking-tight ${recorded ? 'text-ink-muted' : AMOUNT_TONE[formType] ?? 'text-expense'}`}>
                         {sign}{formatMoney(s.amount)}
                       </span>
                       <span className="text-[11px] leading-4 font-bold text-slate-500 group-hover:text-slate-300 transition-colors shrink-0">

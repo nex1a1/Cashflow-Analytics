@@ -1,6 +1,5 @@
 // สัดส่วนรายรับ (NEED / WANT / เงินเหลือ) ที่หน้าเดือนเดียวและตารางหลายเดือนใช้ร่วมกัน
 import { ALLOCATION_COLORS } from '@/constants/theme';
-import { BUDGET_RULES } from '@/constants/budgetRules';
 import { formatBaht, MINUS } from '@/utils/formatters';
 import { goalResult, surplusGoal } from '@/utils/kakeibo';
 import { stripes } from './Panel';
@@ -22,11 +21,11 @@ export const pctLeft = (p: { income: number; left: number }) => (p.income > 0 ? 
 /** ติดลบใช้ MINUS เหมือนเงินติดลบ */
 export const pctText = (pct: number | null) => (pct === null ? '—' : `${pct < 0 ? MINUS : ''}${Math.abs(pct)}%`);
 /** สีของเงินเหลือ: ขาดดุล = แดง, ถึงเป้า = เขียว (ตัดสินด้วย goalResult ตัวเดียวกับหัวกระดาษ), นอกนั้นสีปกติ */
-export const leftTone = (p: { income: number; left: number }) =>
-  p.left < 0 ? 'text-danger' : goalResult(p.income, p.left, surplusGoal(p.income))?.verdict === 'met' ? 'text-income' : 'text-ink-display';
+export const leftTone = (p: { income: number; left: number }, goal = surplusGoal(p.income)) =>
+  p.left < 0 ? 'text-danger' : goalResult(p.income, p.left, goal)?.verdict === 'met' ? 'text-income' : 'text-ink-display';
 
 /** หลอดเดียว = รายรับของช่วงนั้น แบ่ง NEED / WANT / เงินเหลือ; ขีดขาว = เป้าเงินเหลือ; planned = ลายขีด (ช่วงที่ยังไม่ถึง) */
-export function IncomeSplitBar({ point: p, track = 'bg-surface-elevated', planned = false }: { point: SplitPoint; track?: string; planned?: boolean }) {
+export function IncomeSplitBar({ point: p, goal = surplusGoal(p.income), track = 'bg-surface-elevated', planned = false }: { point: SplitPoint; /** satang; ไม่ส่ง = ตาม % เริ่มต้น */ goal?: number; track?: string; planned?: boolean }) {
   const scale = Math.max(p.income, p.need + p.want) || 1;
   return (
     <span
@@ -37,7 +36,7 @@ export function IncomeSplitBar({ point: p, track = 'bg-surface-elevated', planne
       {SPLIT.map((x) => (
         <span key={x.label} style={{ width: `${(Math.max(0, x.of(p)) / scale) * 100}%`, ...(planned ? { backgroundImage: stripes(x.color, 80) } : { backgroundColor: x.color }) }} />
       ))}
-      {p.income > 0 && <span aria-hidden className="absolute -inset-y-0.5 w-0.5 bg-ink-display" style={{ left: `${((p.income * (100 - BUDGET_RULES.surplus.min)) / 100 / scale) * 100}%` }} />}
+      {p.income > 0 && <span aria-hidden className="absolute -inset-y-0.5 w-0.5 bg-ink-display" style={{ left: `${(Math.max(0, p.income - goal) / scale) * 100}%` }} />}
     </span>
   );
 }

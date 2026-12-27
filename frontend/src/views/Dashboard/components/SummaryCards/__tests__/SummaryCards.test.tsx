@@ -4,7 +4,7 @@ import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import SummaryCards from '..';
 import { SummaryForecasting } from '../Forecasting/SummaryForecasting';
-import { q, byText } from '@/test-utils/dom';
+import { q, byText, type } from '@/test-utils/dom';
 import type { SummaryAnalytics, ForecastingDetails } from '../types';
 
 // Real cards, real thresholds. Only the dashboard context and the two Chart.js canvases (jsdom has no canvas) are replaced.
@@ -386,9 +386,7 @@ describe('SummaryForecasting — end of month forecast', () => {
   it('on track: projected spend, the daily ceiling with headroom, and a surplus that needs no cuts', () => {
     forecast();
     const t = text();
-    expect(t).toContain('คุมงบได้ดี');
-    expect(t).toContain('15/30');
-    expect(t).toContain('เหลือ 15 วัน');
+    expect(h.forecastChart).toMatchObject({ currentDay: 15, lastDayOfMonth: 30, trialExpense: null, paceStatus: { label: 'คุมงบได้ดี' } });
     expect(t).toContain('รายรับ ฿21,000.00');
     expect(t).toContain('ตอนนี้ใช้ ฿200.00/วัน');
     expect(t).toContain('+฿300.00/วัน'); // 500 allowed − 200 actual
@@ -432,6 +430,17 @@ describe('SummaryForecasting — end of month forecast', () => {
     forecast({ projectedSurplus: 6_000, projectedExpense: 24_000 }, { projectedSurplusPct: 20 });
     expect(text()).toContain('คุมงบได้ตามเป้า');
     expect(text()).not.toContain('ต่ำกว่าเป้า');
+  });
+
+  it('trying another daily amount moves the month end by the difference over the days left', () => {
+    forecast(); // 200/day now, 15 days left, ฿10,000 left at month end, ฿20,000 projected spend
+    type(q('#forecast-trial'), '500');
+    expect(text()).toContain('สิ้นเดือนจะเหลือ:฿5,500.00'); // 10,000 − (500 − 200) × 15
+    expect(h.forecastChart).toMatchObject({ trialExpense: 24_500 });
+    type(q('#forecast-trial'), '1000');
+    expect(text()).toContain('สิ้นเดือนจะติดลบ:−฿2,000.00');
+    type(q('#forecast-trial'), '');
+    expect(h.forecastChart).toMatchObject({ trialExpense: null });
   });
 
   it('positive but under the 20% target: no "safe" wording, says how much is missing (warn colour)', () => {

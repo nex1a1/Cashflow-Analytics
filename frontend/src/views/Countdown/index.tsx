@@ -1,14 +1,22 @@
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { Hourglass } from 'lucide-react';
 import { countdownService } from '@/services/api';
+import { STORAGE_KEYS } from '@/constants/storageKeys';
 import { useToast } from '@/context/ToastContext';
 import useToday from '@/hooks/useToday';
 import { latestOnly } from '@/utils/latestOnly';
-import { groupCountdowns, type CountdownEvent } from '@/utils/countdown';
+import { DEFAULT_HORIZON, MAX_HORIZON, groupCountdowns, horizonDays, type CountdownEvent } from '@/utils/countdown';
 import CountdownEditor, { emptyDraft, type CountdownDraft } from './CountdownEditor';
-import Timeline from './Timeline';
+import Timeline, { type DoneHandler } from './Timeline';
 
 const begin = latestOnly();
+
+const storedMonths = () => {
+  try {
+    const months = Number(localStorage.getItem(STORAGE_KEYS.COUNTDOWN_MONTHS));
+    return Number.isInteger(months) && months >= 1 && months <= MAX_HORIZON ? months : DEFAULT_HORIZON;
+  } catch { return DEFAULT_HORIZON; }
+};
 
 const CountdownView = memo(function CountdownView() {
   const today = useToday();
@@ -16,6 +24,7 @@ const CountdownView = memo(function CountdownView() {
   const [events, setEvents] = useState<CountdownEvent[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [months, setMonths] = useState(storedMonths);
   const [newKey, setNewKey] = useState(0); // bump to clear the add form after a save
 
   const load = useCallback(async () => {
@@ -32,7 +41,11 @@ const CountdownView = memo(function CountdownView() {
 
   useEffect(() => { void load(); }, [load]);
 
-  const groups = useMemo(() => groupCountdowns(events ?? [], today), [events, today]);
+  const groups = useMemo(() => groupCountdowns(events ?? [], today, horizonDays(today, months)), [events, today, months]);
+  const changeMonths = useCallback((m: number) => {
+    setMonths(m);
+    try { localStorage.setItem(STORAGE_KEYS.COUNTDOWN_MONTHS, String(m)); } catch { /* not saved: fine */ }
+  }, []);
   const selected = events?.find(e => e.id === selectedId) ?? null;
 
   const save = useCallback(async (draft: CountdownDraft): Promise<string | null> => {
@@ -49,9 +62,12 @@ const CountdownView = memo(function CountdownView() {
     return null;
   }, [load, showToast]);
 
-  /** saves the event with today as the last-done date; the undo puts the old date back only if nothing changed it since */
-  const markDone = useCallback(async (draft: CountdownDraft, lastDone: string): Promise<string | null> => {
-    const event: CountdownEvent = { ...draft, id: draft.id! };
+  /**
+   * saves the event with a job's new last-done date, or a round marked done (or unmarked). The undo puts back only that
+   * field, and only if nothing changed it since
+   */
+  const markDone = useCallback(async (event: CountdownEvent, before: CountdownEvent): Promise<string | null> => {
+    const field = event.everyMonths ? 'date' : 'doneThrough';
     try {
       await countdownService.save(event);
     } catch (e) {
@@ -61,19 +77,19 @@ const CountdownView = memo(function CountdownView() {
     setSelectedId(id => (id === event.id ? null : id)); // from a row, another event may be open in the form
     const undo = async () => {
       const now = (await countdownService.getAll()).find(e => e.id === event.id);
-      if (now?.date === event.date) await countdownService.save({ ...now, date: lastDone });
+      if (now && now[field] === event[field]) await countdownService.save({ ...now, [field]: before[field] });
       await load();
     };
-    showToast(`ทำ "${event.title}" แล้ว เริ่มนับรอบใหม่`, 'success', {
+    showToast(event[field] ? `ทำ "${event.title}" แล้ว เริ่มนับรอบใหม่` : `กลับมานับ "${event.title}" รอบนี้แล้ว`, 'success', {
       label: 'เลิกทำ',
       onClick: () => { void undo().catch(() => showToast('ย้อนกลับไม่สำเร็จ', 'error')); },
     });
     return null;
   }, [load, showToast]);
 
-  const doneFromRow = useCallback((e: CountdownEvent) => {
-    void markDone({ ...e, date: today }, e.date).then(err => { if (err) showToast(err, 'error'); });
-  }, [markDone, showToast, today]);
+  const doneFromRow = useCallback<DoneHandler>((e, change) => {
+    void markDone({ ...e, ...change }, e).then(err => { if (err) showToast(err, 'error'); });
+  }, [markDone, showToast]);
 
   const remove = useCallback(async (event: CountdownEvent) => {
     try {
@@ -114,7 +130,7 @@ const CountdownView = memo(function CountdownView() {
           </div>
         )}
 
-        {events && events.length > 0 && <Timeline groups={groups} today={today} selectedId={selectedId} onEdit={edit} onDone={doneFromRow} />}
+        {events && events.length > 0 && <Timeline groups={groups} today={today} months={months} onMonthsChange={changeMonths} selectedId={selectedId} onEdit={edit} onDone={doneFromRow} />}
       </div>
 
       <div className="sticky top-16">
@@ -124,7 +140,7 @@ const CountdownView = memo(function CountdownView() {
             initial={selected}
             today={today}
             onSave={save}
-            onDone={draft => markDone(draft, selected.date)}
+            onDone={draft => markDone({ ...draft, id: selected.id }, selected)}
             onDelete={() => void remove(selected)}
             onCancel={() => setSelectedId(null)}
           />

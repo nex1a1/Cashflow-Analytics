@@ -14,6 +14,8 @@ export const STORAGE_KEYS = {
   LEDGER_VIEW: 'shark_ledger_view',
   /** Ledger list order, "<date|category|amount>:<asc|desc>" */
   LEDGER_SORT: 'shark_ledger_sort',
+  /** นับวัน: how many months the timeline shows */
+  COUNTDOWN_MONTHS: 'shark_countdown_months',
   PERIOD_MODE: 'shark_period_mode',
   /** พอร์ต: '1' = ซ่อนสินทรัพย์ที่ไม่ได้ถืออยู่ในตาราง */
   PORTFOLIO_HIDE_INACTIVE: 'shark_portfolio_hide_inactive',

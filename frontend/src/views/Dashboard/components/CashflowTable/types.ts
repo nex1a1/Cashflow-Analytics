@@ -74,8 +74,6 @@ export interface CommonTableProps extends BorderClasses {
   handleMouseEnter: (e: React.MouseEvent<HTMLElement>, group: CashflowGroup) => void;
   handleCategoryMouseEnter?: (e: React.MouseEvent<HTMLElement>, group: CashflowGroup, category: Category) => void;
   handleMouseLeave: () => void;
-  hoveredCol: string | null;
-  setHoveredCol: (col: string | null) => void;
   excludedMonths: Set<string>;
   toggleMonth: (monthStr: string) => void;
   excludedGroups: Set<string>;
@@ -106,49 +104,34 @@ export interface GroupCellsProps extends BorderClasses {
   filteredGroupMap: MonthlyMap;
   filteredCatMap: MonthlyMap;
   analytics: Analytics;
-  hoveredCol: string | null;
-  setHoveredCol: (col: string | null) => void;
-  isRowHovered: boolean;
   isExcluded: boolean;
 }
 
 export interface SummaryTrendCellProps {
   isExcluded: boolean;
-  isTrendHovered: boolean;
-  isRowHovered: boolean;
   thinBorder: string;
   currentAdjustedExpense: number;
   prevAdjustedExpense: number;
-  onHover: (col: string | null) => void;
 }
 
 export interface SummaryNetCellProps {
   isExcluded: boolean;
-  isNetHovered: boolean;
-  isRowHovered: boolean;
   thinBorder: string;
   netAmount: number;
-  onHover: (col: string | null) => void;
 }
 
 export interface SummaryPctLeftCellProps {
   isExcluded: boolean;
-  isPctLeftHovered: boolean;
-  isRowHovered: boolean;
   thinBorder: string;
   currentAdjustedIncome: number;
   netAmount: number;
-  onHover: (col: string | null) => void;
 }
 
 export interface SummaryPctSpentCellProps {
   isExcluded: boolean;
-  isPctSpentHovered: boolean;
-  isRowHovered: boolean;
   thinBorder: string;
   currentAdjustedIncome: number;
   currentAdjustedExpense: number;
-  onHover: (col: string | null) => void;
 }
 
 export interface RowSummaryCellsProps {
@@ -156,16 +139,11 @@ export interface RowSummaryCellsProps {
   currentAdjustedExpense: number;
   prevAdjustedExpense: number;
   isExcluded: boolean;
-  isRowHovered: boolean;
-  hoveredCol: string | null;
-  setHoveredCol: (col: string | null) => void;
   thinBorder: string;
 }
 
 export interface RowProps extends CommonTableProps {
   row: MonthRow;
-  isRowHovered: boolean;
-  setHoveredRow: (monthStr: string | null) => void;
   isExcluded: boolean;
   isPartial: boolean;
   /** the month / pay cycle today falls in (still running) */

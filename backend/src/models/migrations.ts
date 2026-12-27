@@ -61,6 +61,9 @@ export const ensureCalendarNoteIcon = (database: Database.Database = db): void =
 /**
  * แท็บนับวัน: วันสำคัญ / วันหมดอายุ / วันต่ออายุ (idempotent, รันทุกครั้งที่เปิดระบบ — DB เดิมที่ verified แล้วก็ได้ตารางนี้)
  * date = วันตั้งต้น (ISO); repeat 'monthly' / 'yearly' หมุนไปรอบถัดไปฝั่ง frontend — เก็บแค่วันตั้งต้น ไม่เขียนทับ
+ * end_date = วันสุดท้ายของรายการแบบช่วง (date คือวันเริ่ม) ใช้ได้กับ 'none' / 'yearly' เท่านั้น; NULL = วันเดียว
+ * done_through = รอบที่จบไม่เกินวันนี้ทำแล้ว ให้นับรอบถัดไป (เฉพาะรายการที่ซ้ำ); NULL = ยังไม่ได้กดทำแล้ว
+ * is_task = รายการที่ซ้ำและต้องลงมือทำ (จ่ายบัตร ต่อภาษี) จึงมีปุ่มทำแล้ว; วันเกิด เงินเดือน = 0
  * every_months = งานที่ต้องทำทุก N เดือน (repeat เป็น 'none'): date คือวันที่ทำครั้งล่าสุด ครบกำหนด = date + N เดือน และเลยกำหนดได้จนกว่าจะกดทำแล้ว
  */
 export const ensureCountdownSchema = (database: Database.Database = db): void => {
@@ -75,6 +78,9 @@ export const ensureCountdownSchema = (database: Database.Database = db): void =>
       note TEXT,
       pinned INTEGER NOT NULL DEFAULT 0 CHECK(pinned IN (0, 1)),
       every_months INTEGER CHECK(every_months BETWEEN 1 AND 120),
+      end_date TEXT,
+      done_through TEXT,
+      is_task INTEGER NOT NULL DEFAULT 0 CHECK(is_task IN (0, 1)),
       created_at TEXT DEFAULT CURRENT_TIMESTAMP
     ) STRICT;
   `);
@@ -87,6 +93,18 @@ export const ensureCountdownSchema = (database: Database.Database = db): void =>
   if (!cols.includes('every_months')) {
     database.exec('ALTER TABLE countdown_events ADD COLUMN every_months INTEGER CHECK(every_months BETWEEN 1 AND 120)');
     log.info('schema', 'เพิ่มคอลัมน์ every_months ในตารางนับวัน (countdown_events) เรียบร้อย');
+  }
+  if (!cols.includes('end_date')) {
+    database.exec('ALTER TABLE countdown_events ADD COLUMN end_date TEXT');
+    log.info('schema', 'เพิ่มคอลัมน์ end_date ในตารางนับวัน (countdown_events) เรียบร้อย');
+  }
+  if (!cols.includes('done_through')) {
+    database.exec('ALTER TABLE countdown_events ADD COLUMN done_through TEXT');
+    log.info('schema', 'เพิ่มคอลัมน์ done_through ในตารางนับวัน (countdown_events) เรียบร้อย');
+  }
+  if (!cols.includes('is_task')) {
+    database.exec('ALTER TABLE countdown_events ADD COLUMN is_task INTEGER NOT NULL DEFAULT 0 CHECK(is_task IN (0, 1))');
+    log.info('schema', 'เพิ่มคอลัมน์ is_task ในตารางนับวัน (countdown_events) เรียบร้อย');
   }
 };
 

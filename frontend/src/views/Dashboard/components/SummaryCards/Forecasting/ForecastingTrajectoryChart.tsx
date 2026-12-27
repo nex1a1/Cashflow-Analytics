@@ -19,9 +19,12 @@ interface TrajectoryChartProps {
   targetExpense?: number;
   /** Month end if the remaining days cost what they did in the months before. */
   projectedRange?: { low: number; high: number } | null;
+  /** Month-end expense at the daily amount the user is trying out; null = not trying one. */
+  trialExpense?: number | null;
+  paceStatus?: { label: string; color: string };
 }
 
-const VIEW_H = 202;
+const VIEW_H = 236;
 const PAD_L = 54;
 const PAD_R = 136;
 const PAD_T = 20;
@@ -34,6 +37,7 @@ const TIP_H = 52;
 export const ForecastingTrajectoryChart = memo(({
   currentDay, lastDayOfMonth, maxAllowedExpense, fixedTotal, variableUpToToday,
   projectedExpense, projectedSurplus, actualDailySeries, targetExpense = 0, projectedRange = null,
+  trialExpense = null, paceStatus,
 }: TrajectoryChartProps) => {
   const spentToDate = actualDailySeries.length > 0
     ? actualDailySeries[actualDailySeries.length - 1]
@@ -49,7 +53,7 @@ export const ForecastingTrajectoryChart = memo(({
   const plotW = viewW - PAD_L - PAD_R;
   const plotH = VIEW_H - PAD_T - PAD_B;
   const baseY = PAD_T + plotH;
-  const maxY = Math.max(ceiling, projectedExpense, spentToDate, projectedRange?.high ?? 0, 1) * 1.12;
+  const maxY = Math.max(ceiling, projectedExpense, spentToDate, projectedRange?.high ?? 0, trialExpense ?? 0, 1) * 1.12;
 
   // Day 0 is the start of the month (฿0 spent).
   const getX = (day: number) => PAD_L + Math.max(0, Math.min(1, day / totalDays)) * plotW;
@@ -70,6 +74,12 @@ export const ForecastingTrajectoryChart = memo(({
   const [ceilLabelY, eomLabelY] = separateLabels(yCeil, yEOM, PAD_T + 2, VIEW_H - PAD_B + 2);
   /** A right-edge % label at `y` only where it can't run into the two badges. */
   const clearOfBadges = (y: number) => Math.abs(y - ceilLabelY) >= 14 && Math.abs(y - eomLabelY) >= 14;
+
+  // The gap between the projection and the ceiling is the money left: name it there when there is room.
+  const yTarget = getY(targetExpense);
+  const gapMid = (yCeil + yEOM) / 2 + 4;
+  const leftLabelY = targetExpense > 0 && Math.abs(gapMid - 4 - yTarget) < 14 ? yTarget + 18 : gapMid;
+  const showLeftLabel = isSurplus && yEOM - yCeil > 48;
 
   // Today pill: above the point unless that hits the top edge or the ceiling line; never outside the plot
   const placeBelow = yToday < PAD_T + 22 || Math.abs((yToday - 18) - yCeil) < 14;
@@ -110,10 +120,17 @@ export const ForecastingTrajectoryChart = memo(({
     <div className="relative w-full bg-surface border-b border-line select-none">
       {/* Legend: colours are decoded here once; the numbers live on the chart's own badges and the pods below. */}
       <div className="flex items-center gap-4 px-3 py-1.5 bg-surface border-b border-line text-[11px] font-mono select-none flex-wrap">
-        <div className="flex items-center gap-2">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-          <span className="text-[11px] font-black uppercase text-neutral-200">เส้นทางยอดใช้จ่าย</span>
-        </div>
+        {paceStatus && (
+          <span
+            className="font-black px-1.5 py-0.5 rounded-pill border"
+            style={{ backgroundColor: `${paceStatus.color}15`, color: paceStatus.color, borderColor: `${paceStatus.color}40` }}
+          >
+            {paceStatus.label}
+          </span>
+        )}
+        <span className="text-neutral-400 mr-auto">
+          วันที่ <span className="text-white font-bold">{today}/{totalDays}</span> · เหลือ <span className="text-neutral-200 font-bold">{totalDays - today} วัน</span>
+        </span>
         <div className="flex items-center gap-1.5">
           <span className="w-2.5 h-[2px] bg-expense inline-block" />
           <span className="text-neutral-400">จ่ายจริงสะสม</span>
@@ -132,6 +149,12 @@ export const ForecastingTrajectoryChart = memo(({
             <span className="text-neutral-400">ช่วงจาก 3 เดือนก่อน</span>
           </div>
         )}
+        {trialExpense !== null && (
+          <div className="flex items-center gap-1.5">
+            <span className="w-2.5 h-[2px] border-t border-dashed border-white inline-block" />
+            <span className="text-neutral-400">ยอดที่ลอง</span>
+          </div>
+        )}
         {targetExpense > 0 && (
           <div className="flex items-center gap-1.5">
             <span className="w-2.5 h-[2px] border-t border-dashed border-sky-400 inline-block" />
@@ -140,7 +163,7 @@ export const ForecastingTrajectoryChart = memo(({
         )}
       </div>
 
-      <div ref={containerRef} className="w-full h-[202px] relative px-1">
+      <div ref={containerRef} className="w-full h-[236px] relative px-1">
         <svg
           viewBox={`0 0 ${viewW} ${VIEW_H}`}
           className="w-full h-full overflow-visible cursor-crosshair"
@@ -214,6 +237,19 @@ export const ForecastingTrajectoryChart = memo(({
 
           <path d={actualPath} fill="none" stroke={tc('expense')} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
           <path d={`M ${xToday} ${yToday} L ${xEOM} ${yEOM}`} fill="none" stroke={trendColor} strokeWidth="2" strokeDasharray="4 3" strokeLinecap="round" />
+
+          {showLeftLabel && (
+            <MonoText x={xEOM - 10} y={leftLabelY} fill={tc('income')} fontWeight="bold" textAnchor="end" stroke={tc('surface')} strokeWidth="3" paintOrder="stroke">
+              เหลือ {formatBaht(projectedSurplus)}
+            </MonoText>
+          )}
+
+          {trialExpense !== null && (
+            <g data-trial>
+              <path d={`M ${xToday} ${yToday} L ${xEOM} ${getY(trialExpense)}`} fill="none" stroke={tc('ink-display')} strokeWidth="1.5" strokeDasharray="4 3" />
+              <circle cx={xEOM} cy={getY(trialExpense)} r="3.5" fill={tc('ink-display')} />
+            </g>
+          )}
 
           {/* Today */}
           <line x1={xToday} y1={PAD_T} x2={xToday} y2={baseY} stroke={tc('ink-muted')} strokeWidth="1" strokeDasharray="2 2" />

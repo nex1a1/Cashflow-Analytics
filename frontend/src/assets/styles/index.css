@@ -574,6 +574,16 @@ h1, h2, h3, h4, h5, h6 {
   background-color: rgba(var(--cat-color-rgb), 0.95) !important;
 }
 
+/* Cashflow table crosshair: row = tr:hover, column = [data-colhover] set by CashflowTable.
+   No transition on purpose: a fade leaves a trail behind the mouse. */
+.cashflow-tint { --tint: 0; background-color: rgba(var(--cell-rgb), var(--tint)); }
+tbody tr:hover > .cashflow-tint { --tint: 0.12; }
+.cashflow-tint[data-colhover] { --tint: 0.14; }
+tbody tr:hover > .cashflow-tint[data-colhover] { --tint: 0.22; }
+tbody tr:hover > .cashflow-tint-sub { --tint: 0.1; }
+.cashflow-tint-sub[data-colhover] { --tint: 0.12; }
+tbody tr:hover > .cashflow-tint-sub[data-colhover] { --tint: 0.18; }
+
 /* Column Header Hover style when directly hovering the header */
 .heatmap-header-cell:hover {
   background-color: rgb(var(--surface-elevated)) !important;

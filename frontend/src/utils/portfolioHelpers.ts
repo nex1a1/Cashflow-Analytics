@@ -27,7 +27,7 @@ export const defaultUnitLabel = (kind: AssetKind): string => UNIT_LABELS[kind];
 export const signedTradeAmount = (side: 'buy' | 'sell', amount: number): number =>
   side === 'sell' ? -Math.abs(amount) : Math.abs(amount);
 
-const STALE_AFTER_MS = 24 * 60 * 60 * 1000;
+export const STALE_AFTER_MS = 24 * 60 * 60 * 1000;
 
 export interface PriceAge {
   label: string; // "ข้อมูล ณ 30 ก.ย. 26 16:26" (ปี ค.ศ. เหมือนวันที่อื่นในแอป)
@@ -36,9 +36,10 @@ export interface PriceAge {
 
 /**
  * priceAt = เวลาของราคา (เวลาตลาด) ใช้เขียนป้าย · checkedAt = เวลาที่ดึง/กรอกล่าสุด ใช้ตัดสินว่าเก่า
+ * ใน component ใช้ usePriceAge แทน (อ่านนาฬิกาตอน render ตรงๆ แล้ว React Compiler แคชไว้ คำเตือนราคาเก่าจะไม่ขึ้น)
  * แยกกันเพราะเสาร์อาทิตย์ราคาปิดวันศุกร์ยังเป็นราคาล่าสุดจริง ไม่ใช่ราคาค้าง
  */
-export function describePriceAge(priceAt: string | null, now: number = Date.now(), checkedAt: string | null = priceAt): PriceAge | null {
+export function describePriceAge(priceAt: string | null, now: number, checkedAt: string | null = priceAt): PriceAge | null {
   if (!priceAt) return null;
   const t = Date.parse(priceAt);
   if (Number.isNaN(t)) return null;
@@ -103,19 +104,30 @@ export interface TradeSummary {
   soldUnits: number;
 }
 
-/** เติมยอดคงเหลือ + กำไรต่อรายการขาย และรวมยอดซื้อ/ขาย — ต้นทุนเฉลี่ยถ่วงน้ำหนักแบบเดียวกับ portfolioMath */
+/**
+ * เติมยอดคงเหลือ + กำไรต่อรายการขาย และรวมยอดซื้อ/ขาย — ต้นทุนเฉลี่ยถ่วงน้ำหนักและลำดับแบบเดียวกับ portfolioMath (backend)
+ * รับรายการตามที่ API ส่งมา (ใหม่สุดก่อน) จึงกลับลำดับก่อนเรียงวันที่ ให้รายการวันเดียวกันอยู่ตามลำดับที่บันทึก
+ */
 export function summarizeTrades(trades: PortfolioTrade[]): TradeSummary {
-  // ponytail: ไม่ทำ fallback "ซื้อก่อนขายในวันเดียวกัน" แบบฝั่ง backend — เรียงตามลำดับที่ได้มา (ยอดรวมของสินทรัพย์ยังมาจาก backend)
-  const ordered = [...trades].sort((a, b) => a.date.localeCompare(b.date));
+  const entered = [...trades].reverse().sort((a, b) => a.date.localeCompare(b.date));
+  const inEntryOrder = runTrades(entered);
+  if (!inEntryOrder.oversold) return inEntryOrder.summary;
+  // บันทึกรายการขายก่อนรายการซื้อของวันเดียวกัน → ให้ซื้อมาก่อนขายภายในวัน
+  return runTrades([...entered].sort((a, b) => a.date.localeCompare(b.date) || (a.side === b.side ? 0 : a.side === 'buy' ? -1 : 1))).summary;
+}
+
+function runTrades(ordered: PortfolioTrade[]): { summary: TradeSummary; oversold: boolean } {
   const s: TradeSummary = { rows: [], buyCount: 0, sellCount: 0, boughtAmount: 0, soldAmount: 0, boughtUnits: 0, soldUnits: 0 };
   let units = 0;
   let cost = 0;
+  let oversold = false;
   for (const t of ordered) {
     let realized: number | null = null;
     if (t.side === 'buy') {
       units += t.units; cost += t.amount;
       s.buyCount++; s.boughtAmount += t.amount; s.boughtUnits += t.units;
     } else {
+      if (t.units - units > 1e-9) oversold = true;
       const sold = Math.min(t.units, units);
       const removed = units > 1e-9 ? cost * (sold / units) : 0;
       realized = t.amount - removed;
@@ -125,7 +137,7 @@ export function summarizeTrades(trades: PortfolioTrade[]): TradeSummary {
     }
     s.rows.push({ ...t, balance: units, realized });
   }
-  return s;
+  return { summary: s, oversold };
 }
 
 /** ช่วงที่ถือรอบล่าสุด: เริ่มที่ซื้อครั้งแรกหลังยอดเป็นศูนย์ · to = วันที่ขายหมด (null = ยังถืออยู่) */

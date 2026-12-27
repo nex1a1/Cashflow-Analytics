@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findRentGroupId, goalResult, lineTotals, rangeTrend, reflectionHints, splitSmallLines, summarizeKakeibo, unitRange, unitTrend } from '../kakeibo';
+import { findRentGroupId, fourSplit, goalResult, isReviewTime, lineTotals, rangeTrend, reflectionHints, safeToSpend, splitSmallLines, summarizeKakeibo, unitRange, unitTrend, fixedRuleAt } from '../kakeibo';
 
 describe('kakeibo', () => {
   it('October 2026 starts on a Thursday: Thu–Sat, then full weeks, ending Sat 31', () => {
@@ -45,7 +45,7 @@ describe('kakeibo', () => {
       { date: '2026-09-11', amount: -1000, group_type: 'savings' }, // sell
       { date: '2026-10-01', amount: 999, group_type: 'expense' }, // outside
     ], '2026-09')!;
-    expect(s).toMatchObject({ income: 3_000_000, goal: 600_000, need: 500_000, want: 150_000, invested: 200_000, expense: 650_000, left: 2_350_000, spendable: 1_750_000 });
+    expect(s).toMatchObject({ income: 3_000_000, goal: 600_000, need: 500_000, want: 150_000, invested: 200_000, expense: 650_000, left: 2_350_000});
     // 1 Sep 2026 is a Tuesday → first week is Tue–Sat
     expect(s.weeks.map((w) => [w.start, w.end, w.spent])).toEqual([
       ['2026-09-01', '2026-09-05', 500_000], ['2026-09-06', '2026-09-12', 100_000], ['2026-09-13', '2026-09-19', 0],
@@ -228,5 +228,47 @@ describe('unitTrend / splitSmallLines / plannedDate', () => {
   it('planLines: plannedDate is the first date still ahead', () => {
     const lines = planLines([r('2026-10-31', 10, 'expense', 'need'), r('2026-10-20', 10, 'expense', 'need'), r('2026-10-05', 10, 'expense', 'need')], '2026-10', undefined, '2026-10-10')!;
     expect(lines.need[0]).toMatchObject({ actual: 3_000, planned: 2_000, plannedDate: '2026-10-20' });
+  });
+});
+
+describe('fixedRuleAt', () => {
+  it('a bill taken out of Fix Cost this month is not reported as new', () => {
+    const bill = (date: string) => ({ date, amount: 419, group_type: 'expense', allocation_type: 'need', category_id: 'net', category: 'Netflix' });
+    const rule = { categoryIds: new Set(['net']), itemKeys: new Set<string>(), until: new Map([['net', '2026-10-01']]) };
+    const rows = [bill('2026-09-05'), bill('2026-10-05')];
+    const prev = lineTotals(planLines(rows, '2026-09', fixedRuleAt(rule, '2026-10-31')));
+    expect(reflectionHints(planLines(rows, '2026-10', rule)!, prev, [], 'เดือน')).toEqual([]);
+  });
+});
+
+describe('safeToSpend', () => {
+  it('counts income already in, takes off planned spending and the 20% goal, and spreads the rest over the days left', () => {
+    const rows = [
+      { date: '2026-10-01', amount: 20_000, group_type: 'income' },
+      { date: '2026-10-28', amount: 34_000, group_type: 'income' }, // still to come
+      { date: '2026-10-02', amount: 5_000, group_type: 'expense', allocation_type: 'need' },
+      { date: '2026-10-31', amount: 6_000, group_type: 'expense', allocation_type: 'need' }, // planned
+    ];
+    const today = '2026-10-22';
+    const plan = summarizeKakeibo(rows, '2026-10')!;
+    const actual = summarizeKakeibo(rows.filter((r) => r.date <= today), '2026-10')!;
+    // 20,000 − 5,000 − 6,000 − 4,000 goal = 5,000 over 22–31 Oct
+    expect(safeToSpend(plan, actual, today)).toEqual({ amount: 500_000, daysLeft: 10, perDay: 50_000 });
+    // own goal ฿1,000 instead of 20% (฿4,000): ฿3,000 more to spend
+    expect(safeToSpend(plan, actual, today, 100_000)).toMatchObject({ amount: 800_000, perDay: 80_000 });
+  });
+});
+
+describe('fourSplit / isReviewTime', () => {
+  it('the picked kind wins, the rest follow NEED/WANT, and the four add up to the expense of the range', () => {
+    const r = (date: string, amount: number, category_id: string, allocation_type: string, group_type = 'expense') => ({ date, amount, category_id, allocation_type, group_type });
+    const rows = [r('2026-10-01', 100, 'food', 'need'), r('2026-10-02', 50, 'food', 'want'), r('2026-10-03', 30, 'book', 'want'), r('2026-10-04', 20, 'doc', 'need'),
+      r('2026-11-01', 999, 'food', 'need'), r('2026-10-05', 500, 'fund', 'savings', 'savings')];
+    const { totals, byCategory } = fourSplit(rows, { start: '2026-10-01', end: '2026-10-31' }, { book: 'culture', doc: 'unexpected' });
+    expect(totals).toEqual({ need: 10_000, want: 5_000, culture: 3_000, unexpected: 2_000 });
+    expect(byCategory.get('food')).toBe(15_000);
+  });
+  it('review time runs from the last 5 days to 7 days after the end', () => {
+    expect(['2026-10-26', '2026-10-27', '2026-11-07', '2026-11-08'].map((d) => isReviewTime('2026-10-31', d))).toEqual([false, true, true, false]);
   });
 });

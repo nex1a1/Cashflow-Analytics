@@ -2,7 +2,8 @@ import { memo, useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { PortfolioAsset } from '@/types';
 import { formatMoney } from '@/utils/formatters';
-import { ASSET_KIND_LABELS, describePriceAge, formatSignedPct, formatUnits, fromBaseUnits, isGoldKind, plColor, trimNum } from '@/utils/portfolioHelpers';
+import { ASSET_KIND_LABELS, formatSignedPct, formatUnits, fromBaseUnits, isGoldKind, plColor, trimNum } from '@/utils/portfolioHelpers';
+import usePriceAge from '@/hooks/usePriceAge';
 import AssetDetail from './AssetDetail';
 
 interface AssetRowProps {
@@ -26,7 +27,7 @@ const TRADE_BTN = 'px-2 py-1 text-[11px] font-bold border border-line text-ink-s
 const AssetRow = memo(function AssetRow({ asset, onSetPrice, onTrade, onEdit, color, weight, priceError }: AssetRowProps) {
   const [open, setOpen] = useState(false);
   const held = asset.units > 0;
-  const age = describePriceAge(asset.priceAt, undefined, asset.priceCheckedAt);
+  const age = usePriceAge(asset.priceAt, asset.priceCheckedAt);
   const unit = asset.unitLabel || 'หน่วย';
 
   return (

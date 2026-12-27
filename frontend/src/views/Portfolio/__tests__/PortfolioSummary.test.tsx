@@ -87,6 +87,16 @@ describe('PortfolioSummary profit and loss', () => {
 
 });
 
+describe('PortfolioSummary below-cost note', () => {
+  it('follows what is still held, not a loss already taken by selling', () => {
+    mount(mkPortfolio([mkAsset('a')], { unrealized: 100, realized: -500, bought: 1000 }));
+    expect(text()).not.toContain('ต่ำกว่าต้นทุน');
+    act(() => root!.render(<PortfolioSummary portfolio={mkPortfolio([mkAsset('a')], { unrealized: -100, realized: 500, bought: 1000 })} />));
+    expect(text()).toContain('ต่ำกว่าต้นทุน');
+    expect(text()).not.toContain('ชั่วคราว');
+  });
+});
+
 describe('PortfolioSummary annual return', () => {
 
   it('under a year: a dash with the reason', () => {

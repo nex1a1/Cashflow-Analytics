@@ -1,6 +1,6 @@
-import { memo } from 'react';
+import { memo, useState } from 'react';
 import {
-  TrendingDown, Gauge, ShieldCheck, Home, Wallet, Navigation,
+  TrendingDown, Calculator, ShieldCheck, Home, Wallet, Navigation,
   Zap, Award, AlertTriangle, CheckCircle2, Target, ShoppingBag, MoveVertical
 } from 'lucide-react';
 import { formatBaht, formatMoney } from '@/utils/formatters';
@@ -16,6 +16,7 @@ interface SummaryForecastingProps {
 }
 
 export const SummaryForecasting = memo(({ analytics, showSkeleton }: SummaryForecastingProps) => {
+  const [trialText, setTrialText] = useState('');
   const { showForecasting, projectedExpense, safeToSpend, projectedSurplus, forecastingDetails } = analytics;
 
   if (!showForecasting) return null;
@@ -24,7 +25,6 @@ export const SummaryForecasting = memo(({ analytics, showSkeleton }: SummaryFore
   const currentDay              = details.currentDay              || 1;
   const lastDayOfMonth          = details.lastDayOfMonth          || 30;
   const remainingDays           = details.remainingDays           || 0;
-  const monthProgressPct        = details.monthProgressPct        || 0;
   const fixedTotal              = details.fixedTotal              || 0;
   const variableUpToToday       = details.variableUpToToday       || 0;
   const projectedVariableRemaining = details.projectedVariableRemaining || 0;
@@ -44,7 +44,6 @@ export const SummaryForecasting = memo(({ analytics, showSkeleton }: SummaryFore
   const safeToSpendForTarget     = details.safeToSpendForTarget     || 0;
   const projectedRange           = details.projectedRange           ?? null;
   const paceStatus  = details.paceStatus  || { label: 'คุมงบได้ดี', color: tc('income'), bg: 'bg-emerald-950/30' };
-  const eomStatus   = details.eomStatus   || { label: 'โซนปลอดภัยสูง', color: tc('income'), bg: 'bg-emerald-950/40', border: 'border-emerald-500' };
 
   const headroom            = safeToSpend - actualDailyVariableAvg;
   const actualSafePaceRatio = safeToSpend > 0 ? (actualDailyVariableAvg / safeToSpend) * 100 : 100;
@@ -59,6 +58,12 @@ export const SummaryForecasting = memo(({ analytics, showSkeleton }: SummaryFore
   const targetLeftover = (maxAllowedExpense * leftoverTarget) / 100;
   const paceRemaining  = Math.max(0, projectedVariableRemaining - plannedAhead);
 
+  // "What if I spend this much a day": only the daily pace changes; bills, spent money and planned rows stay as forecast.
+  const trialPace    = trialText.trim() === '' ? NaN : Number(trialText);
+  const hasTrial     = remainingDays > 0 && Number.isFinite(trialPace);
+  const trialDelta   = hasTrial ? (trialPace - actualDailyVariableAvg) * remainingDays : 0;
+  const trialSurplus = projectedSurplus - trialDelta;
+
   // Stacked proportions
   const totalProj  = Math.max(1, projectedExpense);
   const fixedPct   = Math.min(100, Math.max(0, (fixedTotal / totalProj) * 100));
@@ -67,45 +72,7 @@ export const SummaryForecasting = memo(({ analytics, showSkeleton }: SummaryFore
 
   return (
     <div className="flex flex-col h-full bg-canvas">
-      {/* 1. Status Bar — the one place pace/EOM status and day-count live; the ceiling value itself lives on the chart and next to Pod 1's headline, not repeated here. */}
-      <div className="px-3.5 py-1.5 bg-surface border-b border-line flex items-center gap-4 flex-wrap">
-        <div className="flex items-center gap-1.5">
-          <Gauge className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
-          <span className="text-[11px] font-mono font-bold uppercase text-neutral-400">จังหวะใช้จ่าย:</span>
-          <span
-            className="text-[11px] font-mono font-black uppercase px-1.5 py-0.5 rounded-pill border"
-            style={{ backgroundColor: `${paceStatus.color}15`, color: paceStatus.color, borderColor: `${paceStatus.color}40` }}
-          >
-            {paceStatus.label}
-          </span>
-        </div>
-
-        <div
-          className={`px-1.5 py-0.5 rounded-pill border text-[11px] font-mono font-black uppercase flex items-center gap-1 ${eomStatus.bg} ${eomStatus.border}`}
-          style={{ color: eomStatus.color }}
-        >
-          <ShieldCheck className="w-3 h-3 shrink-0" />
-          <span>{eomStatus.label}</span>
-        </div>
-
-        <div className="flex items-center gap-2 text-[11px] font-mono">
-          <span className="text-neutral-400">
-            ผ่านไปแล้ว: <span className="text-white font-bold">{currentDay}/{lastDayOfMonth}</span>
-            <span className="text-neutral-500"> ({monthProgressPct.toFixed(0)}%)</span>
-          </span>
-          <div className="w-20 h-1.5 bg-neutral-800 overflow-hidden relative border border-neutral-700/60">
-            <div
-              className="h-full transition-none"
-              style={{ width: `${Math.min(100, monthProgressPct)}%`, backgroundColor: paceStatus.color }}
-            />
-          </div>
-          <span className="text-neutral-400">
-            เหลือ <span className="text-neutral-200 font-bold">{remainingDays} วัน</span>
-          </span>
-        </div>
-      </div>
-
-      {/* 2. Trajectory Radar Sparkline Graph with Waypoint HUD */}
+      {/* 1. The month so far and where it is heading, with the pace verdict and the day count in its header */}
       <ForecastingTrajectoryChart
         currentDay={currentDay}
         lastDayOfMonth={lastDayOfMonth}
@@ -117,9 +84,11 @@ export const SummaryForecasting = memo(({ analytics, showSkeleton }: SummaryFore
         actualDailySeries={actualDailySeries}
         targetExpense={targetExpense}
         projectedRange={projectedRange}
+        trialExpense={hasTrial ? projectedExpense + trialDelta : null}
+        paceStatus={paceStatus}
       />
 
-      {/* 3. 3-Column Cockpit Telemetry Pods */}
+      {/* 2. The numbers behind it */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-px bg-surface-elevated flex-1">
 
         {/* POD 1: Monthly Outflow Forecast */}
@@ -232,8 +201,8 @@ export const SummaryForecasting = memo(({ analytics, showSkeleton }: SummaryFore
             {showSkeleton ? (
               <Shimmer className="h-8 w-32 my-1" />
             ) : (
-              <div className="flex items-baseline justify-between gap-2">
-                <div className={`text-2xl xl:text-3xl font-black tabular-nums tracking-tight leading-none ${
+              <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+                <div className={`text-2xl xl:text-3xl font-black tabular-nums tracking-tight leading-none whitespace-nowrap ${
                   headroom >= 0 ? 'text-emerald-400' : 'text-danger'
                 }`}>
                   {formatMoney(safeToSpend)}
@@ -354,6 +323,35 @@ export const SummaryForecasting = memo(({ analytics, showSkeleton }: SummaryFore
               {isUnderTarget && <span className="text-warn font-bold">ขาดอีก {formatBaht(targetShortfall)} ถึงเป้า</span>}
               {!isDeficit && !isUnderTarget && <span className="text-emerald-400 font-bold">คุมงบได้ตามเป้า</span>}
             </div>
+            {remainingDays > 0 && (
+              <>
+                <div className="flex justify-between items-center py-0.5">
+                  <label htmlFor="forecast-trial" className="text-neutral-400 flex items-center gap-1.5">
+                    <Calculator size={12} className="text-neutral-400 shrink-0" />
+                    ลองใช้วันละ:
+                  </label>
+                  <input
+                    id="forecast-trial"
+                    type="text"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    value={trialText}
+                    placeholder={actualDailyVariableAvg.toFixed(0)}
+                    onChange={e => {
+                      const next = e.target.value.replace(/,/g, '');
+                      if (/^\d{0,7}(\.\d{0,2})?$/.test(next)) setTrialText(next);
+                    }}
+                    className="w-24 px-2 py-0.5 bg-surface border border-line rounded-pill text-right text-white font-bold tabular-nums placeholder:text-ink-muted placeholder:font-normal focus:outline-none focus-visible:ring-1 focus-visible:ring-accent-ink"
+                  />
+                </div>
+                <div className="flex justify-between items-center py-0.5" aria-live="polite">
+                  <span className="text-neutral-400 pl-[18px]">{hasTrial && trialSurplus < 0 ? 'สิ้นเดือนจะติดลบ:' : 'สิ้นเดือนจะเหลือ:'}</span>
+                  <span className={`font-bold tabular-nums ${!hasTrial ? 'text-ink-muted' : trialSurplus < 0 ? 'text-danger' : trialSurplus < targetLeftover ? 'text-warn' : 'text-emerald-400'}`}>
+                    {hasTrial ? formatBaht(trialSurplus) : 'ใส่ยอดด้านบน'}
+                  </span>
+                </div>
+              </>
+            )}
             {estimatedIncome > 0 && (
               <div className="py-0.5 text-neutral-400">รวมรายรับที่ยังไม่ลง {formatBaht(estimatedIncome)} จากประวัติ</div>
             )}

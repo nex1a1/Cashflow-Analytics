@@ -48,7 +48,7 @@ const mount = () => {
 const text = () => container!.textContent ?? '';
 const mode = (label: string) => byText('button', label)!;
 /** Category cells in the visible grid, in order. */
-const catCells = () => [...container!.querySelectorAll<HTMLElement>('div.grid-flow-col [aria-label]')];
+const catCells = () => [...container!.querySelectorAll<HTMLElement>('div.grid-flow-row [aria-label]')];
 const catNames = () => catCells().map(c => c.getAttribute('aria-label')!.split(':')[0]);
 const allocCells = () => [...container!.querySelectorAll<HTMLElement>('[role="group"][aria-label]')].filter(g => !g.getAttribute('aria-label')!.startsWith('ซื้อ'));
 const alloc = (name: string) => allocCells().find(c => c.getAttribute('aria-label')!.startsWith(name))!;

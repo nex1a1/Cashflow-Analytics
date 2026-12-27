@@ -58,8 +58,8 @@ const PortfolioSummary = memo(function PortfolioSummary({ portfolio }: { portfol
               <Row small label="รวมพอร์ตและเงินออมทั่วไป" value={`${formatBaht(totals.marketValue + generalSavings)}`} />
             </dl>
           )}
-          {totalPl < 0 && (
-            <p className="text-[11px] text-ink-muted">ตอนนี้มูลค่าต่ำกว่าต้นทุนชั่วคราว ราคาขึ้นลงเป็นเรื่องปกติของการลงทุนระยะยาว</p>
+          {totals.unrealized < 0 && (
+            <p className="text-[11px] text-ink-muted">สินทรัพย์ที่ถืออยู่มีมูลค่ารวมต่ำกว่าต้นทุน ราคาขึ้นลงเป็นเรื่องปกติของการลงทุนระยะยาว</p>
           )}
         </section>
 

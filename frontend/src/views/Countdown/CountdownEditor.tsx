@@ -5,7 +5,7 @@ import IconPicker from '@/components/shared/IconPicker';
 import FieldError from '@/components/shared/FieldError';
 import ConfirmDeleteButton from '@/components/shared/ConfirmDeleteButton';
 import ColorPicker from '@/components/shared/ColorPicker';
-import { addMonthsClamped, type CountdownEvent, type CountdownRepeat } from '@/utils/countdown';
+import { addMonthsClamped, rangeProblem, type CountdownEvent, type CountdownRepeat } from '@/utils/countdown';
 import IconBadge from './IconBadge';
 import { colorWash, formatLongDate } from './countdownFormat';
 
@@ -34,7 +34,7 @@ const MAX_MONTHS = 120;
 
 export type CountdownDraft = Omit<CountdownEvent, 'id'> & { id?: string };
 
-export const emptyDraft = (today: string): CountdownDraft => ({ title: '', date: today, repeat: 'none', icon: null, color: null, note: null, pinned: false, everyMonths: null });
+export const emptyDraft = (today: string): CountdownDraft => ({ title: '', date: today, repeat: 'none', icon: null, color: null, note: null, pinned: false, everyMonths: null, endDate: null, doneThrough: null, isTask: false });
 
 interface Props {
   /** the event being edited, or a blank draft for a new one; the parent remounts this with a `key` when it switches */
@@ -54,6 +54,7 @@ export default function CountdownEditor({ initial, today, onSave, onDone, onDele
   const [kind, setKind] = useState<Kind>(initial.everyMonths ? 'every' : initial.repeat);
   const [months, setMonths] = useState(String(initial.everyMonths ?? 6)); // text, so the box can be empty while typing
   const [monthsError, setMonthsError] = useState<string | null>(null);
+  const [rangeError, setRangeError] = useState<string | null>(null);
   const [titleError, setTitleError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -62,14 +63,24 @@ export default function CountdownEditor({ initial, today, onSave, onDone, onDele
 
   const every = /^\d+$/.test(months) && Number(months) >= 1 && Number(months) <= MAX_MONTHS ? Number(months) : null;
 
+  const canRange = kind === 'none' || kind === 'yearly';
+  const endDate = canRange ? draft.endDate : null; // kept in the draft, so switching the repeat back brings it back
+  const setDates = (dates: Partial<Pick<CountdownDraft, 'date' | 'endDate'>>) => { setDraft(d => ({ ...d, ...dates })); setRangeError(null); };
+
   const submit = async (send: Props['onSave'], date = draft.date) => {
     if (!draft.title.trim()) { setTitleError('ใส่ชื่อเหตุการณ์ก่อน'); return; }
     if (kind === 'every' && !every) { setMonthsError(`ใส่จำนวนเดือน 1–${MAX_MONTHS}`); return; }
+    const problem = endDate && rangeProblem(date, endDate, kind === 'yearly');
+    if (problem) { setRangeError(problem); return; }
+    const repeat = kind === 'every' ? 'none' : kind;
+    // a mark belongs to the rounds it was made on: other dates or another repeat start clean
+    const isTask = repeat !== 'none' && draft.isTask;
+    const sameRounds = date === initial.date && endDate === initial.endDate && repeat === initial.repeat;
     setSaving(true);
     setSaveError(null);
     const err = await send({
       ...draft, date, title: draft.title.trim(), note: draft.note?.trim() || null,
-      repeat: kind === 'every' ? 'none' : kind, everyMonths: kind === 'every' ? every : null,
+      repeat, isTask, doneThrough: isTask && sameRounds ? draft.doneThrough : null, everyMonths: kind === 'every' ? every : null, endDate,
     });
     setSaving(false);
     if (err) setSaveError(err);
@@ -111,8 +122,21 @@ export default function CountdownEditor({ initial, today, onSave, onDone, onDele
         </div>
 
         <div>
-          <span className={LABEL}>{kind === 'every' ? 'ทำครั้งล่าสุดเมื่อ' : 'วันที่'}</span>
-          <DatePicker value={draft.date} onChange={v => set('date', v)} className={DATE_BTN} />
+          <span className={LABEL}>{kind === 'every' ? 'ทำครั้งล่าสุดเมื่อ' : endDate ? 'วันเริ่ม' : 'วันที่'}</span>
+          <DatePicker value={draft.date} onChange={v => setDates({ date: v })} className={DATE_BTN} />
+          {canRange && (
+            <label className="mt-2 flex items-center gap-2 text-xs font-bold text-ink-body cursor-pointer select-none">
+              <input type="checkbox" checked={!!endDate} onChange={e => setDates({ endDate: e.target.checked ? addMonthsClamped(draft.date, 1) : null })} className="accent-[rgb(var(--accent))]" />
+              เป็นช่วงหลายวัน
+            </label>
+          )}
+          {endDate && (
+            <div className="mt-2">
+              <span className={LABEL}>ถึงวันที่</span>
+              <DatePicker value={endDate} onChange={v => setDates({ endDate: v })} className={DATE_BTN} />
+              <FieldError id={`${uid}-range-err`} message={rangeError} />
+            </div>
+          )}
         </div>
 
         <div>
@@ -141,7 +165,7 @@ export default function CountdownEditor({ initial, today, onSave, onDone, onDele
                 type="button"
                 role="radio"
                 aria-checked={kind === r.id}
-                onClick={() => { setKind(r.id); setMonthsError(null); }}
+                onClick={() => { setKind(r.id); setMonthsError(null); setRangeError(null); }}
                 className={`py-1.5 text-xs font-bold ${kind === r.id ? 'bg-accent text-on-accent' : 'bg-surface text-ink-body hover:text-ink-display'}`}
               >
                 {r.label}
@@ -169,7 +193,15 @@ export default function CountdownEditor({ initial, today, onSave, onDone, onDele
               </p>
             </>
           ) : (
-            <p className="mt-1 text-[11px] text-ink-muted">{REPEATS.find(r => r.id === kind)?.hint}</p>
+            <p className="mt-1 text-[11px] text-ink-muted">{endDate
+              ? `นับถึงวันเริ่ม แล้วนับวันที่เหลือจนจบช่วง${kind === 'yearly' ? ' จบแล้วนับรอบปีหน้า' : ''}`
+              : REPEATS.find(r => r.id === kind)?.hint}</p>
+          )}
+          {(kind === 'monthly' || kind === 'yearly') && (
+            <label className="mt-2 flex items-center gap-2 text-xs font-bold text-ink-body cursor-pointer select-none">
+              <input type="checkbox" checked={draft.isTask} onChange={e => set('isTask', e.target.checked)} className="accent-[rgb(var(--accent))]" />
+              <span>มีปุ่มทำแล้ว <span className="font-normal text-[11px] text-ink-muted">เช่น จ่ายบัตร ต่อภาษี</span></span>
+            </label>
           )}
         </div>
 

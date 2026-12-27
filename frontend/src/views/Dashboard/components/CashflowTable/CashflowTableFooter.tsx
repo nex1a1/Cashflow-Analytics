@@ -9,7 +9,6 @@ import { tc, readable } from '@/constants/theme';
 export const CashflowTableFooter = React.memo(({
   activeIncomeGroups, activeExpenseGroups, expandedGroups,
   getActiveCatsForGroup, analytics, thinBorder, boundaryBorder, boxBorder,
-  hoveredCol, setHoveredCol,
   excludedMonths, excludedGroups, excludedCategories, categories,
   filteredCatMap = {}, filteredGroupMap = {},
 }: FooterProps) => {
@@ -61,11 +60,8 @@ export const CashflowTableFooter = React.memo(({
     <tfoot className={`font-bold border-t ${thinBorder} sticky bottom-0 z-20 shadow-[0_-2px_10px_rgb(0_0_0/calc(0.1*var(--shadow-k)))]`}>
       <tr className="text-slate-200">
         <td
-          onMouseEnter={() => setHoveredCol('month')}
-          onMouseLeave={() => setHoveredCol(null)}
-          className={`px-3 py-2.5 text-center sticky left-0 z-30 border-l border-r border-b ${thinBorder} shadow-[4px_0_8px_-4px_rgb(0_0_0/calc(0.15*var(--shadow-k)))] transition-colors ${MONTH_COL_CLS} ${
-            hoveredCol === 'month' ? 'bg-surface-hover' : 'bg-canvas'
-          }`}
+          data-col="month"
+          className={`px-3 py-2.5 text-center sticky left-0 z-30 border-l border-r border-b ${thinBorder} shadow-[4px_0_8px_-4px_rgb(0_0_0/calc(0.15*var(--shadow-k)))] ${MONTH_COL_CLS} bg-canvas data-colhover:bg-surface-hover`}
         >
           รวมทั้งหมด
         </td>
@@ -73,18 +69,13 @@ export const CashflowTableFooter = React.memo(({
           const isExpanded = expandedGroups.has(g.id);
           const cats = getActiveCatsForGroup(g.id);
           const isLastIncome = idx === activeIncomeGroups.length - 1;
-          const colId = `g-${g.id}`;
-          const isColHovered = hoveredCol === colId;
           const isGroupExcluded = excludedGroups.has(g.id);
 
           return (
             <React.Fragment key={g.id}>
               <td
-                onMouseEnter={() => setHoveredCol(colId)}
-                onMouseLeave={() => setHoveredCol(null)}
-                className={`px-3 py-2.5 truncate border-l border-b transition-colors ${isExpanded ? boxBorder : thinBorder} ${isLastIncome && !isExpanded ? boundaryBorder : ''} ${GROUP_COL_CLS} ${
-                  isColHovered ? 'bg-surface-hover' : 'bg-canvas'
-                } ${isGroupExcluded ? 'opacity-40 select-none text-neutral-400 line-through' : ''}`}
+                data-col={`g-${g.id}`}
+                className={`px-3 py-2.5 truncate border-l border-b ${isExpanded ? boxBorder : thinBorder} ${isLastIncome && !isExpanded ? boundaryBorder : ''} ${GROUP_COL_CLS} bg-canvas data-colhover:bg-surface-hover ${isGroupExcluded ? 'opacity-40 select-none text-neutral-400 line-through' : ''}`}
                 style={{ color: isGroupExcluded ? undefined : readable(g.color || tc('income')) }}
               >
                 {formatMoney(calculateActiveMonthGroupTotal({
@@ -92,19 +83,14 @@ export const CashflowTableFooter = React.memo(({
                 }))}
               </td>
               {isExpanded && cats.map((c, cIdx) => {
-                const catColId = `c-${c.id}`;
-                const isCatColHovered = hoveredCol === catColId;
                 const isCatExcluded = excludedCategories?.has(c.id);
                 const isCatFaded = isGroupExcluded || isCatExcluded;
 
                 return (
                   <td
                     key={c.id}
-                    onMouseEnter={() => setHoveredCol(catColId)}
-                    onMouseLeave={() => setHoveredCol(null)}
-                    className={`px-2 py-2.5 text-[11px] font-black uppercase truncate border-l border-b transition-colors ${cIdx === cats.length - 1 && isLastIncome ? boundaryBorder : thinBorder} ${CAT_COL_CLS} ${
-                      isCatColHovered ? 'bg-surface-hover' : 'bg-canvas'
-                    } ${isCatFaded ? 'opacity-40 select-none text-neutral-400 line-through' : ''}`}
+                    data-col={`c-${c.id}`}
+                    className={`px-2 py-2.5 text-[11px] font-black uppercase truncate border-l border-b ${cIdx === cats.length - 1 && isLastIncome ? boundaryBorder : thinBorder} ${CAT_COL_CLS} bg-canvas data-colhover:bg-surface-hover ${isCatFaded ? 'opacity-40 select-none text-neutral-400 line-through' : ''}`}
                     style={{ color: isCatFaded ? tc('ink-muted') : (c.color ? readable(c.color) : undefined) }}
                   >
                     {formatMoney(
@@ -124,18 +110,13 @@ export const CashflowTableFooter = React.memo(({
         {activeExpenseGroups.map((g) => {
           const isExpanded = expandedGroups.has(g.id);
           const cats = getActiveCatsForGroup(g.id);
-          const colId = `g-${g.id}`;
-          const isColHovered = hoveredCol === colId;
           const isGroupExcluded = excludedGroups.has(g.id);
 
           return (
             <React.Fragment key={g.id}>
               <td
-                onMouseEnter={() => setHoveredCol(colId)}
-                onMouseLeave={() => setHoveredCol(null)}
-                className={`px-3 py-2.5 truncate border-l border-b transition-colors ${isExpanded ? boxBorder : thinBorder} ${GROUP_COL_CLS} ${
-                  isColHovered ? 'bg-surface-hover' : 'bg-canvas'
-                } ${isGroupExcluded ? 'opacity-40 select-none text-neutral-400 line-through' : ''}`}
+                data-col={`g-${g.id}`}
+                className={`px-3 py-2.5 truncate border-l border-b ${isExpanded ? boxBorder : thinBorder} ${GROUP_COL_CLS} bg-canvas data-colhover:bg-surface-hover ${isGroupExcluded ? 'opacity-40 select-none text-neutral-400 line-through' : ''}`}
                 style={{ color: isGroupExcluded ? undefined : readable(g.color || tc('gray-300')) }}
               >
                 {formatMoney(calculateActiveMonthGroupTotal({
@@ -143,19 +124,14 @@ export const CashflowTableFooter = React.memo(({
                 }))}
               </td>
               {isExpanded && cats.map((c) => {
-                const catColId = `c-${c.id}`;
-                const isCatColHovered = hoveredCol === catColId;
                 const isCatExcluded = excludedCategories?.has(c.id);
                 const isCatFaded = isGroupExcluded || isCatExcluded;
 
                 return (
                   <td
                     key={c.id}
-                    onMouseEnter={() => setHoveredCol(catColId)}
-                    onMouseLeave={() => setHoveredCol(null)}
-                    className={`px-2 py-2.5 text-[11px] font-black uppercase truncate border-l border-b transition-colors ${thinBorder} ${CAT_COL_CLS} ${
-                      isCatColHovered ? 'bg-surface-hover' : 'bg-canvas'
-                    } ${isCatFaded ? 'opacity-40 select-none text-neutral-400 line-through' : ''}`}
+                    data-col={`c-${c.id}`}
+                    className={`px-2 py-2.5 text-[11px] font-black uppercase truncate border-l border-b ${thinBorder} ${CAT_COL_CLS} bg-canvas data-colhover:bg-surface-hover ${isCatFaded ? 'opacity-40 select-none text-neutral-400 line-through' : ''}`}
                     style={{ color: isCatFaded ? tc('ink-muted') : (c.color ? readable(c.color) : undefined) }}
                   >
                     {formatMoney(
@@ -173,38 +149,26 @@ export const CashflowTableFooter = React.memo(({
         })}
 
         <td
-          onMouseEnter={() => setHoveredCol('trend')}
-          onMouseLeave={() => setHoveredCol(null)}
-          className={`px-3 py-2.5 border-l border-l-line-strong! border-b ${thinBorder} text-expense sticky right-[250px] z-30 shadow-[-6px_0_12px_-4px_rgb(0_0_0/calc(0.35*var(--shadow-k)))] transition-colors w-[155px] min-w-[155px] max-w-[155px] ${
-            hoveredCol === 'trend' ? 'bg-surface-hover' : 'bg-canvas'
-          }`}
+          data-col="trend"
+          className={`px-3 py-2.5 border-l border-l-line-strong! border-b ${thinBorder} text-expense sticky right-[250px] z-30 shadow-[-6px_0_12px_-4px_rgb(0_0_0/calc(0.35*var(--shadow-k)))] w-[155px] min-w-[155px] max-w-[155px] bg-canvas data-colhover:bg-surface-hover`}
         >
           {formatMoney(totalActiveExpense)}
         </td>
         <td
-          onMouseEnter={() => setHoveredCol('net')}
-          onMouseLeave={() => setHoveredCol(null)}
-          className={`px-3 py-2.5 border-l border-b ${thinBorder} sticky right-[140px] z-30 transition-colors w-[110px] min-w-[110px] max-w-[110px] ${
-            hoveredCol === 'net' ? 'bg-surface-hover' : 'bg-canvas'
-          } ${totalActiveNet >= 0 ? 'text-emerald-400' : 'text-danger'}`}
+          data-col="net"
+          className={`px-3 py-2.5 border-l border-b ${thinBorder} sticky right-[140px] z-30 w-[110px] min-w-[110px] max-w-[110px] bg-canvas data-colhover:bg-surface-hover ${totalActiveNet >= 0 ? 'text-emerald-400' : 'text-danger'}`}
         >
           {formatMoney(totalActiveNet)}
         </td>
         <td
-          onMouseEnter={() => setHoveredCol('pct-left')}
-          onMouseLeave={() => setHoveredCol(null)}
-          className={`px-2 py-2.5 border-l border-b ${thinBorder} text-center text-emerald-400 sticky right-[70px] z-30 transition-colors w-[70px] min-w-[70px] max-w-[70px] ${
-            hoveredCol === 'pct-left' ? 'bg-surface-hover' : 'bg-canvas'
-          }`}
+          data-col="pct-left"
+          className={`px-2 py-2.5 border-l border-b ${thinBorder} text-center text-emerald-400 sticky right-[70px] z-30 w-[70px] min-w-[70px] max-w-[70px] bg-canvas data-colhover:bg-surface-hover`}
         >
           {totalActiveIncome > 0 ? `${activeSavingsRate}%` : '0%'}
         </td>
         <td
-          onMouseEnter={() => setHoveredCol('pct-spent')}
-          onMouseLeave={() => setHoveredCol(null)}
-          className={`px-2 py-2.5 border-l border-r border-b ${thinBorder} text-center text-neutral-200 sticky right-0 z-30 transition-colors w-[70px] min-w-[70px] max-w-[70px] ${
-            hoveredCol === 'pct-spent' ? 'bg-surface-hover' : 'bg-canvas'
-          }`}
+          data-col="pct-spent"
+          className={`px-2 py-2.5 border-l border-r border-b ${thinBorder} text-center text-neutral-200 sticky right-0 z-30 w-[70px] min-w-[70px] max-w-[70px] bg-canvas data-colhover:bg-surface-hover`}
         >
           {totalActiveIncome > 0 ? `${activePctSpent}%` : '0%'}
         </td>
