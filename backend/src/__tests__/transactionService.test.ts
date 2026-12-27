@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import db from '../config/db';
 import { initSchema } from '../models/schema';
 import transactionService from '../services/transactionService';
+import { searchTransactions } from '../services/transactionSearch';
 
 describe('transactionService', () => {
   beforeAll(() => {
@@ -83,7 +84,7 @@ describe('transactionService', () => {
   });
 
   it('performs FTS5 search on transaction descriptions', () => {
-    const searchResults = transactionService.search('Salary');
+    const searchResults = searchTransactions('Salary');
     expect(searchResults.length).toBeGreaterThanOrEqual(1);
     expect(searchResults.some(r => r.id === testTxId1)).toBe(true);
   });

@@ -1,19 +1,15 @@
 import db from '../config/db';
 import { log } from '../utils/logger';
-import crypto from 'node:crypto';
 import { VIEWS_SQL } from './views';
 import {
-  migrateTablesToStrict, clearIncomeAllocation, promoteSavingsGroups, ensureInvestmentSchema,
-  ensureCalendarNoteIcon, ensureCountdownSchema, verifyTableColumns, runSubscriptionMigration,
+  refusePreStrictDatabase, clearIncomeAllocation, promoteSavingsGroups, ensureInvestmentSchema,
+  ensureCalendarNoteIcon, ensureCountdownSchema,
 } from './migrations';
-
-interface DayTypeInput {
-  name: string;
-  label: string;
-  color: string;
-}
+import { seedDefaults } from './seedDefaults';
 
 export const initSchema = (): void => {
+  refusePreStrictDatabase();
+
   // เปิด Foreign Key Support
   db.pragma('foreign_keys = ON');
 
@@ -25,30 +21,22 @@ export const initSchema = (): void => {
     ) STRICT;
   `);
 
-  // ตรวจสอบและยกระดับโครงสร้างตารางเดิมให้เป็น STRICT Mode หากยังไม่ได้เป็น
-  migrateTablesToStrict();
+  // ปรับฐานข้อมูลเดิมให้ทันรุ่นปัจจุบัน (รันทุกครั้งที่เปิดระบบ)
   clearIncomeAllocation();
   promoteSavingsGroups();
   ensureInvestmentSchema();
   ensureCalendarNoteIcon();
   ensureCountdownSchema();
 
-  // ล้างตารางที่เลิกใช้งานแล้วจากฟีเจอร์เก่าที่ถูกถอดออก (Purge deprecated tables)
-  db.exec(`
-    DROP TABLE IF EXISTS item_transactions;
-    DROP TABLE IF EXISTS items;
-    DROP TABLE IF EXISTS item_categories;
-  `);
-
-  // ตรวจสอบว่าระบบเคยบันทึกสถานะตรวจสอบโครงสร้างและรัน Migration ไปแล้วหรือยัง
+  // ตรวจสอบว่าระบบเคยบันทึกสถานะสร้างโครงสร้างครบแล้วหรือยัง
   let schemaVerified = false;
   try {
     const row = db.prepare("SELECT value FROM settings WHERE key = ?").get('schema_verified') as { value: string } | undefined;
     if (row?.value === 'true') {
       schemaVerified = true;
     }
-  } catch (e: any) {
-    log.warn('schema', 'ไม่สามารถอ่านข้อมูลความสมบูรณ์ของโครงสร้างได้:', e.message);
+  } catch (e) {
+    log.warn('schema', 'ไม่สามารถอ่านข้อมูลความสมบูรณ์ของโครงสร้างได้:', e);
   }
 
   if (schemaVerified) {
@@ -142,10 +130,7 @@ export const initSchema = (): void => {
     ${VIEWS_SQL}
   `);
 
-  // 2. ตรวจสอบคอลัมน์และปรับโครงสร้างตารางเดิมให้รองรับเวอร์ชันปัจจุบัน
-  verifyTableColumns();
-
-  // 3. สร้างดัชนี (Indexes) เพื่อเพิ่มความเร็วในการอ่านข้อมูล
+  // 2. สร้างดัชนี (Indexes) เพื่อเพิ่มความเร็วในการอ่านข้อมูล
   try {
     db.exec(`
       CREATE INDEX IF NOT EXISTS idx_transactions_date ON transactions(date);
@@ -153,64 +138,24 @@ export const initSchema = (): void => {
       CREATE INDEX IF NOT EXISTS idx_transactions_category_deleted ON transactions(category_id, is_deleted);
       CREATE INDEX IF NOT EXISTS idx_calendar_days_day_type ON calendar_days(day_type_id);
     `);
-  } catch (e: any) {
-    log.warn('schema', 'ไม่สามารถสร้างดัชนีการค้นหาได้:', e.message);
+  } catch (e) {
+    log.warn('schema', 'ไม่สามารถสร้างดัชนีการค้นหาได้:', e);
   }
 
-  // 3.1 ฐานข้อมูลใหม่: ensureInvestmentSchema ด้านบนข้ามไปเพราะยังไม่มีตาราง transactions — ทำซ้ำตอนนี้ (trigger/index ของระบบลงทุน)
+  // 3. ฐานข้อมูลใหม่: ensureInvestmentSchema ด้านบนข้ามไปเพราะยังไม่มีตาราง transactions — ทำซ้ำตอนนี้ (trigger/index ของระบบลงทุน)
   ensureInvestmentSchema();
 
-  // 4. บันทึกข้อมูลตั้งต้นที่จำเป็น
-  seedInitialData();
-  clearIncomeAllocation();
-
-  // 5. รัน Migration สำหรับกลุ่มซอฟต์แวร์/บริการรายเดือน
-  runSubscriptionMigration();
+  // 4. ข้อมูลตั้งต้นของฐานข้อมูลใหม่
+  seedDefaults();
 
   // บันทึกสถานะว่าได้จัดแจงความสมบูรณ์ของโครงสร้าง DB เรียบร้อยแล้ว
   try {
     db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)")
       .run('schema_verified', 'true');
     log.info('schema', 'บันทึกสถานะการตั้งค่าโครงสร้างเรียบร้อยแล้ว');
-  } catch (e: any) {
-    log.warn('schema', 'ไม่สามารถบันทึกสถานะตรวจสอบโครงสร้างได้:', e.message);
+  } catch (e) {
+    log.warn('schema', 'ไม่สามารถบันทึกสถานะตรวจสอบโครงสร้างได้:', e);
   }
 
   log.info('schema', 'ตั้งค่าโครงสร้างระบบฐานข้อมูล Cashflow Shark เรียบร้อยแล้ว!');
-};
-
-const seedInitialData = (): void => {
-  // --- นำเข้าข้อมูลประเภทวันทำงาน/วันหยุดเริ่มต้น ---
-  const requestedDayTypes: DayTypeInput[] = [
-    { name: 'workday',    label: 'ทำงาน',         color: '#3B82F6' },
-    { name: 'holiday',    label: 'วันหยุด',        color: '#EF4444' },
-    { name: 'sick_leave',  label: 'ลาป่วย',        color: '#F59E0B' },
-    { name: 'personal_leave', label: 'ลากิจ',       color: '#D97706' },
-    { name: 'sick_half',   label: 'ลาป่วยครึ่งวัน',   color: '#FBBF24' },
-    { name: 'personal_half', label: 'ลากิจครึ่งวัน',   color: '#F59E0B' },
-    { name: 'ot',         label: 'ทำ OT',         color: '#10B981' },
-    { name: 'vacation',   label: 'ลาพักร้อน',       color: '#8B5CF6' },
-    { name: 'vacation_half', label: 'ลาพักร้อนครึ่งวัน', color: '#A78BFA' },
-    { name: 'company_act', label: 'กิจกรรม บ.',      color: '#6366F1' }
-  ];
-
-  const insertDayType = db.prepare("INSERT INTO day_types (id, name, label, color, order_index) VALUES (?, ?, ?, ?, ?)");
-  
-  requestedDayTypes.forEach((dt, idx) => {
-    const exists = db.prepare("SELECT id FROM day_types WHERE label = ?").get(dt.label);
-    if (!exists) {
-      insertDayType.run(crypto.randomUUID(), dt.name, dt.label, dt.color, idx + 1);
-      log.info('schema', `เพิ่มประเภทวันใหม่เรียบร้อย: ${dt.label}`);
-    }
-  });
-
-  // --- นำเข้ากลุ่มกระแสเงินสดเริ่มต้น (กรณีเป็นศูนย์) ---
-  const groupsCount = (db.prepare("SELECT COUNT(*) as count FROM cashflow_groups").get() as { count: number }).count;
-  if (groupsCount === 0) {
-    const insertGroup = db.prepare("INSERT INTO cashflow_groups (id, name, type, order_index, color, icon) VALUES (?, ?, ?, ?, ?, ?)");
-    insertGroup.run(crypto.randomUUID(), 'รายได้หลัก', 'income', 1, '#10B981', '💰');
-    insertGroup.run(crypto.randomUUID(), 'รายจ่ายคงที่', 'expense', 2, '#6366F1', '🏠');
-    insertGroup.run(crypto.randomUUID(), 'รายจ่ายผันแปร', 'expense', 3, '#F59E0B', '🛒');
-    log.info('schema', 'เพิ่มกลุ่มรายจ่ายเริ่มต้นเรียบร้อย');
-  }
 };

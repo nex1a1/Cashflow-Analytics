@@ -2,7 +2,7 @@ import type { Request, Response } from 'express';
 import calendarService from '../services/calendarService';
 import { calendarDaySchema } from '../validations/calendarValidation';
 
-export const getAllCalendarDays = (req: Request, res: Response) => {
+export const getAllCalendarDays = (_req: Request, res: Response) => {
     const rows = calendarService.getAll();
     const data = rows.map(row => ({
         date: row.date,

@@ -253,6 +253,7 @@ describe('day types and calendar', () => {
 
   it('rejects a bad date, an empty type, and over-long note / icon', async () => {
     expect((await post('/api/calendar', { date: '5/5/2099', type_id: DT.a })).status).toBe(400);
+    expect((await post('/api/calendar', { date: '2099-02-30', type_id: DT.a })).status).toBe(400);
     expect((await post('/api/calendar', { date: '2099-05-06', type_id: '' })).status).toBe(400);
     expect((await post('/api/calendar', { date: '2099-05-06', type_id: DT.a, note: 'ก'.repeat(201) })).status).toBe(400);
     expect((await post('/api/calendar', { date: '2099-05-06', type_id: DT.a, note: 'ok', note_icon: 'i'.repeat(41) })).status).toBe(400);
@@ -315,6 +316,18 @@ describe('transactions', () => {
     const negExpense = await post('/api/transactions', tx('http-bad3', '2099-05-01', C.food, -5));
     expect(negExpense.status).toBe(400);
     expect(negExpense.json.error).toContain('ติดลบ');
+  });
+
+  it('refuses a blank amount instead of saving ฿0, but takes a real 0', async () => {
+    for (const amount of [null, '', '  ', undefined, 'abc']) {
+      const r = await post('/api/transactions', { id: 'http-blank', date: '2099-08-01', category_id: C.food, amount });
+      expect(r.status, String(amount)).toBe(400);
+    }
+    const AUG = '/api/transactions?startDate=2099-08-01&endDate=2099-08-31';
+    expect((await get(AUG)).json).toEqual([]);
+    expect((await post('/api/transactions', [tx('http-zero', '2099-08-01', C.food, 0)])).status).toBe(200);
+    expect((await get(AUG)).json[0].amount).toBe(0);
+    await del('/api/transactions/http-zero');
   });
 
   it('is atomic: one bad row in a batch saves none of them', async () => {
@@ -431,12 +444,11 @@ describe('analytics', () => {
   it('summarises one month from the views (income / expense / savings in baht)', async () => {
     const r = await get('/api/analytics' + RANGE_MAY);
     expect(r.status).toBe(200);
-    expect(Object.keys(r.json).sort()).toEqual(['categories', 'monthly', 'summary', 'workLife']);
+    expect(Object.keys(r.json).sort()).toEqual(['monthly', 'summary']);
     expect(r.json.summary).toEqual({ income: 30000, expense: 200.5, savings: 1000 });
-    expect(r.json.categories.find((c: any) => c.id === C.food)).toMatchObject({ name: 'http-food', amount: 200.5 });
     const may = r.json.monthly.find((m: any) => m.month === '2099-05');
     expect(may).toMatchObject({ income: 30000, expense: 200.5, savings: 1000 });
-    expect(Array.isArray(r.json.workLife)).toBe(true);
+    expect(may.groups[G.exp]).toBe(200.5);
   });
 
   it('answers with zeros for an empty period and 400 for a bad date', async () => {

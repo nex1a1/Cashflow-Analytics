@@ -28,17 +28,26 @@ const toNumber = (v: unknown): number => {
 const isoOrNull = (ms: number): string | null => (Number.isFinite(ms) && ms > 0 ? new Date(ms).toISOString() : null);
 const fromUnix = (sec: unknown): string | null => isoOrNull(Number(sec) * 1000);
 
+/** The parts of each source's JSON that are read. Every field may be missing: these APIs change without notice. */
+type GoldPrice = { buy?: unknown };
+type ThaiGoldJson = { response?: { update_date?: unknown; update_time?: unknown; price?: { gold?: GoldPrice; gold_bar?: GoldPrice } } } | null;
+type HuaSengHengRow = { GoldType?: unknown; GoldCode?: unknown; Buy?: unknown; TimeUpdate?: unknown } | null;
+type YahooJson = { chart?: { result?: Array<{ meta?: { regularMarketPrice?: unknown; currency?: unknown; regularMarketTime?: unknown } }> | null } } | null;
+type CoinGeckoJson = Record<string, { thb?: unknown; last_updated_at?: unknown } | undefined> | null;
+
 /** "26/12/2569" + "เวลา 09:08 น. (ครั้งที่ 1)" (เวลาไทย ปี พ.ศ.) → ISO */
-export function parseThaiGoldTime(json: any): string | null {
-  const d = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(json?.response?.update_date ?? '').trim());
-  const t = /(\d{1,2}):(\d{2})/.exec(String(json?.response?.update_time ?? ''));
+export function parseThaiGoldTime(json: unknown): string | null {
+  const res = (json as ThaiGoldJson)?.response;
+  const d = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(res?.update_date ?? '').trim());
+  const t = /(\d{1,2}):(\d{2})/.exec(String(res?.update_time ?? ''));
   if (!d || !t) return null;
   return isoOrNull(Date.parse(`${Number(d[3]) - 543}-${d[2].padStart(2, '0')}-${d[1].padStart(2, '0')}T${t[1].padStart(2, '0')}:${t[2]}:00+07:00`));
 }
 
 /** ราคา "รับซื้อ" (ร้านซื้อคืนจากเรา) ต่อ 1 บาททอง — ใกล้เคียงมูลค่าที่ขายได้จริงที่สุด */
-export function parseThaiGold(json: any, kind: 'gold_bar' | 'gold_ornament'): number {
-  const node = kind === 'gold_bar' ? json?.response?.price?.gold_bar : json?.response?.price?.gold;
+export function parseThaiGold(json: unknown, kind: 'gold_bar' | 'gold_ornament'): number {
+  const price = (json as ThaiGoldJson)?.response?.price;
+  const node = kind === 'gold_bar' ? price?.gold_bar : price?.gold;
   return toNumber(node?.buy);
 }
 
@@ -46,22 +55,23 @@ export function parseThaiGold(json: any, kind: 'gold_bar' | 'gold_ornament'): nu
  * แหล่งสำรองทอง: API ของฮั่วเซงเฮง — REF = ราคาสมาคมฯ (ทองแท่ง), JEWEL = ราคารับซื้อทองรูปพรรณของร้านเอง
  * ponytail: ทองรูปพรรณสำรองเป็นราคาร้านเดียว ไม่ใช่ราคาสมาคมฯ — ป้ายแหล่งที่มาใน price_cache บอกไว้
  */
-export function parseHuaSengHeng(json: any, kind: 'gold_bar' | 'gold_ornament'): { price: number; marketAt: string | null } {
+export function parseHuaSengHeng(json: unknown, kind: 'gold_bar' | 'gold_ornament'): { price: number; marketAt: string | null } {
   const type = kind === 'gold_bar' ? 'REF' : 'JEWEL';
-  const row = Array.isArray(json) ? json.find((r) => r?.GoldType === type && r?.GoldCode === '96.50') : null;
+  const row = Array.isArray(json) ? (json as HuaSengHengRow[]).find((r) => r?.GoldType === type && r?.GoldCode === '96.50') : null;
   return { price: toNumber(row?.Buy), marketAt: isoOrNull(Date.parse(`${row?.TimeUpdate}+07:00`)) }; // เวลาไทย ไม่มี offset มาให้
 }
 
-export function parseYahoo(json: any): { price: number; currency: string; marketAt: string | null } {
-  const meta = json?.chart?.result?.[0]?.meta;
+export function parseYahoo(json: unknown): { price: number; currency: string; marketAt: string | null } {
+  const meta = (json as YahooJson)?.chart?.result?.[0]?.meta;
   return { price: toNumber(meta?.regularMarketPrice), currency: String(meta?.currency ?? ''), marketAt: fromUnix(meta?.regularMarketTime) };
 }
 
-export function parseCoinGecko(json: any, id: string): { price: number; marketAt: string | null } {
-  return { price: toNumber(json?.[id]?.thb), marketAt: fromUnix(json?.[id]?.last_updated_at) };
+export function parseCoinGecko(json: unknown, id: string): { price: number; marketAt: string | null } {
+  const coin = (json as CoinGeckoJson)?.[id];
+  return { price: toNumber(coin?.thb), marketAt: fromUnix(coin?.last_updated_at) };
 }
 
-async function getJson(url: string): Promise<any> {
+async function getJson(url: string): Promise<unknown> {
   let res: Response;
   try {
     res = await fetch(url, {

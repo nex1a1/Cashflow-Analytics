@@ -20,7 +20,7 @@ class GroupService {
     }));
   }
 
-  upsert(group: Partial<CashflowGroup> & { id: string; name: string; type: 'income' | 'expense' | 'savings'; highlightBg?: boolean }) {
+  upsert(group: Partial<CashflowGroup> & { id: string; name: string; type: 'income' | 'expense' | 'savings'; highlightBg?: boolean | number }) {
     // แถวขายนับเป็นลบได้เฉพาะในกลุ่ม savings — ย้ายออกทั้งที่ยังมีรายการซื้อขาย ยอดขายจะกลายเป็นรายจ่ายบวก
     if (group.type !== 'savings') {
       const n = transactionService.countLiveTrades({ groupId: group.id });

@@ -1,20 +1,11 @@
 import type { Request, Response } from 'express';
 import analyticsService from '../services/analyticsService';
-import { analyticsQuerySchema } from '../validations/queryValidation';
+import { dateRangeQuerySchema } from '../validations/queryValidation';
 
 export const getDashboardAnalytics = (req: Request, res: Response) => {
-  const { startDate, endDate } = analyticsQuerySchema.parse(req.query);
-  const summary = analyticsService.getSummary(startDate, endDate);
-  const categories = analyticsService.getCategoryBreakdown(startDate, endDate);
-  const monthly = analyticsService.getMonthlyAggregation(startDate, endDate);
-  const workLife = analyticsService.getWorkLifeAnalysis(startDate, endDate);
-
+  const { startDate, endDate } = dateRangeQuerySchema.parse(req.query);
   res.json({
-    summary,
-    categories,
-    monthly,
-    workLife
+    summary: analyticsService.getSummary(startDate, endDate),
+    monthly: analyticsService.getMonthlyAggregation(startDate, endDate),
   });
 };
-
-

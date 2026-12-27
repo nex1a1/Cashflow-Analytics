@@ -1,5 +1,8 @@
 import type { Request, Response } from 'express';
 import transactionService from '../services/transactionService';
+import { createCategorySuggester } from '../services/categorySuggestion';
+import { searchTransactions as findTransactions } from '../services/transactionSearch';
+import type { TransactionRow } from '../services/transactionRows';
 import categoryService from '../services/categoryService';
 import backupService from '../services/backupService';
 import { upsertTransactionSchema } from '../validations/transactionValidation';
@@ -9,21 +12,24 @@ import { dateRangeQuerySchema, searchQuerySchema, monthParamSchema } from '../va
 const signedBaht = (row: { amount: number; trade_side?: string | null }) =>
   (row.trade_side === 'sell' ? -row.amount : row.amount) / 100;
 
+/** One stored row as the API sends it. */
+const toApiRow = (row: TransactionRow) => ({
+  id:          row.id,
+  date:        row.date,
+  category:    row.category,
+  category_id: row.category_id,
+  description: row.description,
+  amount:      signedBaht(row), // Convert Satang to Baht (ขาย = ลบ)
+  group_type:  row.group_type,
+  allocation_type: row.allocation_type,
+  asset_id:    row.asset_id ?? null,
+  units:       row.units ?? null
+});
+
 export const getAllTransactions = (req: Request, res: Response) => {
   const { startDate, endDate } = dateRangeQuerySchema.parse(req.query);
   const rows = transactionService.getAll(startDate, endDate);
-  res.json(rows.map(row => ({
-    id:          row.id,
-    date:        row.date,
-    category:    row.category,
-    category_id: row.category_id,
-    description: row.description,
-    amount:      signedBaht(row), // Convert Satang to Baht (ขาย = ลบ)
-    group_type:  row.group_type,
-    allocation_type: row.allocation_type,
-    asset_id:    row.asset_id ?? null,
-    units:       row.units ?? null
-  })));
+  res.json(rows.map(toApiRow));
 };
 
 export const upsertTransactions = (req: Request, res: Response) => {
@@ -60,33 +66,22 @@ export const resetAllData = async (req: Request, res: Response) => {
   res.json({ success: true, message: 'All data cleared successfully', backup });
 };
 
-export const getTransactionCount = (req: Request, res: Response) => {
+export const getTransactionCount = (_req: Request, res: Response) => {
   res.json({ count: transactionService.count() });
 };
 
-export const getAvailablePeriods = (req: Request, res: Response) => {
+export const getAvailablePeriods = (_req: Request, res: Response) => {
   const periods = transactionService.getAvailablePeriods();
   res.json(periods);
 };
 
 export const searchTransactions = (req: Request, res: Response) => {
   const { q } = searchQuerySchema.parse(req.query);
-  const rows = transactionService.search(q || '');
-  res.json(rows.map(row => ({
-    id:          row.id,
-    date:        row.date,
-    category:    row.category,
-    category_id: row.category_id,
-    description: row.description,
-    amount:      signedBaht(row), // Convert Satang to Baht (ขาย = ลบ)
-    group_type:  row.group_type,
-    allocation_type: row.allocation_type,
-    asset_id:    row.asset_id ?? null,
-    units:       row.units ?? null
-  })));
+  const rows = findTransactions(q);
+  res.json(rows.map(toApiRow));
 };
 
-export const getFrequentItems = (req: Request, res: Response) => {
+export const getFrequentItems = (_req: Request, res: Response) => {
   const items = transactionService.getFrequentItems();
   res.json(items);
 };
@@ -97,9 +92,10 @@ export const predictCategories = (req: Request, res: Response) => {
     return res.status(400).json({ error: 'descriptions must be an array of strings' });
   }
 
-  const predictions: Record<string, any> = {};
+  const predictions: Record<string, { id: string; name: string } | null> = {};
+  const suggest = createCategorySuggester();
   for (const desc of descriptions) {
-    const categoryId = transactionService.suggestCategory(desc);
+    const categoryId = suggest(desc);
     if (categoryId) {
       // Find category details via service
       const cat = categoryService.getById(categoryId);

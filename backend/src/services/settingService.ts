@@ -7,7 +7,7 @@ class SettingService {
     return db.prepare('SELECT * FROM settings').all() as Setting[];
   }
 
-  upsert(key: string, value: any) {
+  upsert(key: string, value: unknown) {
     // Always JSON, so a string like "123" or "true" reads back as a string (getAllSettings JSON.parses)
     const valueStr = JSON.stringify(value ?? null);
     const stmt = db.prepare(`

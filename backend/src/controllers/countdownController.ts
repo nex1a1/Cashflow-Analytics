@@ -2,7 +2,7 @@ import type { Request, Response } from 'express';
 import countdownService from '../services/countdownService';
 import { countdownEventSchema } from '../validations/countdownValidation';
 
-export const getAllCountdowns = (req: Request, res: Response) => {
+export const getAllCountdowns = (_req: Request, res: Response) => {
   res.json(countdownService.getAll());
 };
 

@@ -88,6 +88,22 @@ class BackupService {
     };
   }
 
+  /**
+   * Keep the backup made just before a schema upgrade: `pre-upgrade-<date>.db`, never pruned.
+   * The first copy of the day wins, because after a failed upgrade the later ones hold the damaged data.
+   */
+  keepPreUpgradeCopy(filename: string): void {
+    const backupDir = this.getBackupDir();
+    const kept = `pre-upgrade-${this.getLocalDateStr(new Date())}.db`;
+    if (fs.existsSync(path.join(backupDir, kept))) return;
+    try {
+      fs.copyFileSync(path.join(backupDir, filename), path.join(backupDir, kept));
+      log.info('backup', `เก็บสำเนาก่อนอัปเกรดตาราง ${kept}`);
+    } catch (err) {
+      log.warn('backup', 'เก็บสำเนาก่อนอัปเกรดตารางไม่สำเร็จ:', err);
+    }
+  }
+
   /** Snapshot taken right before a wipe. Own file name so later backups (startup/manual) can't overwrite it, and pruning ignores it. */
   async createPreResetBackup(): Promise<string> {
     const backupDir = this.getBackupDir();

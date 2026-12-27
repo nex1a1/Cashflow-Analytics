@@ -124,15 +124,6 @@ export interface AnalyticsSummary {
   savings: number;
 }
 
-export interface AnalyticsCategoryBreakdown {
-  id: string;
-  name: string;
-  icon: string | null;
-  color: string | null;
-  type: string;
-  amount: number;
-}
-
 export interface AnalyticsMonthlyAggregation {
   month: string;
   income: number;
@@ -141,18 +132,9 @@ export interface AnalyticsMonthlyAggregation {
   groups: Record<string, number>;
 }
 
-export interface AnalyticsWorkLife {
-  name: string;
-  label: string;
-  count: number;
-  avg_expense: number;
-}
-
 export interface DashboardAnalytics {
   summary: AnalyticsSummary;
-  categories: AnalyticsCategoryBreakdown[];
   monthly: AnalyticsMonthlyAggregation[];
-  workLife: AnalyticsWorkLife[];
 }
 
 export interface GroupedPeriodOption {

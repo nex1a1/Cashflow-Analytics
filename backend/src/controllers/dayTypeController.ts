@@ -3,7 +3,7 @@ import dayTypeService from '../services/dayTypeService';
 import { dayTypeSchema } from '../validations/dayTypeValidation';
 import { DayType } from '../types';
 
-export const getAllDayTypes = (req: Request, res: Response) => {
+export const getAllDayTypes = (_req: Request, res: Response) => {
   const rows = dayTypeService.getAll();
   res.json(rows);
 };

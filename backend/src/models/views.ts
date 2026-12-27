@@ -54,39 +54,7 @@ export const VIEWS_SQL = `
 export const recreateViews = (): void => {
   try {
     db.exec(VIEWS_SQL);
-  } catch (e: any) {
-    log.warn('schema', 'Error creating views:', e.message);
-  }
-};
-
-// Recreates indexes and triggers after schema migrations
-export const recreateTriggersAndIndexes = (): void => {
-  try {
-    db.exec(`
-      CREATE TRIGGER IF NOT EXISTS trg_transactions_updated_at 
-      AFTER UPDATE ON transactions
-      FOR EACH ROW
-      BEGIN
-        UPDATE transactions SET updated_at = CURRENT_TIMESTAMP WHERE id = old.id;
-      END;
-
-      CREATE TRIGGER IF NOT EXISTS trg_transactions_ai AFTER INSERT ON transactions BEGIN
-        INSERT INTO transactions_fts(rowid, id, description) VALUES (new.rowid, new.id, new.description);
-      END;
-      CREATE TRIGGER IF NOT EXISTS trg_transactions_ad AFTER DELETE ON transactions BEGIN
-        INSERT INTO transactions_fts(transactions_fts, rowid, id, description) VALUES('delete', old.rowid, old.id, old.description);
-      END;
-      CREATE TRIGGER IF NOT EXISTS trg_transactions_au AFTER UPDATE ON transactions BEGIN
-        INSERT INTO transactions_fts(transactions_fts, rowid, id, description) VALUES('delete', old.rowid, old.id, old.description);
-        INSERT INTO transactions_fts(rowid, id, description) VALUES (new.rowid, new.id, new.description);
-      END;
-
-      CREATE INDEX IF NOT EXISTS idx_transactions_date ON transactions(date);
-      CREATE INDEX IF NOT EXISTS idx_transactions_is_deleted ON transactions(is_deleted);
-      CREATE INDEX IF NOT EXISTS idx_transactions_category_deleted ON transactions(category_id, is_deleted);
-      CREATE INDEX IF NOT EXISTS idx_calendar_days_day_type ON calendar_days(day_type_id);
-    `);
-  } catch (e: any) {
-    log.warn('schema', 'Error creating triggers/indexes:', e.message);
+  } catch (e) {
+    log.warn('schema', 'Error creating views:', e);
   }
 };

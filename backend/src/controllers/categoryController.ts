@@ -3,14 +3,14 @@ import categoryService from '../services/categoryService';
 import dayTypeService from '../services/dayTypeService';
 import { categorySchema } from '../validations/categoryValidation';
 
-export const getAllCategories = (req: Request, res: Response) => {
+export const getAllCategories = (_req: Request, res: Response) => {
   const rows = categoryService.getAll();
   res.json(rows);
 };
 
 export const upsertCategory = (req: Request, res: Response) => {
   const validatedData = categorySchema.parse(req.body);
-  categoryService.upsert(validatedData as any);
+  categoryService.upsert(validatedData);
   res.json({ success: true });
 };
 

@@ -2,13 +2,13 @@ import type { Request, Response } from 'express';
 import settingService from '../services/settingService';
 import { upsertSettingSchema } from '../validations/settingValidation';
 
-export const getAllSettings = (req: Request, res: Response) => {
+export const getAllSettings = (_req: Request, res: Response) => {
     const rows = settingService.getAll();
-    const settings: Record<string, any> = {};
+    const settings: Record<string, unknown> = {};
     rows.forEach(row => {
         try {
             settings[row.key] = JSON.parse(row.value);
-        } catch (e) {
+        } catch {
             settings[row.key] = row.value;
         }
     });

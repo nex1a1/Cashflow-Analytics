@@ -3,7 +3,8 @@ import cors from 'cors';
 import helmet from 'helmet';
 import path from 'path';
 import fs from 'fs';
-import { initSchema } from './src/models/schema';
+import type { Server } from 'http';
+import { prepareDatabase } from './src/startup';
 import apiRoutes from './src/routes/api';
 import backupService from './src/services/backupService';
 import db from './src/config/db';
@@ -41,14 +42,6 @@ app.use(express.json({ limit: '5mb' }));
 // Audit Logging Middleware (Tracks WHO, WHAT, WHERE, HOW with zero truncation)
 app.use(auditLogger);
 
-// Initialize Database Schema
-initSchema();
-
-// Auto-backup on startup
-backupService.createBackup().catch(err => {
-  log.warn('backup', `สำรองข้อมูลตอนเริ่มระบบไม่สำเร็จ: ${err.message}`);
-});
-
 // Routes
 app.use('/api', apiRoutes);
 
@@ -70,14 +63,23 @@ app.use(errorHandler);
 const PORT = process.env.PORT || 3000;
 const serverUrl = `http://localhost:${PORT}`;
 
-const server = app.listen(PORT, () => {
-  log.info('app', `Cashflow Shark พร้อมใช้งานที่ ${serverUrl}`);
-  // ปุ่มลัดใช้ได้เฉพาะตอนรันในเทอร์มินัลจริง (ใน Docker ไม่มี TTY)
-  if (process.stdin.isTTY) log.info('app', 'ปุ่มลัด: [B] สำรองข้อมูล · [Q] ปิดระบบ');
+// Listen only once the database is backed up and upgraded
+let server: Server | undefined;
+let isShuttingDown = false;
+prepareDatabase().then(() => {
+  if (isShuttingDown) return;
+  server = app.listen(PORT, () => {
+    log.info('app', `Cashflow Shark พร้อมใช้งานที่ ${serverUrl}`);
+    // ปุ่มลัดใช้ได้เฉพาะตอนรันในเทอร์มินัลจริง (ใน Docker ไม่มี TTY)
+    if (process.stdin.isTTY) log.info('app', 'ปุ่มลัด: [B] สำรองข้อมูล · [Q] ปิดระบบ');
+  });
+}).catch((err: unknown) => {
+  if (isShuttingDown) return; // the database was closed under it
+  log.error('app', 'เริ่มระบบไม่สำเร็จ:', err instanceof Error ? (err.stack ?? err.message) : err);
+  process.exit(1);
 });
 
 // Graceful Shutdown Handler
-let isShuttingDown = false;
 const gracefulShutdown = (signal: string) => {
   if (isShuttingDown) return;
   isShuttingDown = true;
@@ -90,18 +92,20 @@ const gracefulShutdown = (signal: string) => {
   }, 5000);
   forceExitTimeout.unref();
 
-  server.close((err) => {
+  const finish = (err?: Error) => {
     if (err) log.error('app', 'ปิด HTTP server ไม่สำเร็จ:', err);
 
     try {
       db.close();
-    } catch (dbErr: any) {
-      log.error('db', 'ปิดฐานข้อมูลไม่สำเร็จ:', dbErr?.message || dbErr);
+    } catch (dbErr) {
+      log.error('db', 'ปิดฐานข้อมูลไม่สำเร็จ:', dbErr);
     }
 
     log.info('app', 'ปิดระบบเรียบร้อย');
     process.exit(0);
-  });
+  };
+  if (server) server.close(finish);
+  else finish(); // still preparing the database
 };
 
 process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));

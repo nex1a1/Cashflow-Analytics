@@ -1,11 +1,5 @@
 import { z } from 'zod';
-
-/** A real calendar date: "2026-02-30" passes the regex but not this. */
-const isRealIsoDate = (s: string) => {
-  const [y, m, d] = s.split('-').map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d));
-  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
-};
+import { isRealIsoDate } from './isoDate';
 
 export const countdownEventSchema = z.object({
   id: z.string().min(1, 'ID is required'),

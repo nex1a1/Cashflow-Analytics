@@ -2,14 +2,14 @@ import type { Request, Response } from 'express';
 import groupService from '../services/groupService';
 import { groupSchema } from '../validations/groupValidation';
 
-export const getAllGroups = (req: Request, res: Response) => {
+export const getAllGroups = (_req: Request, res: Response) => {
   const rows = groupService.getAll();
   res.json(rows);
 };
 
 export const upsertGroup = (req: Request, res: Response) => {
   const validatedData = groupSchema.parse(req.body);
-  groupService.upsert(validatedData as any);
+  groupService.upsert(validatedData);
   res.json({ success: true });
 };
 

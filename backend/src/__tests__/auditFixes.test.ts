@@ -2,6 +2,8 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import db from '../config/db';
 import { initSchema } from '../models/schema';
 import transactionService from '../services/transactionService';
+import { createCategorySuggester } from '../services/categorySuggestion';
+import { searchTransactions } from '../services/transactionSearch';
 import categoryService from '../services/categoryService';
 import groupService from '../services/groupService';
 import dayTypeService from '../services/dayTypeService';
@@ -71,16 +73,28 @@ describe('audit regressions', () => {
     });
   });
 
-  describe('suggestCategory / predict', () => {
+  describe('category suggestion / predict', () => {
     it('never creates categories (predict is read-only)', () => {
       const before = count('categories');
-      expect(transactionService.suggestCategory('Netflix เดือนนี้')).toBeNull();
+      expect(createCategorySuggester()('Netflix เดือนนี้')).toBeNull();
       expect(count('categories')).toBe(before);
     });
 
     it('still answers from the user history', () => {
       post([{ id: 'test-fix-h1', date: '2099-01-06', category_id: C.food, description: 'test-fix ข้าวมันไก่ร้านประจำ', amount: 50 }]);
-      expect(transactionService.suggestCategory('test-fix ข้าวมันไก่ร้านประจำ')).toBe(C.food);
+      expect(createCategorySuggester()('test-fix ข้าวมันไก่ร้านประจำ')).toBe(C.food);
+    });
+
+    it('falls back to the newest row containing the first word, ignoring case and deleted rows', () => {
+      post([
+        { id: 'test-fix-h2', date: '2099-01-06', category_id: C.food, description: 'TestFixCafe ลาเต้', amount: 50 },
+        { id: 'test-fix-h3', date: '2099-01-06', category_id: C.food, description: 'testfixgone', amount: 50 },
+      ]);
+      transactionService.delete('test-fix-h3');
+      const suggest = createCategorySuggester();
+      expect(suggest('testfixcafe มอคค่า')).toBe(C.food);
+      expect(suggest('testfixgone')).toBeNull();
+      expect(suggest('')).toBeNull();
     });
   });
 
@@ -127,7 +141,7 @@ describe('audit regressions', () => {
     beforeAll(() => {
       post([{ id: 'test-fix-s1', date: '2099-03-01', category_id: C.food, description: 'ข้าวมันไก่ test-fix', amount: 50 }]);
     });
-    const hit = (q: string) => transactionService.search(q).some((r: any) => r.id === 'test-fix-s1');
+    const hit = (q: string) => searchTransactions(q).some(r => r.id === 'test-fix-s1');
 
     it('finds a word start (FTS path)', () => expect(hit('ข้าวมัน')).toBe(true));
     it('finds a word in the middle', () => expect(hit('มันไก่')).toBe(true));
