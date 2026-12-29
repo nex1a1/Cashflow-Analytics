@@ -78,7 +78,7 @@ export function createInitialAnalyticsState() {
     dailyAllocMap,
     monthlyAllocMap,
     cashflowMap,
-    chartTotal: 0,
+    categoryTotal: 0,
     todayIso: localTodayIso(),
     catPlanMapData: {} as Record<string, number>,
     allocPlanTotals: {} as Record<string, number>,

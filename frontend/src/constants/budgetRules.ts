@@ -12,5 +12,8 @@ export const BUDGET_RULES = {
   surplus:         { min: 20 }, // (income − expense) % of income — same 20% as SAVE in 50/30/20 (Kakeibo goal)
 } as const;
 
-/** Past this share of a `max` a figure warns (amber) before it breaches (red). */
+/** Month-end forecast: the leftover target counts as close until the projection clears target / WARN_AT. */
 export const WARN_AT = 0.8;
+
+/** Limits board: past this share of a `max` a rule warns (amber) before it breaches (red). */
+export const NEAR_LIMIT_AT = 0.9;

@@ -54,12 +54,14 @@ const gapText = (r: Rule) => {
   return `${levelOf(r) === 'over' ? 'เกิน' : 'เหลือ'} ${formatBahtShort(Math.round(Math.abs(gap)))}`;
 };
 
+const TOP_LABEL: Record<RuleLevel, string> = { ok: 'ใช้ไปมากสุดเทียบเพดาน', warn: 'ใกล้เพดานที่สุด', over: 'เกินเพดานมากที่สุด' };
+
 /** The rule nearest to (or furthest past) its ceiling, set large. */
 const TopRule = ({ rule: r }: { rule: Rule }) => {
   const level = levelOf(r);
   return (
     <li aria-label={r.label} data-level={level} title={r.detail} className="px-4 py-4 flex flex-col gap-1.5 bg-surface tabular-nums">
-      <span className="text-[11px] text-ink-muted">{level === 'over' ? 'เกินเพดานมากที่สุด' : 'ใกล้เพดานที่สุด'}</span>
+      <span className="text-[11px] text-ink-muted">{TOP_LABEL[level]}</span>
       <div className="flex items-baseline justify-between gap-3 whitespace-nowrap">
         <span className="flex items-center gap-2 text-2xl font-black text-ink-display leading-tight">
           <CategoryGlyph icon={r.icon} color={r.color} size={22} className="shrink-0" />{r.label}
@@ -176,9 +178,9 @@ export const LimitsBoard = memo(({ analytics: a, groups = [], showSkeleton }: { 
   const top = used(rules[0]) > 0 ? rules[0] : null;
 
   return (
-    <section aria-label="ใช้เงินเทียบเพดาน" className="flex flex-col min-w-0 border border-line bg-canvas">
+    <section aria-label="Spending Limits" className="flex flex-col min-w-0 border border-line bg-canvas">
       <div className="px-3 py-1 min-h-[38px] flex items-center justify-between gap-3 border-b border-line bg-surface/80">
-        <div className="flex items-center gap-2 shrink-0"><PanelTitle icon={Gauge} title="ใช้เงินเทียบเพดาน" titleClassName="whitespace-nowrap" /></div>
+        <div className="flex items-center gap-2 shrink-0"><PanelTitle icon={Gauge} title="Spending Limits" titleClassName="whitespace-nowrap" /></div>
         {!showSkeleton && (a.notStarted ? (
           <span className={`${PILL} ${NEUTRAL_PILL}`} title="ให้เกรดเมื่อช่วงนี้เริ่มแล้ว">ยังไม่เริ่ม · ตัวเลขจากแผน</span>
         ) : (
@@ -191,7 +193,7 @@ export const LimitsBoard = memo(({ analytics: a, groups = [], showSkeleton }: { 
         ))}
       </div>
       {showSkeleton ? <Shimmer className="flex-1 min-h-[300px] m-3" /> : (
-        <ul aria-label="เกณฑ์ เรียงจากใกล้เพดานที่สุด" className="flex-1 flex flex-col divide-y divide-line">
+        <ul aria-label="เกณฑ์ เรียงจากใช้ไปมากสุดเทียบเพดาน" className="flex-1 flex flex-col divide-y divide-line">
           {top && <TopRule rule={top} />}
           {rules.filter(r => r !== top).map(r => <RuleRow key={r.label} rule={r} />)}
           <LeftRow income={income} net={netCashflow} pct={savingsRate} />

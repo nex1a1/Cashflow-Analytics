@@ -44,7 +44,7 @@ export const CategoryRow = memo(({ cat, scale, usual, selected, excluded, dimmed
         type="button"
         aria-pressed={selected}
         onClick={() => onSelect(cat.id)}
-        title={`${cat.name}${notes && ` · ${notes}`}\n${selected ? 'คลิกเพื่อกลับไปดูทุกหมวด' : 'คลิกเพื่อดูรายการใหญ่สุดในหมวดนี้'}`}
+        title={`${cat.name}${notes && ` · ${notes}`}\n${selected ? 'คลิกเพื่อกลับไปดูทุกหมวด' : 'คลิกเพื่อดู Top Transactions ของหมวดนี้'}`}
         aria-label={`${cat.name}: ${formatBaht(cat.amount)} (${cat.percentage}%)${plan > 0 ? ` — แผนที่ยังไม่ถึง ${formatBaht(plan)}` : ''}`}
         className="flex-1 min-w-0 flex flex-col justify-center gap-1.5 pl-4 pr-1 py-1.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-ink"
       >
@@ -69,7 +69,7 @@ export const CategoryRow = memo(({ cat, scale, usual, selected, excluded, dimmed
         type="button"
         aria-pressed={excluded}
         onClick={() => onExclude(cat.id)}
-        title={excluded ? 'นับหมวดนี้กลับมา' : 'ลองตัดหมวดนี้ออก ดูว่าเงินเหลือเพิ่มเท่าไร'}
+        title={excluded ? 'นับหมวดนี้กลับมา' : 'ลองตัดหมวดนี้ออก ดูว่าเงินเหลือเพิ่มเท่าไร และซ่อนจาก Top Transactions'}
         aria-label={`${excluded ? 'นับกลับมา' : 'ลองตัดออก'}: ${cat.name}`}
         className={`w-9 shrink-0 flex items-center justify-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-ink ${excluded ? 'text-accent-ink' : 'text-ink-muted hover:text-ink-display'}`}
       >

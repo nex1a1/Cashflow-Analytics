@@ -38,19 +38,28 @@ function matchesDashboardFilter(catId: string, catName: string | undefined, acti
   return activeFilters.includes('ALL') || activeFilters.includes(catId) || (catName !== undefined && activeFilters.includes(catName));
 }
 
-type FilteredExpenseCtx = Pick<TxContext, 'amt' | 'catId' | 'aType' | 'isWant' | 'groupObj'> & { cGroup: string };
+type ExpenseCtx = Pick<TxContext, 'amt' | 'catId' | 'aType' | 'isWant' | 'groupObj'> & { cGroup: string };
 
-function accumulateFilteredExpense(txContext: FilteredExpenseCtx, ym: string, isoDate: string, state: StateRef) {
+/** The main chart's own maps: the only figures its NEED / WANT and category filters touch. */
+function accumulateChartExpense(amt: number, catId: string, ym: string, isoDate: string, state: StateRef) {
+  const { dailyAllMap, monthlyAllMap, dailyCatMap, monthlyCatMap } = state;
+  dailyAllMap[isoDate] = (dailyAllMap[isoDate] || 0) + amt;
+  monthlyAllMap[ym] = (monthlyAllMap[ym] || 0) + amt;
+  const byDay = (dailyCatMap[catId] ??= {});
+  byDay[isoDate] = (byDay[isoDate] || 0) + amt;
+  const byMonth = (monthlyCatMap[catId] ??= {});
+  byMonth[ym] = (byMonth[ym] || 0) + amt;
+}
+
+/** Category, group and NEED / WANT breakdowns: every expense, whatever the chart filters hide. */
+function accumulateExpenseBreakdown(txContext: ExpenseCtx, ym: string, isoDate: string, state: StateRef) {
   const { amt, catId, aType, isWant, cGroup, groupObj } = txContext;
   const {
-    dailyAllMap, monthlyAllMap, catMapData, wantCatMapData,
-    dailyCatMap, monthlyCatMap, allocTotals, dailyAllocMap, monthlyAllocMap,
+    catMapData, wantCatMapData, allocTotals, dailyAllocMap, monthlyAllocMap,
     allocGroupsMap, groupTotals,
   } = state;
 
-  dailyAllMap[isoDate] = (dailyAllMap[isoDate] || 0) + amt;
-  monthlyAllMap[ym] = (monthlyAllMap[ym] || 0) + amt;
-  state.chartTotal += amt;
+  state.categoryTotal += amt;
 
   catMapData[catId] = (catMapData[catId] || 0) + amt;
   // rows dated after today are "plan" (entered ahead): tracked on the side so the proportion view can tell them apart
@@ -61,11 +70,6 @@ function accumulateFilteredExpense(txContext: FilteredExpenseCtx, ym: string, is
   if (isWant) {
     wantCatMapData[catId] = (wantCatMapData[catId] || 0) + amt;
   }
-
-  if (!dailyCatMap[catId]) dailyCatMap[catId] = {};
-  dailyCatMap[catId][isoDate] = (dailyCatMap[catId][isoDate] || 0) + amt;
-  if (!monthlyCatMap[catId]) monthlyCatMap[catId] = {};
-  monthlyCatMap[catId][ym] = (monthlyCatMap[catId][ym] || 0) + amt;
 
   allocTotals[aType] = (allocTotals[aType] || 0) + amt;
   if (dailyAllocMap[aType]) {
@@ -209,8 +213,9 @@ function accumulateExpenseItem(
     }
   }
 
+  accumulateExpenseBreakdown({ amt, catId, aType, isWant, cGroup, groupObj }, ym, isoDate, stateRef);
   if (checkExpenseFilterPass(isNeed, isWant, catId, catObj.name, opts)) {
-    accumulateFilteredExpense({ amt, catId, aType, isWant, cGroup, groupObj }, ym, isoDate, stateRef);
+    accumulateChartExpense(amt, catId, ym, isoDate, stateRef);
   }
 }
 

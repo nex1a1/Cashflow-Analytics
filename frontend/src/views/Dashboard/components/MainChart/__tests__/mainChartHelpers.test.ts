@@ -1,41 +1,22 @@
 import { describe, it, expect } from 'vitest';
-import { getMainChartTitle, getContrastTextColor, updateActiveCategories, getDatasetIndicatorStyle } from '../helpers';
+import { getMainChartTitle, updateActiveCategories, getDatasetIndicatorStyle } from '../helpers';
 import { tc } from '@/constants/theme';
 
 describe('MainChart helpers', () => {
   describe('getMainChartTitle', () => {
     it('returns correct titles for various view modes', () => {
-      expect(getMainChartTitle('multiples')).toBe('เทรนด์รายหมวด');
-      expect(getMainChartTitle('bar', 'combo', false)).toBe('วิเคราะห์กระแสเงินสด');
-      expect(getMainChartTitle('bar', 'combo', true)).toBe('แจกแจงรายจ่ายตามหมวดหมู่');
+      expect(getMainChartTitle('multiples')).toBe('Category Trends');
+      expect(getMainChartTitle('bar', 'combo', false)).toBe('Cashflow Analysis');
+      expect(getMainChartTitle('bar', 'combo', true)).toBe('Expense Breakdown');
     });
   });
 
   describe('getMainChartTitle — the remaining views', () => {
     it('names each series type, and a breakdown beats the series type', () => {
-      expect(getMainChartTitle('bar', 'daily-expense', false)).toBe('รายจ่ายรายวัน');
-      expect(getMainChartTitle('bar', 'bar', false)).toBe('เทรนด์เปรียบเทียบ');
-      expect(getMainChartTitle('bar', undefined, false)).toBe('เปรียบเทียบรายจ่ายตามหมวดหมู่');
-      expect(getMainChartTitle('bar', 'daily-expense', true)).toBe('แจกแจงรายจ่ายตามหมวดหมู่');
-    });
-  });
-
-  describe('getContrastTextColor', () => {
-    it('dark text on a light colour, light text on a dark one', () => {
-      expect(getContrastTextColor('#FFFFFF')).toBe(tc('surface'));
-      expect(getContrastTextColor('#FDE047')).toBe(tc('surface')); // yellow
-      expect(getContrastTextColor('#000000')).toBe(tc('on-accent'));
-      expect(getContrastTextColor('#1E3A8A')).toBe(tc('on-accent')); // navy
-    });
-
-    it('understands 3-digit hex and a missing #', () => {
-      expect(getContrastTextColor('#FFF')).toBe(tc('surface'));
-      expect(getContrastTextColor('000')).toBe(tc('on-accent'));
-      expect(getContrastTextColor('ffffff')).toBe(tc('surface'));
-    });
-
-    it('falls back to the default text colour for nothing or nonsense', () => {
-      for (const bad of [null, undefined, '', '#12', '#12345678', 'red']) expect(getContrastTextColor(bad as any)).toBe(tc('on-accent'));
+      expect(getMainChartTitle('bar', 'daily-expense', false)).toBe('Daily Expense');
+      expect(getMainChartTitle('bar', 'bar', false)).toBe('Trend Comparison');
+      expect(getMainChartTitle('bar', undefined, false)).toBe('Expense by Category');
+      expect(getMainChartTitle('bar', 'daily-expense', true)).toBe('Expense Breakdown');
     });
   });
 

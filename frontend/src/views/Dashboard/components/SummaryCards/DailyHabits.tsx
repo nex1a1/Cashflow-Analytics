@@ -48,9 +48,9 @@ export const DailyHabits = memo(({ analytics: a, showSkeleton }: { analytics: Su
   const rentAhead = hasRent && Math.abs(a.dailyAvg - a.livingDailyAvg) < 0.005;
 
   return (
-    <section aria-label="วันหนึ่งใช้เท่าไร" className="w-[336px] shrink-0 flex flex-col border border-line bg-canvas">
+    <section aria-label="Daily Spending Stats" className="w-[336px] shrink-0 flex flex-col border border-line bg-canvas">
       <div className="px-4 py-1 min-h-[42px] flex items-center justify-between gap-2 border-b border-line bg-surface/80">
-        <div className="flex items-center gap-2"><PanelTitle icon={Footprints} title="วันหนึ่งใช้เท่าไร" /></div>
+        <div className="flex items-center gap-2"><PanelTitle icon={Footprints} title="Daily Spending Stats" /></div>
         <span className="text-[11px] text-ink-muted tabular-nums">{a.notStarted ? 'แผนเฉลี่ย' : 'เฉลี่ยจาก'} {days} วัน</span>
       </div>
       {showSkeleton ? <Shimmer className="flex-1 min-h-[220px] m-3" /> : (

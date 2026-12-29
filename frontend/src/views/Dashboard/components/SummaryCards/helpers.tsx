@@ -1,21 +1,21 @@
 // src/views/Dashboard/components/SummaryCards/helpers.tsx
 import React from 'react';
 import { withAlpha } from '../MainChart/futureZone';
-import { BUDGET_RULES, WARN_AT } from '@/constants/budgetRules';
+import { BUDGET_RULES, NEAR_LIMIT_AT } from '@/constants/budgetRules';
 
 export const Shimmer = ({ className }: { className?: string }) => (
   <div className={`rounded-none animate-pulse bg-surface-elevated ${className || ''}`} />
 );
 
 // Budget thresholds live in constants/budgetRules; re-exported so the summary cards keep one import.
-export { BUDGET_RULES, WARN_AT };
+export { BUDGET_RULES };
 
-/** Where a share sits against a `max` rule: past WARN_AT of it warns, past it breaches. */
+/** Where a share sits against a `max` rule: past NEAR_LIMIT_AT of it warns, past it breaches. */
 export type RuleLevel = 'ok' | 'warn' | 'over';
 
 export function ruleLevel(pct: number, max: number): RuleLevel {
   if (pct > max) return 'over';
-  if (pct > max * WARN_AT) return 'warn';
+  if (pct > max * NEAR_LIMIT_AT) return 'warn';
   return 'ok';
 }
 

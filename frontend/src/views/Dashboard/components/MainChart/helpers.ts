@@ -3,41 +3,29 @@ import { LegendDataset } from './types';
 
 import { tc } from '@/constants/theme';
 // ==========================================
-// TITLE & CONTRAST HELPERS
+// TITLE HELPER
 // ==========================================
 
 export function getMainChartTitle(chartViewType: string, mainChartType?: string, isBreakdown?: boolean): string {
   if (chartViewType === 'multiples') {
-    return 'เทรนด์รายหมวด';
+    return 'Category Trends';
   }
   if (isBreakdown) {
-    return 'แจกแจงรายจ่ายตามหมวดหมู่';
+    return 'Expense Breakdown';
   }
   // Only the true 3-series (Income + Expense + Net Cashflow) view earns the "analysis" title —
   // a single expense-only series ('daily-expense') has no income/net context to analyze.
   if (mainChartType === 'combo') {
-    return 'วิเคราะห์กระแสเงินสด';
+    return 'Cashflow Analysis';
   }
   if (mainChartType === 'daily-expense') {
-    return 'รายจ่ายรายวัน';
+    return 'Daily Expense';
   }
   if (mainChartType === 'bar') {
-    return 'เทรนด์เปรียบเทียบ';
+    return 'Trend Comparison';
   }
-  return 'เปรียบเทียบรายจ่ายตามหมวดหมู่';
+  return 'Expense by Category';
 }
-
-export const getContrastTextColor = (hexColor: string | null | undefined): string => {
-  if (!hexColor) return tc('on-accent');
-  let hex = hexColor.replace('#', '');
-  if (hex.length === 3) hex = hex.split('').map(c => c + c).join('');
-  if (hex.length !== 6) return tc('on-accent');
-  const r = Number.parseInt(hex.substring(0, 2), 16);
-  const g = Number.parseInt(hex.substring(2, 4), 16);
-  const b = Number.parseInt(hex.substring(4, 6), 16);
-  const brightness = (r * 299 + g * 587 + b * 114) / 1000;
-  return brightness > 145 ? tc('surface') : tc('on-accent');
-};
 
 // ==========================================
 // LEGEND HELPERS

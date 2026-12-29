@@ -5,8 +5,8 @@ import { tc, ALLOCATION_COLORS } from '@/constants/theme';
 import type { CatLookup } from './types';
 import type { AllocGroupEntry, SubscriptionItem, Totals } from './state';
 
-// catMapData already holds only rows that passed the dashboard filter; rows of a deleted category are left out
-export function buildSortedCategories(catMapData: Record<string, number>, catMapLookup: CatLookup, chartTotal: number, categories: Category[], catPlanMapData: Record<string, number> = {}) {
+// rows of a deleted category are left out
+export function buildSortedCategories(catMapData: Record<string, number>, catMapLookup: CatLookup, categoryTotal: number, categories: Category[], catPlanMapData: Record<string, number> = {}) {
   return Object.entries(catMapData)
     .map(([catId, amount]) => {
       const catObj: Partial<Category> = catMapLookup[catId] || { name: 'อื่นๆ', icon: 'package', color: tc('ink-body'), order_index: 999 };
@@ -17,7 +17,7 @@ export function buildSortedCategories(catMapData: Record<string, number>, catMap
         color: catObj.color || tc('ink-body'),
         amount: Number(amount),
         planAmount: Math.min(Number(amount), catPlanMapData[catId] || 0),
-        percentage: chartTotal > 0 ? ((Number(amount) / chartTotal) * 100).toFixed(1) : '0.0',
+        percentage: categoryTotal > 0 ? ((Number(amount) / categoryTotal) * 100).toFixed(1) : '0.0',
         cashflow_group_id: catObj.cashflowGroup || catObj.cashflow_group_id,
         order_index: catObj.order_index ?? 999
       };
@@ -42,7 +42,7 @@ export function buildGroupBreakdown(
   groupTotals: Record<string, number>,
   cashflowGroups: CashflowGroup[],
   numMonths: number,
-  chartTotal: number
+  categoryTotal: number
 ) {
   const groupCatsMap: Record<string, GroupCategoryEntry[]> = {};
   Object.entries(catMapData).forEach(([catId, amount]) => {
@@ -78,7 +78,7 @@ export function buildGroupBreakdown(
       id: g.id,
       name: g.name,
       amount: groupTotals[g.id],
-      percentage: chartTotal > 0 ? ((groupTotals[g.id] / chartTotal) * 100).toFixed(1) : 0,
+      percentage: categoryTotal > 0 ? ((groupTotals[g.id] / categoryTotal) * 100).toFixed(1) : 0,
       avgPerMonth: groupTotals[g.id] / numMonths,
       icon: g.icon,
       color: g.color || tc('ink-muted'),

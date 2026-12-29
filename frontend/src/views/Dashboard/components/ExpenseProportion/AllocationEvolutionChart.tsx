@@ -96,7 +96,7 @@ export const AllocationEvolutionChart = memo(({ months, currentKey }: Allocation
   return (
     <div className="flex flex-col w-full h-full bg-canvas">
       <div className="flex items-center gap-x-2 gap-y-0.5 px-4 py-1 min-h-[42px] bg-surface/80 border-b border-line text-[11px] select-none flex-wrap">
-        <div className="flex items-center gap-2"><PanelTitle icon={TrendingUp} title="แนวโน้ม" /></div>
+        <div className="flex items-center gap-2"><PanelTitle icon={TrendingUp} title="50/30/20 Trend" /></div>
         {LEGEND.map(([color, label]) => (
           <div key={label} className="flex items-center gap-1 whitespace-nowrap">
             <span className="w-2.5 h-2.5 inline-block shrink-0" style={{ backgroundColor: color }} />

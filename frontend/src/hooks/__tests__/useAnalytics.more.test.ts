@@ -192,27 +192,29 @@ describe('want categories', () => {
 describe('chart filters', () => {
   const rows = [tx('1', '2026-09-01', 'c_food', 100), tx('2', '2026-09-01', 'c_movie', 40), tx('3', '2026-09-02', 'c_game', 10)];
 
-  it('hide NEED / hide WANT remove those rows from the chart total and category list', () => {
-    expect(month(rows, { hideFixedExpenses: true }).chartTotal).toBe(50);
-    expect(month(rows, { hideWantExpenses: true }).chartTotal).toBe(100);
-    expect(month(rows, { hideWantExpenses: true }).sortedCats.map((c: any) => c.id)).toEqual(['c_food']);
-    expect(month(rows, { hideFixedExpenses: true }).totalExpense).toBe(150); // totals stay complete
+  const charted = (over: Record<string, unknown>) => Object.keys(month(rows, over).monthlyCatMap).sort();
+
+  it('NEED / WANT and a category list (by id or name) narrow the chart', () => {
+    expect(charted({ hideFixedExpenses: true })).toEqual(['c_game', 'c_movie']);
+    expect(charted({ hideWantExpenses: true })).toEqual(['c_food']);
+    expect(charted({ dashboardCategory: ['c_movie', 'เกม'] })).toEqual(['c_game', 'c_movie']);
+    expect(charted({ dashboardCategory: 'c_food' })).toEqual(['c_food']);
   });
 
-  it('a category list (by id or name) narrows the chart', () => {
-    const a = month(rows, { dashboardCategory: ['c_movie', 'เกม'] });
-    expect(a.chartTotal).toBe(50);
-    expect(a.sortedCats.map((c: any) => [c.id, c.percentage])).toEqual([['c_movie', '80.0'], ['c_game', '20.0']]);
+  it('and nothing but the chart', () => {
+    const panels = (over: Record<string, unknown> = {}) => {
+      const { categoryTotal, sortedCats, sortedGroups, sortedAllocation, topWantCategories, allocationEvolution, totalExpense } = month(rows, over);
+      return { categoryTotal, sortedCats, sortedGroups, sortedAllocation, topWantCategories, allocationEvolution, totalExpense };
+    };
+    const all = panels();
+    expect(all.categoryTotal).toBe(150);
+    for (const over of [{ hideFixedExpenses: true }, { hideWantExpenses: true }, { dashboardCategory: ['c_movie'] }]) expect(panels(over)).toEqual(all);
   });
 
   it('rows of a deleted category count in the total but are not listed as a category', () => {
     const a = month([...rows, tx('g', '2026-09-03', 'gone', 5)]);
-    expect(a.chartTotal).toBe(155);
+    expect(a.categoryTotal).toBe(155);
     expect(a.sortedCats.map((c: any) => c.id)).toEqual(['c_food', 'c_movie', 'c_game']);
-  });
-
-  it('a single string works like a one-item list', () => {
-    expect(month(rows, { dashboardCategory: 'c_food' }).chartTotal).toBe(100);
   });
 });
 

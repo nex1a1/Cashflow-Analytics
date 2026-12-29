@@ -134,12 +134,13 @@ const BudgetBurnup = memo(function BudgetBurnup() {
 
   if (!visible || groups.length === 0) return null;
   const unit = isCyclePeriod(filterPeriod) ? 'รอบ' : 'เดือน';
+  const title = isCyclePeriod(filterPeriod) ? 'Cycle Budget' : 'Monthly Budget';
   const now = dates.filter((d) => d <= today).length - 1;
 
   return (
-    <section aria-label={`งบต่อ${unit}`} className="flex flex-col h-full">
+    <section aria-label={title} className="flex flex-col h-full">
       <div className="px-4 py-1 min-h-[42px] flex items-center justify-between gap-2 border-b border-line bg-surface/80">
-        <div className="flex items-center gap-2"><PanelTitle icon={Wallet} title={`งบต่อ${unit}`} /></div>
+        <div className="flex items-center gap-2"><PanelTitle icon={Wallet} title={title} /></div>
         <span className="text-[11px] text-ink-muted" title="เส้นสีอยู่ใต้เส้นประเทา แปลว่าใช้ช้ากว่างบ">เส้นสี = ใช้ไป · เส้นประเทา = ใช้เท่ากันทุกวันจนหมดพอดี</span>
       </div>
       <ul className="grid gap-px bg-line" style={{ gridTemplateColumns: `repeat(${Math.min(2, groups.length)}, minmax(0, 1fr))` }}>

@@ -66,7 +66,7 @@ export default function useAnalytics({
       allocationEvolution: core.allocationEvolution,
       prevTotals: core.prevTotals, vitals: core.vitals, totalExpense: core.totals.expense, totalIncome: core.totals.income,
       totalSavings: core.totals.savings || 0,
-      netCashflow: core.netCashflow, savingsRate: core.savingsRate, chartTotal: core.chartTotal, numMonths: core.numMonths,
+      netCashflow: core.netCashflow, savingsRate: core.savingsRate, categoryTotal: core.categoryTotal, numMonths: core.numMonths,
       sortedCats: core.sortedCats,
       dailyAvg: core.adjustedDailyAvg, livingDailyAvg: core.livingDailyAvg,
       foodTotal: core.totals.food, foodDailyAvg: core.adjustedFoodDailyAvg, foodAhead: core.foodAhead,

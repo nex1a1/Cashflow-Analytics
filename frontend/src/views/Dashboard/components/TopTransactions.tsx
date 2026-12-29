@@ -98,16 +98,15 @@ interface TopTransactionsProps {
   /** Only this category (picked in the list beside it); all of them when left out. */
   category?: { id: string; name: string };
   onClearCategory?: () => void;
+  /** Categories cut with the eye in the list beside it. */
+  excludedIds?: string[];
 }
 
 // --- Main Component ---
-export default function TopTransactions({ category, onClearCategory }: TopTransactionsProps) {
+export default function TopTransactions({ category, onClearCategory, excludedIds }: TopTransactionsProps) {
   const { 
     transactions, 
     filterPeriod, 
-    dashboardCategory, 
-    hideFixedExpenses, 
-    hideWantExpenses, 
     categories, 
     showSkeleton
   } = useDashboardContext();
@@ -158,38 +157,11 @@ export default function TopTransactions({ category, onClearCategory }: TopTransa
       return catDef?.type === 'expense' || Number(tx.amount) < 0;
     });
 
-    // Need/Fixed Expenses Filter
-    if (hideFixedExpenses) {
-      filtered = filtered.filter(tx => {
-        const catDef = getCat(tx);
-        const aType = tx.allocation_type || catDef?.allocation_type || 'want';
-        return aType !== 'need';
-      });
-    }
-
-    // Want/Lifestyle Expenses Filter
-    if (hideWantExpenses) {
-      filtered = filtered.filter(tx => {
-        const catDef = getCat(tx);
-        const aType = tx.allocation_type || catDef?.allocation_type || 'want';
-        return aType !== 'want';
-      });
-    }
-
-    // Category Filter
-    if (dashboardCategory) {
-      const activeCats = Array.isArray(dashboardCategory) ? dashboardCategory : [dashboardCategory];
-      if (!activeCats.includes('ALL')) {
-        filtered = filtered.filter(tx => {
-          const catDef = getCat(tx);
-          return (Boolean(tx.category_id) && activeCats.includes(tx.category_id!)) || 
-                 activeCats.includes(tx.category) || 
-                 Boolean(catDef && (activeCats.includes(catDef.id) || activeCats.includes(catDef.name)));
-        });
-      }
-    }
-
-    if (onlyId) filtered = filtered.filter(tx => (getCat(tx)?.id ?? tx.category_id) === onlyId);
+    // A picked category shows its rows even while it is cut from the what-if
+    filtered = filtered.filter(tx => {
+      const id = getCat(tx)?.id ?? tx.category_id;
+      return onlyId ? id === onlyId : !(id && excludedIds?.includes(id));
+    });
 
     // Calculate total expenses for current filtered set (Financial Intelligence / Pareto)
     const allFilteredExpenseSum = filtered.reduce((acc, tx) => acc + Math.abs(Number(tx.amount)), 0);
@@ -245,13 +217,13 @@ export default function TopTransactions({ category, onClearCategory }: TopTransa
       topPctOfTotal: topPct,
       billCount,
     };
-  }, [transactions, categories, hideFixedExpenses, hideWantExpenses, dashboardCategory, rowsThatFit, filterPeriod, multiUnit, showBills, onlyId, todayIso]);
+  }, [transactions, categories, excludedIds, rowsThatFit, filterPeriod, multiUnit, showBills, onlyId, todayIso]);
 
   return (
-    <section aria-label="รายการใหญ่สุด" className="flex flex-col min-w-0 bg-canvas">
+    <section aria-label="Top Transactions" className="flex flex-col min-w-0 bg-canvas">
       <div className="px-4 py-1 min-h-[42px] border-b border-line bg-surface/80 flex items-center justify-between flex-wrap gap-x-3 gap-y-1.5">
         <div className="flex items-center gap-2 min-w-0">
-          <PanelTitle icon={TrendingDown} title="รายการใหญ่สุด" iconClassName="shrink-0" titleClassName="whitespace-nowrap" />
+          <PanelTitle icon={TrendingDown} title="Top Transactions" iconClassName="shrink-0" titleClassName="whitespace-nowrap" />
           {category && (
             <button
               type="button" onClick={onClearCategory} title="กลับไปดูทุกหมวด"
@@ -304,7 +276,7 @@ export default function TopTransactions({ category, onClearCategory }: TopTransa
         <div className="flex-1 flex flex-col items-center justify-center gap-2 py-10 text-center text-ink-body">
           <AlertCircle className="w-8 h-8 text-ink-muted" />
           <p className="text-sm font-bold">ไม่มีรายการรายจ่ายที่ตรงตามเงื่อนไข</p>
-          <p className="text-xs">ลองปรับตัวกรองหรือเลือกช่วงเวลาอื่น</p>
+          <p className="text-xs">{excludedIds?.length ? 'ลองนับหมวดที่ตัดออกกลับมา หรือเลือกช่วงเวลาอื่น' : 'ลองเลือกช่วงเวลาอื่น'}</p>
         </div>
       )}
     </section>

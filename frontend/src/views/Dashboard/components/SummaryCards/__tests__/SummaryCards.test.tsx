@@ -189,9 +189,18 @@ describe('LimitsBoard — the rules', () => {
     expect(row('บริการรายเดือน').textContent).toContain('เกิน ฿300');
   });
 
+  it('warns only past 90% of the ceiling; below that the top rule is just the most used', () => {
+    show({ needTotal: 13_500 }); // exactly 45% of 30,000 = 90% of the 50% rule
+    expect(row('NEED').dataset.level).toBe('ok');
+    expect(row('NEED').textContent).toContain('ใช้ไปมากสุดเทียบเพดาน');
+    remount({ needTotal: 13_530 }); // 45.1%
+    expect(row('NEED').dataset.level).toBe('warn');
+    expect(row('NEED').textContent).toContain('ใกล้เพดานที่สุด');
+  });
+
   it('names no closest rule when nothing was spent', () => {
     show({ totalExpense: 0, netCashflow: 30_000, savingsRate: 100, needTotal: 0, wantTotal: 0, rentPercentage: 0, rentTotal: 0, subscriptionPctOfIncome: 0, subscriptionTotal: 0, foodPercentage: 0, foodTotal: 0 });
-    expect(text()).not.toContain('ใกล้เพดานที่สุด');
+    expect(text()).not.toMatch(/ใกล้เพดานที่สุด|ใช้ไปมากสุดเทียบเพดาน/);
     expect(order()).toHaveLength(6);
   });
 
@@ -235,8 +244,8 @@ describe('LimitsBoard — the rules', () => {
     expect(text()).toContain('เกินเกณฑ์ [ ขาดดุล ]');
   });
 
-  it('near the rule (past 80% of it) warns without counting as a breach', () => {
-    show({ needTotal: 9_000, subscriptionPctOfIncome: 4.5 }); // over 4% (80% of 5%) but not over 5%
+  it('near the rule (past 90% of it) warns without counting as a breach', () => {
+    show({ needTotal: 9_000, subscriptionPctOfIncome: 4.6 }); // over 4.5% (90% of 5%) but not over 5%
     expect(nearBadges()).toBe(1);
     expect(level('บริการรายเดือน')).toBe('warn');
     expect(overBadges()).toBe(0);
@@ -268,9 +277,9 @@ describe('DailyHabits — what a day costs', () => {
     expect(panel('ทุกอย่าง ไม่รวมที่พัก')).toContain('฿466.67');
     expect(panel('ทุกอย่าง ไม่รวมที่พัก')).toContain('วันทำงาน฿700วันหยุด฿600');
     expect(panel('เฉพาะอาหาร')).toContain('วันทำงาน฿150วันหยุด฿100');
-    expect(panel('วันหนึ่งใช้เท่าไร')).toContain('รวมค่าที่พัก฿666.67/วัน');
+    expect(panel('Daily Spending Stats')).toContain('รวมค่าที่พัก฿666.67/วัน');
     remount({ livingDailyAvg: 666.67 }); // rent is in the period but not due yet
-    expect(panel('วันหนึ่งใช้เท่าไร')).toContain('ยังไม่ถึงกำหนดจ่าย');
+    expect(panel('Daily Spending Stats')).toContain('ยังไม่ถึงกำหนดจ่าย');
     remount({ rentTotal: 0, livingDailyAvg: 0 });
     expect(panel('ทุกอย่าง')).toContain('฿666.67');
   });
@@ -278,12 +287,12 @@ describe('DailyHabits — what a day costs', () => {
   it('no-spend days and small spends; the cheapest day stands in when no day was free', () => {
     const pulse = { noSpendDays: 3, longestNoSpendRun: 2, pastDays: 10, smallCount: 12, smallAmount: 600, habitTotal: 4_000, lowestDay: { date: '2026-09-01', amount: 0 } };
     show({ habitPulse: pulse });
-    expect(panel('วันหนึ่งใช้เท่าไร')).toContain('วันไม่ใช้เงินติดกันนานสุด 2 วัน3 วัน');
-    expect(panel('วันหนึ่งใช้เท่าไร')).toContain('12 รายการ · 15%฿600.00');
+    expect(panel('Daily Spending Stats')).toContain('วันไม่ใช้เงินติดกันนานสุด 2 วัน3 วัน');
+    expect(panel('Daily Spending Stats')).toContain('12 รายการ · 15%฿600.00');
     remount({ habitPulse: { ...pulse, noSpendDays: 0, longestNoSpendRun: 0, lowestDay: { date: '2026-09-06', amount: 45 } } });
-    expect(panel('วันหนึ่งใช้เท่าไร')).toMatch(/วันที่ใช้น้อยสุด\D+6 ก\.ย\.\D*฿45\.00/);
+    expect(panel('Daily Spending Stats')).toMatch(/วันที่ใช้น้อยสุด\D+6 ก\.ย\.\D*฿45\.00/);
     remount({ habitPulse: { ...pulse, pastDays: 0 } }); // not started
-    expect(panel('วันหนึ่งใช้เท่าไร')).not.toContain('ยอดเล็ก');
+    expect(panel('Daily Spending Stats')).not.toContain('ยอดเล็ก');
   });
 });
 

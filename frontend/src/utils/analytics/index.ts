@@ -52,7 +52,7 @@ export function computeCoreAnalytics({
   }, state);
 
   const { totals, cashflowMap, forecastRef, stateRef, uniqueMonthsSet } = state;
-  const chartTotal = stateRef.chartTotal;
+  const categoryTotal = stateRef.categoryTotal;
   state.prevTotals.net = state.prevTotals.income - state.prevTotals.expense;
 
   if (useBackendTotals && !windowMeta.isSingleMonthView) {
@@ -62,9 +62,9 @@ export function computeCoreAnalytics({
   const netCashflow = totals.income - totals.expense;
   const { numMonths, savingsRate } = calculateSavingsMetrics(totals, uniqueMonthsSet);
 
-  const sortedCats = buildSortedCategories(state.catMapData, catMapLookup, chartTotal, categories, state.stateRef.catPlanMapData);
+  const sortedCats = buildSortedCategories(state.catMapData, catMapLookup, categoryTotal, categories, state.stateRef.catPlanMapData);
 
-  const { sortedGroups } = buildGroupBreakdown(state.catMapData, catMapLookup, state.groupTotals, cashflowGroups, numMonths, chartTotal);
+  const { sortedGroups } = buildGroupBreakdown(state.catMapData, catMapLookup, state.groupTotals, cashflowGroups, numMonths, categoryTotal);
   const { sortedAllocation } = buildAllocationBreakdown(state.stateRef.allocPlanTotals, state.allocTotals, state.allocGroupsMap, totals, netCashflow);
 
   if (useBackendTotals && !windowMeta.isSingleMonthView) {
@@ -133,7 +133,7 @@ export function computeCoreAnalytics({
 
   return {
     catMapLookup, windowMeta, datesInPeriod, state, totals, prevTotals, vitals,
-    netCashflow, savingsRate, numMonths, chartTotal,
+    netCashflow, savingsRate, numMonths, categoryTotal,
     sortedCats, sortedGroups, sortedAllocation,
     sortedCashflow, sortedMonthsKeys, cashflowMap,
     foodWorkdayAvg, foodHolidayAvg, dailyWorkdayAvg, dailyHolidayAvg, maxFoodDayAmount,

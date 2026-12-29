@@ -23,7 +23,7 @@ const tx = (id: string, amount: number, category_id: string, extra: Partial<Tran
 
 const set = (over: Record<string, unknown> = {}) => {
   h.ctx = {
-    transactions: [], categories, filterPeriod: 'ALL', dashboardCategory: 'ALL', hideFixedExpenses: false, hideWantExpenses: false,
+    transactions: [], categories, filterPeriod: 'ALL',
     showSkeleton: false, ...over,
   };
 };
@@ -101,6 +101,16 @@ describe('TopTransactions — a picked category', () => {
     mount({ category: { id: 'c-food', name: 'ค่ากิน' } });
     expect(titles()).toEqual(['rice']);
     expect(chip()!.textContent).toContain('75%'); // 300 of the 400 spent on food
+  });
+
+  it('cut categories leave the ranking and the share, unless one is picked', () => {
+    listHeight(40);
+    set({ transactions: [tx('rice', 300, 'c-food'), tx('snack', 100, 'c-food'), tx('film', 900, 'c-fun')] });
+    mount({ excludedIds: ['c-fun'] });
+    expect(titles()).toEqual(['rice']);
+    expect(chip()!.textContent).toContain('75%');
+    act(() => root!.render(<TopTransactions excludedIds={['c-fun']} category={{ id: 'c-fun', name: 'บันเทิง' }} />));
+    expect(titles()).toEqual(['film']);
   });
 });
 

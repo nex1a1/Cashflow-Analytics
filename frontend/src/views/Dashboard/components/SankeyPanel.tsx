@@ -10,7 +10,7 @@ import { useChartOptions } from '../hooks/useChartOptions';
 import { SankeyControls } from './MainChart/MainChartHeader';
 import { MainChartTextAlternative } from './MainChart/MainChartTextAlternative';
 
-const TITLE = 'เงินเข้า ไปไหนบ้าง';
+const TITLE = 'Sankey Graph';
 
 /** The dashboard's lead picture: income → total cash → expense / investing / left → groups → categories, for the whole period. */
 export default function SankeyPanel() {

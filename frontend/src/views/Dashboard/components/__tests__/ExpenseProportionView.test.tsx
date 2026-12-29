@@ -7,10 +7,10 @@ import { click, q, byText } from '@/test-utils/dom';
 import type { TransactionDisplay } from '@/types';
 
 // Real panel, rows and maths. Replaced: the dashboard context, "today", and the list of biggest rows (its own test file).
-const h = vi.hoisted(() => ({ ctx: {} as Record<string, unknown>, picked: undefined as { id: string } | undefined }));
+const h = vi.hoisted(() => ({ ctx: {} as Record<string, unknown>, picked: undefined as { id: string } | undefined, cut: undefined as string[] | undefined }));
 vi.mock('@/views/Dashboard/context/DashboardContext', () => ({ useDashboardContext: () => h.ctx }));
 vi.mock('@/hooks/useToday', () => ({ default: () => '2026-10-15' }));
-vi.mock('@/views/Dashboard/components/TopTransactions', () => ({ default: (p: { category?: { id: string } }) => { h.picked = p.category; return null; } }));
+vi.mock('@/views/Dashboard/components/TopTransactions', () => ({ default: (p: { category?: { id: string }; excludedIds?: string[] }) => { h.picked = p.category; h.cut = p.excludedIds; return null; } }));
 
 const cats = [
   { id: 'c-food', name: 'ค่ากิน', color: '#F97316', amount: 30_000, percentage: '37.5' },
@@ -23,7 +23,7 @@ const tx = (date: string, category_id: string, amount: number): TransactionDispl
 const set = (analytics: Record<string, unknown> = {}, over: Record<string, unknown> = {}) => {
   h.ctx = {
     filterPeriod: '2026-10', showSkeleton: false, transactions: [], dashboardCategory: ['ALL'],
-    analytics: { sortedCats: cats, chartTotal: 80_000, totalIncome: 100_000, netCashflow: 20_000, ...analytics },
+    analytics: { sortedCats: cats, categoryTotal: 80_000, totalIncome: 100_000, netCashflow: 20_000, ...analytics },
     ...over,
   };
 };
@@ -60,7 +60,7 @@ describe('ExpenseProportion', () => {
   });
 
   it('no expenses: says so', () => {
-    set({ sortedCats: [], chartTotal: 0 });
+    set({ sortedCats: [], categoryTotal: 0 });
     mount();
     expect(text()).toContain('ไม่มีข้อมูลรายจ่าย');
     expect(rows()).toHaveLength(0);
@@ -76,13 +76,9 @@ describe('ExpenseProportion', () => {
     expect(tip('บันเทิง')).not.toContain('ปกติ');
   });
 
-  it('several months, or a WANT-only view, has no fair average to compare with', () => {
+  it('several months have no fair average to compare with', () => {
     const transactions = [tx('2026-09-05', 'c-food', 30_000)];
     set({}, { filterPeriod: '2026', transactions });
-    mount();
-    expect(tip('ค่ากิน')).not.toContain('ปกติ ฿');
-    act(() => root!.unmount()); container!.remove();
-    set({}, { hideFixedExpenses: true, transactions });
     mount();
     expect(tip('ค่ากิน')).not.toContain('ปกติ ฿');
   });
@@ -93,8 +89,10 @@ describe('ExpenseProportion', () => {
     expect(text()).toContain('ถ้าตัด 1 หมวด ประหยัด ฿10,000.00 · เงินเหลือเป็น ฿30,000.00 (30.0%)');
     cut('ค่ากิน');
     expect(text()).toContain('ถ้าตัด 2 หมวด ประหยัด ฿40,000.00 · เงินเหลือเป็น ฿60,000.00 (60.0%)');
+    expect(h.cut).toEqual(['c-fun', 'c-food']); // the list of biggest rows leaves them out too
     click(byText('button', 'คืนค่า'));
     expect(text()).not.toContain('ถ้าตัด');
+    expect(h.cut).toEqual([]);
   });
 
   it('what-if without income gives no percentage', () => {

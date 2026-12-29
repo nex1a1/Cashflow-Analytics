@@ -10,7 +10,7 @@ export interface ChartGroupBySwitcherProps {
 export interface ViewTypeSwitcherProps {
   chartViewType: string;
   setChartViewType: (v: string) => void;
-  setIsBreakdown: (v: boolean | ((prev: boolean) => boolean)) => void;
+  setIsBreakdown: (v: boolean) => void;
 }
 
 export interface SankeyControlsProps {
@@ -24,37 +24,13 @@ export interface MainChartHeaderProps {
   setChartViewType: (v: string) => void;
   chartGroupBy: string;
   setChartGroupBy: (v: string) => void;
-  setIsBreakdown: (v: boolean | ((prev: boolean) => boolean)) => void;
+  setIsBreakdown: (v: boolean) => void;
   filterPeriod: string;
   mainChartType?: string;
   isBreakdown: boolean;
   dailyDisabled?: boolean;
   /** Filter controls, in the same row. */
   children?: React.ReactNode;
-}
-
-export interface MainChartCategorySelectorProps {
-  dashboardCategory: string | string[];
-  setDashboardCategory: (v: string[]) => void;
-  categories: Category[];
-  categoriesWithData: Set<string>;
-  searchQuery: string;
-  setSearchQuery: (v: string) => void;
-}
-
-export interface MainChartFilterMenuProps {
-  showSkeleton?: boolean;
-  showCatMenu: boolean;
-  setShowCatMenu: (v: boolean | ((prev: boolean) => boolean)) => void;
-  filterMenuRef: React.RefObject<HTMLDivElement | null>;
-  dashboardCategory: string | string[];
-  setDashboardCategory: (v: string[]) => void;
-  categories: Category[];
-  categoriesWithData: Set<string>;
-  hideFixedExpenses: boolean;
-  setHideFixedExpenses: (v: boolean) => void;
-  hideWantExpenses: boolean;
-  setHideWantExpenses: (v: boolean) => void;
 }
 
 export interface BreakdownLegendItemProps {
@@ -134,7 +110,7 @@ export interface ToolbarToggleSwitchProps {
 export interface ToolbarViewModesProps {
   showSkeleton?: boolean;
   isBreakdown: boolean;
-  setIsBreakdown: (v: boolean | ((prev: boolean) => boolean)) => void;
+  setIsBreakdown: (v: boolean) => void;
 }
 
 export interface ToolbarAllocationSelectorProps {
@@ -149,16 +125,9 @@ export interface MainChartToolbarProps {
   chartViewType: string;
   showSkeleton?: boolean;
   isBreakdown: boolean;
-  setIsBreakdown: (v: boolean | ((prev: boolean) => boolean)) => void;
+  setIsBreakdown: (v: boolean) => void;
   hideFixedExpenses: boolean;
   setHideFixedExpenses: (v: boolean) => void;
   hideWantExpenses: boolean;
   setHideWantExpenses: (v: boolean) => void;
-  showCatMenu: boolean;
-  setShowCatMenu: (v: boolean | ((prev: boolean) => boolean)) => void;
-  filterMenuRef: React.RefObject<HTMLDivElement | null>;
-  dashboardCategory: string | string[];
-  setDashboardCategory: (v: string[]) => void;
-  categories: Category[];
-  categoriesWithData: Set<string>;
 }

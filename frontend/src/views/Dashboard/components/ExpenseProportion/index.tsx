@@ -8,7 +8,6 @@ import { readable } from '@/constants/theme';
 import { formatBaht } from '@/utils/formatters';
 import { isSingleUnitPeriod } from '@/utils/payCycle';
 import { useDashboardContext } from '../../context/DashboardContext';
-import { ChartFilterBadge } from '../ChartFilterBadge';
 import { planHatch, Shimmer } from '../SummaryCards/helpers';
 import TopTransactions from '../TopTransactions';
 import { CategoryRow } from './CategoryRow';
@@ -45,18 +44,18 @@ const Strip = ({ items, focusId, onHover, onSelect }: {
 
 /** Where the spending went, by category, with the biggest rows of the picked category (or of all) beside it. */
 export function ExpenseProportion() {
-  const { analytics, transactions, showSkeleton, filterPeriod, hideFixedExpenses, hideWantExpenses } = useDashboardContext();
+  const { analytics, transactions, showSkeleton, filterPeriod } = useDashboardContext();
   const today = useToday();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [excludedIds, setExcludedIds] = useState<string[]>([]);
 
-  const { sortedCats, chartTotal = 0, totalIncome = 0, netCashflow = 0 } = analytics as Omit<typeof analytics, 'sortedCats'> & { sortedCats?: CategoryItemData[] };
+  const { sortedCats, categoryTotal = 0, totalIncome = 0, netCashflow = 0 } = analytics as Omit<typeof analytics, 'sortedCats'> & { sortedCats?: CategoryItemData[] };
   const items = useMemo(() => [...(sortedCats ?? [])].sort((a, b) => b.amount - a.amount), [sortedCats]);
   const planTotal = items.reduce((sum, i) => sum + planOf(i), 0);
 
-  // Only one month / cycle has the 3 before it loaded; a NEED / WANT filter would compare a part with the whole.
-  const comparable = isSingleUnitPeriod(filterPeriod) && !showSkeleton && !hideFixedExpenses && !hideWantExpenses;
+  // Only one month / cycle has the 3 before it loaded.
+  const comparable = isSingleUnitPeriod(filterPeriod) && !showSkeleton;
   const usual = useMemo(
     () => (comparable ? usualByCategory(transactions ?? [], items.map((c) => c.id), filterPeriod, today) : new Map<string, number>()),
     [comparable, transactions, items, filterPeriod, today],
@@ -69,21 +68,21 @@ export function ExpenseProportion() {
   const select = useCallback((id: string) => setSelectedId((prev) => (prev === id ? null : id)), []);
   const exclude = useCallback((id: string) => setExcludedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id])), []);
 
-  // A chart filter can take a picked category off the list.
+  // Deleting a category's last row takes it off the list.
   const selected = items.find((c) => c.id === selectedId);
   const excluded = excludedIds.filter((id) => items.some((c) => c.id === id));
   const whatIf = whatIfWithout(items, excluded, totalIncome, netCashflow);
 
   return (
-    <section aria-label="จ่ายกับอะไรบ้าง" className="grid gap-px border border-line bg-line" style={{ gridTemplateColumns: `minmax(0, ${columns === 3 ? 2.2 : 1.65}fr) minmax(0, 1fr)` }}>
+    <section aria-label="Expense Proportion" className="grid gap-px border border-line bg-line" style={{ gridTemplateColumns: `minmax(0, ${columns === 3 ? 2.2 : 1.65}fr) minmax(0, 1fr)` }}>
       <div className="flex flex-col min-w-0 bg-canvas">
         <div className="px-4 py-1 min-h-[42px] border-b border-line bg-surface/80 flex items-center justify-between flex-wrap gap-x-4 gap-y-1.5">
-          <div className="flex items-center gap-2"><PanelTitle icon={ShoppingBasket} title="จ่ายกับอะไรบ้าง" /><ChartFilterBadge /></div>
+          <div className="flex items-center gap-2"><PanelTitle icon={ShoppingBasket} title="Expense Proportion" /></div>
           {!showSkeleton && items.length > 0 && (
             <div className="flex items-center gap-3 text-[11px] text-ink-muted tabular-nums">
               <span>{items.length} หมวด</span>
               {planTotal > 0 && <PlanKey />}
-              <span>รวม <span className="text-sm font-bold text-ink-display">{formatBaht(chartTotal)}</span></span>
+              <span>รวม <span className="text-sm font-bold text-ink-display">{formatBaht(categoryTotal)}</span></span>
             </div>
           )}
         </div>
@@ -122,14 +121,14 @@ export function ExpenseProportion() {
                 </>
               ) : (
                 <span className="text-[11px] text-ink-muted">
-                  {usual.size > 0 && 'ขีดขาว = ยอดปกติ (เฉลี่ยก่อนหน้านี้) · ลูกศร = เกินปกติเท่าไร · '}คลิกหมวดเพื่อดูรายการข้างใน · รูปตา = ลองตัดหมวดออก
+                  {usual.size > 0 && 'ขีดขาว = ยอดปกติ (เฉลี่ยก่อนหน้านี้) · ลูกศร = เกินปกติเท่าไร · '}คลิกหมวดเพื่อดูรายการข้างใน · รูปตา = ลองตัดหมวดออก รวมถึงใน Top Transactions
                 </span>
               )}
             </div>
           </>
         )}
       </div>
-      <TopTransactions category={selected} onClearCategory={() => setSelectedId(null)} />
+      <TopTransactions category={selected} onClearCategory={() => setSelectedId(null)} excludedIds={excludedIds} />
     </section>
   );
 }

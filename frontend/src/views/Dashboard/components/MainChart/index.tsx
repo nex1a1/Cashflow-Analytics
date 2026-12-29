@@ -1,5 +1,5 @@
 // src/views/Dashboard/components/MainChart/index.tsx
-import { useState, useRef, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import type { ChartData, ChartOptions, ChartType } from 'chart.js';
 import { Chart } from 'react-chartjs-2';
 import '@/utils/chartSetup';
@@ -32,8 +32,13 @@ export default function MainChart() {
 
   // UI State
   const [chartViewType, setChartViewType] = useState('bar');
-  const [isBreakdown, setIsBreakdown] = useState(false);
-  const [showCatMenu, setShowCatMenu] = useState(false);
+  // The breakdown legend is the only place to pick categories, so the pick lives and dies with it:
+  // coming back to this tab with a pick reopens the breakdown, and closing the breakdown clears the pick.
+  const [isBreakdown, setBreakdownState] = useState(() => ![dashboardCategory].flat().includes('ALL'));
+  const setIsBreakdown = (on: boolean) => {
+    setBreakdownState(on);
+    if (!on) setDashboardCategory(['ALL']);
+  };
 
   // Interactive Legend state
   const [hiddenDatasets, setHiddenDatasets] = useState<string[]>([]);
@@ -49,24 +54,6 @@ export default function MainChart() {
       setChartViewType('bar');
     }
   }, [filterPeriod, chartViewType]);
-
-  // Filter Menu Click-Outside Logic
-  const filterMenuRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!showCatMenu) return;
-    const handleClick = (e: MouseEvent) => {
-      if (filterMenuRef.current && !filterMenuRef.current.contains(e.target as Node)) setShowCatMenu(false);
-    };
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setShowCatMenu(false);
-    };
-    document.addEventListener('mousedown', handleClick);
-    document.addEventListener('keydown', handleKey);
-    return () => {
-      document.removeEventListener('mousedown', handleClick);
-      document.removeEventListener('keydown', handleKey);
-    };
-  }, [showCatMenu]);
 
   // The Logic Engines
   const { displayChartData, legendDatasets, categoriesWithData } = useChartDataEngine({
@@ -100,13 +87,6 @@ export default function MainChart() {
           setHideFixedExpenses={setHideFixedExpenses}
           hideWantExpenses={hideWantExpenses}
           setHideWantExpenses={setHideWantExpenses}
-          showCatMenu={showCatMenu}
-          setShowCatMenu={setShowCatMenu}
-          filterMenuRef={filterMenuRef}
-          dashboardCategory={dashboardCategory}
-          setDashboardCategory={setDashboardCategory}
-          categories={categories}
-          categoriesWithData={categoriesWithData}
         />
       </MainChartHeader>
 

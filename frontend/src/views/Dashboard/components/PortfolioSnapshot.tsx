@@ -48,7 +48,7 @@ const PortfolioSnapshot = memo(function PortfolioSnapshot() {
       className="group relative w-full text-left flex items-stretch divide-x divide-line overflow-hidden border border-line bg-surface hover:bg-surface-hover"
     >
       <span className="flex items-center gap-2 px-5 shrink-0 text-ink-soft text-[13px] font-bold">
-        <PiggyBank className="w-5 h-5 text-savings" /> พอร์ตลงทุน
+        <PiggyBank className="w-5 h-5 text-savings" /> Portfolio
       </span>
       <Stat label="มูลค่าปัจจุบัน" value={`${formatBaht(totals.marketValue)}`} />
       <Stat label="ต้นทุน" value={`${formatBaht(totals.cost)}`} valueClass="text-ink-soft" />
