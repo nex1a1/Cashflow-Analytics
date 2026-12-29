@@ -14,8 +14,8 @@ globalThis.ResizeObserver = class {
   disconnect() { ro.disconnect(); }
 } as unknown as typeof ResizeObserver;
 
-// Default box 800 × 210: plot x 38 → 784, y 16 (100%) → 184 (0%).
-const PAD_L = 38, PLOT_W = 746;
+// Default box 800 × 210: plot x 38 → 774, y 16 (100%) → 184 (0%).
+const PAD_L = 38, PLOT_W = 736;
 const xOf = (i: number, n: number) => PAD_L + (i / Math.max(1, n - 1)) * PLOT_W;
 
 /** Percentages of a ฿10,000 income (0/0/0 = a month with nothing recorded); above 100 in sum = overspent. */

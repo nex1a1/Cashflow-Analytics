@@ -82,6 +82,14 @@ export const computeEnvelopes = (rows: EnvelopeRow[], budgets: Record<string, nu
   });
 };
 
+/** ยอดใช้สะสมเมื่อจบแต่ละวันของช่วง (สตางค์) รวมรายการล่วงหน้าในวันของมัน; dates ต้องเรียงจากต้นถึงสิ้นช่วง */
+export const cumulativeSpend = (rows: EnvelopeRow[], groupId: string, dates: string[]): number[] => {
+  const byDate = new Map<string, number>();
+  for (const r of rows) if (r.groupId === groupId) byDate.set(r.date, (byDate.get(r.date) ?? 0) + r.satang);
+  let used = 0;
+  return dates.map((d) => (used += byDate.get(d) ?? 0));
+};
+
 /** สัดส่วนของเดือน/รอบที่ผ่านไปแล้ว (นับวันนี้ด้วย) สำหรับเส้น "ควรใช้ถึงตรงนี้" — null ถ้าช่วงยังไม่เริ่มหรือจบไปแล้ว */
 export const periodElapsed = (period: string, today: string): number | null => {
   const b = resolvePeriodDateBounds(period);

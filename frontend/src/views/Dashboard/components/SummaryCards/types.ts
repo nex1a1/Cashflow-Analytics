@@ -1,5 +1,4 @@
 // src/views/Dashboard/components/SummaryCards/types.ts
-import { LucideIcon } from 'lucide-react';
 import type { HabitPulse } from '@/utils/analytics';
 
 export interface PrevTotals {
@@ -66,6 +65,8 @@ export interface ForecastingDetails {
   lastDayOfMonth: number;
   remainingDays: number;
   monthProgressPct: number;
+  /** Every expense dated up to today, bills included. */
+  spentSoFar: number;
   fixedTotal: number;
   variableUpToToday: number;
   projectedVariableRemaining: number;
@@ -151,31 +152,4 @@ export interface SummaryAnalytics {
   projectedSurplus: number;
   forecastingDetails?: ForecastingDetails;
   isSingleMonthView?: boolean;
-}
-
-export interface BreakdownEntry {
-  key: string | number;
-  icon?: string;
-  iconColor?: string;
-  label: string;
-  amount: number;
-  pctLabel: string;
-}
-
-export interface StrategicCardShellProps {
-  icon: LucideIcon;
-  /**
-   * `bg-*` of a left edge bar, only when the card is in trouble (a bar, not a border: the global border lock greys
-   * every border). Omitted, the card has no coloured edge — the hero number already carries its colour.
-   */
-  edgeClass?: string;
-  label: string;
-  badge?: React.ReactNode;
-  thresholdRow?: React.ReactNode;
-  /** Title of the detail view that covers the card on hover / keyboard focus. */
-  overlayTitle?: string;
-  overlayBadge?: React.ReactNode;
-  overlayBody?: React.ReactNode;
-  showOverlay?: boolean;
-  children: React.ReactNode;
 }

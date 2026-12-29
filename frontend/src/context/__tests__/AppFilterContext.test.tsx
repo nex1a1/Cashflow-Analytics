@@ -41,7 +41,7 @@ beforeEach(() => {
   };
   h.ui = {
     activeTab: 'insights', hideFixedExpenses: false, hideWantExpenses: false,
-    dashboardCategory: ['ALL'], chartGroupBy: 'monthly', topXLimit: 7,
+    dashboardCategory: ['ALL'], chartGroupBy: 'monthly',
   };
 });
 afterEach(() => {

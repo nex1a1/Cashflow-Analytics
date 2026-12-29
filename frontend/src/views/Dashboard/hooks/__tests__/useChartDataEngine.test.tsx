@@ -40,7 +40,7 @@ const baseCtx = (over: Record<string, unknown> = {}) => ({
   analytics: analytics(), categories, filterPeriod: '2026-10', dashboardCategory: 'ALL',
   hideFixedExpenses: false, hideWantExpenses: false, chartGroupBy: 'daily', ...over,
 });
-const baseProps = { chartViewType: 'line', isBreakdown: false, sankeyData: null as any, hiddenDatasets: [] as string[] };
+const baseProps = { chartViewType: 'bar', isBreakdown: false, hiddenDatasets: [] as string[] };
 
 const run = (ctx: Record<string, unknown> = {}, props: Partial<typeof baseProps> = {}) => {
   h.ctx = baseCtx(ctx);
@@ -93,13 +93,6 @@ describe('useChartDataEngine — categories that have data in the period', () =>
 });
 
 describe('useChartDataEngine — what the chart is fed', () => {
-  it('Sankey: its own data, untouched, and no legend', () => {
-    const sankey = { datasets: [{ data: [{ from: 'a', to: 'b', flow: 1 }] }] };
-    const r = run({}, { chartViewType: 'sankey', sankeyData: sankey });
-    expect(r.displayChartData).toBe(sankey);
-    expect(r.legendDatasets).toEqual([]);
-  });
-
   it('null while there is no chart data yet', () => {
     expect(run({ analytics: analytics({ mainChartData: undefined }) }).displayChartData).toBeNull();
     expect(run({ analytics: undefined }).displayChartData).toBeNull();
@@ -113,16 +106,6 @@ describe('useChartDataEngine — what the chart is fed', () => {
     expect(income.type).toBe('bar');
   });
 
-  it('line view: every series is a line with points; bar view: bars without points', () => {
-    const line = run({}, { chartViewType: 'line' }).displayChartData as any;
-    const expense = line.datasets.find((d: any) => d.label === 'Expense');
-    expect(expense).toMatchObject({ type: 'line', pointRadius: 4, borderWidth: 4, borderColor: '#EF4444' });
-
-    const bar = run({}, { chartViewType: 'bar' }).displayChartData as any;
-    const barExpense = bar.datasets.find((d: any) => d.label === 'Expense');
-    expect(barExpense).toMatchObject({ type: 'bar', pointRadius: 0, borderWidth: 0, borderRadius: 0 });
-  });
-
   it('bar colours: a solid fill comes from the border colour so a translucent fill does not wash the bars out', () => {
     const bar = run({}, { chartViewType: 'bar' }).displayChartData as any;
     const fill = (label: string) => bar.datasets.find((d: any) => d.label === label).backgroundColor({ dataIndex: 0 }); // per bar (plan hatch)
@@ -134,13 +117,6 @@ describe('useChartDataEngine — what the chart is fed', () => {
     const d = run({}, { hiddenDatasets: ['Expense'] }).displayChartData as any;
     expect(d.datasets.find((x: any) => x.label === 'Expense').hidden).toBe(true);
     expect(d.datasets.find((x: any) => x.label === 'Income').hidden).toBe(false);
-  });
-
-  it('with several categories picked the lines are a little thinner so they stay readable', () => {
-    const many = run({ dashboardCategory: ['ข้าว', 'บันเทิง'] }).displayChartData as any;
-    expect(many.datasets.find((d: any) => d.label === 'Expense').borderWidth).toBe(3);
-    const all = run({ dashboardCategory: ['ALL', 'ข้าว'] }).displayChartData as any;
-    expect(all.datasets.find((d: any) => d.label === 'Expense').borderWidth).toBe(4);
   });
 
   it('legend shows only series that have something above zero', () => {
@@ -198,10 +174,9 @@ describe('useChartDataEngine — breakdown by category', () => {
     expect(labelsOf(bd({ hideWantExpenses: true, analytics: onlyFun }))).toEqual(['บันเทิง']); // WANT by default, NEED rows
   });
 
-  it('line style: translucent fill, thinner line, points; hidden series are flagged', () => {
-    const d = bd({}, { chartViewType: 'line', hiddenDatasets: ['ข้าว'] }).displayChartData as any;
-    expect(d.datasets[0]).toMatchObject({ type: 'line', backgroundColor: '#F97316' + '33', borderWidth: 2.5, pointRadius: 3, hidden: true });
-    expect(d.datasets[1].hidden).toBe(false);
+  it('a legend-hidden category is flagged hidden', () => {
+    const d = bd({}, { hiddenDatasets: ['ข้าว'] }).displayChartData as any;
+    expect(d.datasets.map((s: any) => s.hidden)).toEqual([true, false]);
   });
 
   it('a category missing from the map reads 0, not undefined', () => {

@@ -3,6 +3,7 @@
  * Percentages; `min` rules breach below, `max` rules breach above.
  */
 export const BUDGET_RULES = {
+  need:            { max: 50 }, // % of income — the 50 of 50/30/20
   rent:            { max: 30 }, // % of income
   subscription:    { max: 5 },  // % of income
   subscriptionExp: { max: 8 },  // % of expense — fallback when the period has no income

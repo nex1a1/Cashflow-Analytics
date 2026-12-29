@@ -5,19 +5,15 @@ import { isDateInFilter } from '@/utils/dateHelpers';
 import { AllocationType, TransactionDisplay, CashflowGroup, Category, GroupType } from '@/types';
 import { tc, ALLOCATION_COLORS } from '@/constants/theme';
 interface SankeyEngineProps {
-  chartViewType: string;
-  sankeySortMode: string;
   sankeyMode?: string;
 }
 
 type AllocTotals = Record<AllocationType, number>;
-/** Rows arrive with order_index; the sort also reads the older camelCase spelling. */
-type Ordered = { orderIndex?: number };
-type SankeyGroup = CashflowGroup & Ordered;
-type SankeyCategory = Category & Ordered;
+type SankeyGroup = CashflowGroup;
+type SankeyCategory = Category;
 type CategoryWithTotal = SankeyCategory & { catTotal: number };
 type CategoryWithAllocs = CategoryWithTotal & { groupType?: GroupType; allocs: AllocTotals };
-interface GroupTotal extends Ordered { groupId: string; amount: number; g: SankeyGroup }
+interface GroupTotal { groupId: string; amount: number; g: SankeyGroup }
 
 /** One link of the diagram; the tooltip reads it back from the dataset. */
 export interface SankeyFlow {
@@ -52,7 +48,6 @@ interface SpendingFlowsInput extends FlowBuilderInput {
   labelRemaining: string;
   categories: SankeyCategory[];
   categoryTotals: Record<string, number>;
-  sankeySortMode: string;
 }
 interface AllocationFlowsInput extends SpendingFlowsInput {
   catAllocTotals: Record<string, AllocTotals>;
@@ -183,7 +178,7 @@ function buildIncomeSankeyFlows({
 function buildAllocationSankeyFlows({
   catAllocTotals, totalSav, totalInc, netSavings, isSurplus,
   labelTotalCash, labelRemaining, flows, priority, column,
-  categories, categoryTotals, groupMap, sankeySortMode
+  categories, categoryTotals, groupMap
 }: AllocationFlowsInput) {
   let totalNeed = 0;
   let totalWant = 0;
@@ -268,7 +263,6 @@ function buildAllocationSankeyFlows({
   const savCategories = categoriesWithData.filter(c => c.groupType === 'savings' || (c.allocs.savings > 0 && c.allocs.need === 0 && c.allocs.want === 0));
 
   const sortCatList = (list: CategoryWithAllocs[]) => list.sort((a, b) => {
-    if (sankeySortMode === 'index') return (a.order_index || a.orderIndex || 0) - (b.order_index || b.orderIndex || 0);
     return b.catTotal - a.catTotal;
   });
 
@@ -341,7 +335,7 @@ function buildAllocationSankeyFlows({
 function buildStandardSankeyFlows({
   totalExp, totalSav, totalInc, netSavings, isSurplus,
   labelTotalCash, labelRemaining, flows, priority, column,
-  sortedGroupTotals, categories, categoryTotals, sankeySortMode
+  sortedGroupTotals, categories, categoryTotals
 }: StandardFlowsInput) {
   const labelTotalExp = `รายจ่ายรวม (${formatMoney(totalExp)})`;
   const labelTotalSav = `ลงทุนรวม (${formatMoney(totalSav)})`;
@@ -398,7 +392,6 @@ function buildStandardSankeyFlows({
         .map((cat): CategoryWithTotal => ({ ...cat, catTotal: categoryTotals[cat.id] }))
         .filter(c => c.catTotal > 0)
         .sort((a, b) => {
-          if (sankeySortMode === 'index') return (a.order_index || a.orderIndex || 0) - (b.order_index || b.orderIndex || 0);
           return b.catTotal - a.catTotal;
         });
 
@@ -422,7 +415,6 @@ function buildStandardSankeyFlows({
   expenses.sort((a, b) => {
     if (a.g.type === 'savings' && b.g.type !== 'savings') return -1;
     if (a.g.type !== 'savings' && b.g.type === 'savings') return 1;
-    if (sankeySortMode === 'index') return (a.orderIndex || 0) - (b.orderIndex || 0);
     return b.amount - a.amount;
   });
 
@@ -436,7 +428,6 @@ function buildStandardSankeyFlows({
       .map((cat): CategoryWithTotal => ({ ...cat, catTotal: categoryTotals[cat.id] }))
       .filter(c => c.catTotal > 0)
       .sort((a, b) => {
-        if (sankeySortMode === 'index') return (a.order_index || a.orderIndex || 0) - (b.order_index || b.orderIndex || 0);
         return b.catTotal - a.catTotal;
       });
 
@@ -504,13 +495,11 @@ export function mergeSmallCategories(
   return { categories: [...categories.filter(c => !merged.has(c.id)), ...others], categoryTotals: totals, catAllocTotals: allocs };
 }
 
-export type SankeyChartData = NonNullable<ReturnType<typeof useSankeyEngine>>;
-
-export function useSankeyEngine({ chartViewType, sankeySortMode, sankeyMode = 'standard' }: SankeyEngineProps) {
+export function useSankeyEngine({ sankeyMode = 'standard' }: SankeyEngineProps = {}) {
   const { transactions, analytics, categories, cashflowGroups, filterPeriod } = useDashboardContext();
 
   return useMemo(() => {
-    if (chartViewType !== 'sankey' || !analytics || !transactions || !cashflowGroups) return null;
+    if (!analytics || !transactions || !cashflowGroups) return null;
     const flows: SankeyFlow[] = [];
 
     const groupMap = cashflowGroups.reduce<Record<string, SankeyGroup>>((acc, g) => { acc[g.id] = g; return acc; }, {});
@@ -540,7 +529,6 @@ export function useSankeyEngine({ chartViewType, sankeySortMode, sankeyMode = 's
       .sort((a, b) => {
         if (a.g.type === 'income' && b.g.type !== 'income') return -1;
         if (a.g.type !== 'income' && b.g.type === 'income') return 1;
-        if (sankeySortMode === 'index') return (a.g.order_index || a.g.orderIndex || 0) - (b.g.order_index || b.g.orderIndex || 0);
         return b.amount - a.amount;
       });
 
@@ -572,13 +560,13 @@ export function useSankeyEngine({ chartViewType, sankeySortMode, sankeyMode = 's
       buildAllocationSankeyFlows({
         totalSav, totalInc, netSavings, isSurplus,
         labelTotalCash, labelRemaining, flows, priority, column,
-        ...drawn, groupMap, sankeySortMode
+        ...drawn, groupMap
       });
     } else {
       buildStandardSankeyFlows({
         totalExp, totalSav, totalInc, netSavings, isSurplus,
         labelTotalCash, labelRemaining, flows, priority, column,
-        sortedGroupTotals, ...drawn, sankeySortMode
+        sortedGroupTotals, ...drawn
       });
     }
 
@@ -617,6 +605,7 @@ export function useSankeyEngine({ chartViewType, sankeySortMode, sankeyMode = 's
           font: { family: "'Inter', 'Bai Jamjuree', sans-serif", size: 11, weight: 'bold' },
           position: (node: { key: string }) => {
             if (node.key === labelTotalCash) return 'top';
+            if (column[node.key] === lastColumn) return 'right'; // clear of the flows; the plugin reserves the room
             return (column[node.key] ?? 0) * 2 >= lastColumn ? 'left' : 'right';
           },
         },
@@ -624,5 +613,5 @@ export function useSankeyEngine({ chartViewType, sankeySortMode, sankeyMode = 's
         nodePadding: 22,
       }]
     };
-  }, [chartViewType, analytics, transactions, categories, cashflowGroups, filterPeriod, sankeySortMode, sankeyMode]);
+  }, [analytics, transactions, categories, cashflowGroups, filterPeriod, sankeyMode]);
 }

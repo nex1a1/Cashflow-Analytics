@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { budgetLevel, computeEnvelopes, parseBudgetInput, parseBudgets } from '../budgetEnvelope';
+import { budgetLevel, computeEnvelopes, parseBudgetInput, parseBudgets, cumulativeSpend } from '../budgetEnvelope';
 
 const rows = [
   { date: '2026-09-30', satang: 100000, groupId: 'food' },
@@ -71,5 +71,18 @@ describe('periodElapsed', () => {
   it('hides for past or future periods', () => {
     expect(periodElapsed('2026-09', '2026-10-10')).toBeNull();
     expect(periodElapsed('2026-11', '2026-10-10')).toBeNull();
+  });
+});
+
+describe('cumulativeSpend', () => {
+  it('is the running total after each day, counting only rows of the group inside the period', () => {
+    const rows = [
+      { date: '2026-10-01', satang: 300, groupId: 'g' },
+      { date: '2026-10-03', satang: 500, groupId: 'g' },
+      { date: '2026-10-03', satang: 400, groupId: 'g' },
+      { date: '2026-10-02', satang: 999, groupId: 'other' },
+      { date: '2026-09-30', satang: 999, groupId: 'g' }, // before the period
+    ];
+    expect(cumulativeSpend(rows, 'g', ['2026-10-01', '2026-10-02', '2026-10-03', '2026-10-04'])).toEqual([300, 300, 1_200, 1_200]);
   });
 });

@@ -39,7 +39,6 @@ export const AppUIProvider: React.FC<AppUIProviderProps> = ({ children }) => {
   const [hideWantExpenses, setHideWantExpenses] = useState<boolean>(false);
   const [dashboardCategory, setDashboardCategory] = useState<string[]>(['ALL']);
   const [chartGroupBy, setChartGroupBy] = useState<string>('monthly');
-  const [topXLimit, setTopXLimit] = useState<number>(7);
 
   // Sync activeTab to localStorage
   useEffect(() => {
@@ -77,8 +76,6 @@ export const AppUIProvider: React.FC<AppUIProviderProps> = ({ children }) => {
     setDashboardCategory,
     chartGroupBy,
     setChartGroupBy,
-    topXLimit,
-    setTopXLimit,
     showAddModal,
     setShowAddModal,
     showExportModal,

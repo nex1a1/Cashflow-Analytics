@@ -4,35 +4,26 @@ import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import ExpenseProportion from '../ExpenseProportion';
 import { click, q, byText } from '@/test-utils/dom';
+import type { TransactionDisplay } from '@/types';
 
-// Real component tree (header, grid, cells, what-if maths). Replaced: the dashboard context and the evolution chart.
-const h = vi.hoisted(() => ({ ctx: {} as Record<string, unknown>, evolution: null as any }));
+// Real panel, rows and maths. Replaced: the dashboard context, "today", and the list of biggest rows (its own test file).
+const h = vi.hoisted(() => ({ ctx: {} as Record<string, unknown>, picked: undefined as { id: string } | undefined }));
 vi.mock('@/views/Dashboard/context/DashboardContext', () => ({ useDashboardContext: () => h.ctx }));
-vi.mock('@/views/Dashboard/components/ExpenseProportion/AllocationEvolutionChart', async () => {
-  const React = await import('react');
-  return { AllocationEvolutionChart: (props: any) => { h.evolution = props; return React.createElement('div', { 'data-testid': 'evolution' }); } };
-});
+vi.mock('@/hooks/useToday', () => ({ default: () => '2026-10-15' }));
+vi.mock('@/views/Dashboard/components/TopTransactions', () => ({ default: (p: { category?: { id: string } }) => { h.picked = p.category; return null; } }));
 
 const cats = [
-  { id: 'c-food', name: 'ค่ากิน', color: '#F97316', amount: 30_000, percentage: '37.5', order_index: 1 },
-  { id: 'c-rent', name: 'ที่พัก', color: '#38BDF8', amount: 40_000, percentage: '50.0', order_index: 3 }, // biggest, but last in category order
-  { id: 'c-fun', name: 'บันเทิง', color: '#A855F7', amount: 10_000, percentage: '12.5', order_index: 2 },
+  { id: 'c-food', name: 'ค่ากิน', color: '#F97316', amount: 30_000, percentage: '37.5' },
+  { id: 'c-rent', name: 'ที่พัก', color: '#38BDF8', amount: 40_000, percentage: '50.0' },
+  { id: 'c-fun', name: 'บันเทิง', color: '#A855F7', amount: 10_000, percentage: '12.5' },
 ];
-const allocation = [
-  { id: 'needs', name: 'จำเป็น', amount: 45_000, color: '#38BDF8', icon: 'home', target: 50, percentage: '45.0',
-    groups: [{ id: 'g-rent', name: 'ที่พัก', amount: 30_000, color: '#38BDF8' }, { id: 'g-food', name: 'อาหาร', amount: 15_000 }] },
-  { id: 'wants', name: 'ตามใจ', amount: 35_000, color: '#F59E0B', icon: 'zap', target: 30, percentage: '35.0',
-    groups: [{ id: 'g-fun', name: 'บันเทิง', amount: 20_000 }, { id: 'g-shop', name: 'ช้อปปิ้ง', amount: 15_000 }] },
-  { id: 'savings', name: 'ออม/เหลือ', amount: 20_000, color: '#10B981', icon: 'piggy-bank', target: 20, percentage: '20.0', groups: [] },
-];
+const tx = (date: string, category_id: string, amount: number): TransactionDisplay =>
+  ({ id: `${date}${category_id}`, date, category: category_id, category_id, description: '', amount, group_type: 'expense' });
 
 const set = (analytics: Record<string, unknown> = {}, over: Record<string, unknown> = {}) => {
   h.ctx = {
-    filterPeriod: '2026-10', showSkeleton: false,
-    analytics: {
-      sortedCats: cats, chartTotal: 80_000, totalExpense: 80_000, sortedAllocation: allocation,
-      totalIncome: 100_000, netCashflow: 20_000, ...analytics,
-    },
+    filterPeriod: '2026-10', showSkeleton: false, transactions: [], dashboardCategory: ['ALL'],
+    analytics: { sortedCats: cats, chartTotal: 80_000, totalIncome: 100_000, netCashflow: 20_000, ...analytics },
     ...over,
   };
 };
@@ -46,16 +37,12 @@ const mount = () => {
   act(() => root!.render(<ExpenseProportion />));
 };
 const text = () => container!.textContent ?? '';
-const mode = (label: string) => byText('button', label)!;
-/** Category cells in the visible grid, in order. */
-const catCells = () => [...container!.querySelectorAll<HTMLElement>('div.grid-flow-row [aria-label]')];
-const catNames = () => catCells().map(c => c.getAttribute('aria-label')!.split(':')[0]);
-const allocCells = () => [...container!.querySelectorAll<HTMLElement>('[role="group"][aria-label]')].filter(g => !g.getAttribute('aria-label')!.startsWith('ซื้อ'));
-const alloc = (name: string) => allocCells().find(c => c.getAttribute('aria-label')!.startsWith(name))!;
-/** The total at the right end of the header (รวม / รายรับ + แผน). */
-const headerTotal = () => q('div.border-b > div:last-child')!.textContent;
+const rows = () => [...container!.querySelectorAll<HTMLElement>('li:not([aria-hidden])')];
+const row = (name: string) => rows().find(r => r.textContent!.includes(name))!;
+const tip = (name: string) => row(name).querySelector('button')!.title;
+const cut = (name: string) => click(q(`[aria-label="ลองตัดออก: ${name}"]`));
 
-beforeEach(() => { set(); h.evolution = null; });
+beforeEach(() => { set(); h.picked = undefined; });
 afterEach(() => {
   if (root) act(() => root!.unmount());
   container?.remove();
@@ -63,115 +50,66 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-describe('ExpenseProportion — by category', () => {
-  it('shows every category with its amount and share, biggest first, and the total in the header', () => {
+describe('ExpenseProportion', () => {
+  it('lists every category biggest first with its amount and share, and the total', () => {
     mount();
-    expect(catNames()).toEqual(['ที่พัก', 'ค่ากิน', 'บันเทิง']);
-    expect(catCells()[0].getAttribute('aria-label')).toBe('ที่พัก: ฿40,000.00 (50.0%)');
-    expect(text()).toContain('3 หมวดหมู่');
-    expect(headerTotal()).toContain('รวม');
-    expect(headerTotal()).toContain('80,000.00');
+    expect(rows().map(r => r.querySelector('button')!.getAttribute('aria-label'))).toEqual([
+      'ที่พัก: ฿40,000.00 (50.0%)', 'ค่ากิน: ฿30,000.00 (37.5%)', 'บันเทิง: ฿10,000.00 (12.5%)',
+    ]);
+    expect(text()).toContain('รวม ฿80,000.00');
   });
 
-  it('no expenses: says so, offers no cells, counts 0', () => {
-    set({ sortedCats: [], chartTotal: 0, totalExpense: 0 });
+  it('no expenses: says so', () => {
+    set({ sortedCats: [], chartTotal: 0 });
     mount();
     expect(text()).toContain('ไม่มีข้อมูลรายจ่าย');
-    expect(text()).toContain('0 หมวดหมู่');
-    expect(catCells()).toHaveLength(0);
+    expect(rows()).toHaveLength(0);
   });
 
-});
-
-describe('ExpenseProportion — 50/30/20', () => {
-  const toAllocation = () => click(mode('สัดส่วน 50/30/20'));
-
-  it('shows each part against its target: in quota, over quota, and savings reaching the goal', () => {
+  it('compares with the average of the 3 months before, and says how far above it a category is', () => {
+    set({}, { transactions: [tx('2026-09-05', 'c-food', 30_000), tx('2026-08-05', 'c-food', 30_000), tx('2026-09-01', 'c-rent', 120_000), tx('2026-10-05', 'c-food', 30_000)] });
     mount();
-    toAllocation();
-    expect(text()).toContain('3 ส่วน');
-    expect(headerTotal()).toContain('รายรับ');
-    expect(headerTotal()).toContain('100,000.00');
-
-    expect(alloc('จำเป็น').textContent).toContain('เป้า 50% (฿50,000.00)');
-    expect(alloc('จำเป็น').textContent).toContain('+฿5,000.00 ในโควตา');
-    expect(alloc('ตามใจ').textContent).toContain('−฿5,000.00 เกินโควตา');
-    expect(alloc('ออม/เหลือ').textContent).toContain('+฿0.00 เกินเป้า');
-    expect(text()).not.toContain('เป้าออม'); // the third part is money left over, not savings
+    expect(tip('ค่ากิน')).toContain('ปกติ ฿20,000'); // 60,000 / 3; October itself is not in it
+    expect(tip('ค่ากิน')).toContain('มากกว่าปกติ ฿10,000');
+    expect(tip('ที่พัก')).toContain('ปกติ ฿40,000');
+    expect(tip('ที่พัก')).not.toContain('มากกว่าปกติ');
+    expect(tip('บันเทิง')).not.toContain('ปกติ');
   });
 
-  it('over quota is danger-styled, in quota is green; short savings say how much is missing', () => {
-    set({ sortedAllocation: allocation.map(a => (a.id === 'savings' ? { ...a, amount: 15_000, percentage: '15.0', groups: [{ id: 'g-inv', name: 'ลงทุน', amount: 5_000 }] } : a)) });
+  it('several months, or a WANT-only view, has no fair average to compare with', () => {
+    const transactions = [tx('2026-09-05', 'c-food', 30_000)];
+    set({}, { filterPeriod: '2026', transactions });
     mount();
-    toAllocation();
-    expect(alloc('ตามใจ').querySelector('.bg-danger\\/20')).not.toBeNull();
-    expect(alloc('จำเป็น').querySelector('.bg-emerald-500\\/15')).not.toBeNull();
-    expect(alloc('ออม/เหลือ').textContent).toContain('ขาดอีก ฿5,000.00');
-    expect(alloc('ออม/เหลือ').querySelector('.bg-amber-500\\/20')).not.toBeNull();
-    // the gap is also given in percentage points
-    expect(alloc('ออม/เหลือ').textContent).toContain('ขาด 5.0%');
-    expect(alloc('ตามใจ').textContent).toContain('เกิน +5.0%');
-    expect(text()).not.toContain('LIMIT');
+    expect(tip('ค่ากิน')).not.toContain('ปกติ ฿');
+    act(() => root!.unmount()); container!.remove();
+    set({}, { hideFixedExpenses: true, transactions });
+    mount();
+    expect(tip('ค่ากิน')).not.toContain('ปกติ ฿');
   });
 
-  it('two strips put the actual split of income over the 50/30/20 target', () => {
+  it('what-if: cutting categories adds exactly their amounts to what is left, and can be undone', () => {
     mount();
-    toAllocation();
-    const strips = [...container!.querySelectorAll('[aria-hidden="true"] > .flex.items-center')].filter(r => /^(จริง|เป้า)/.test(r.textContent!));
-    expect(strips.map(r => r.textContent)).toEqual([
-      'จริงจำเป็น 45.0%ตามใจ 35.0%ออม/เหลือ 20.0%',
-      'เป้าจำเป็น 50%ตามใจ 30%ออม/เหลือ 20%',
-    ]);
+    cut('บันเทิง');
+    expect(text()).toContain('ถ้าตัด 1 หมวด ประหยัด ฿10,000.00 · เงินเหลือเป็น ฿30,000.00 (30.0%)');
+    cut('ค่ากิน');
+    expect(text()).toContain('ถ้าตัด 2 หมวด ประหยัด ฿40,000.00 · เงินเหลือเป็น ฿60,000.00 (60.0%)');
+    click(byText('button', 'คืนค่า'));
+    expect(text()).not.toContain('ถ้าตัด');
   });
 
-  it('a numeric share works the same as a formatted one, and a part with no groups says there is no data', () => {
-    set({ sortedAllocation: allocation.map(a => (a.id === 'needs' ? { ...a, percentage: 60, amount: 60_000 } : a.id === 'wants' ? { ...a, groups: [] } : a)) });
+  it('what-if without income gives no percentage', () => {
+    set({ totalIncome: 0, netCashflow: -80_000 });
     mount();
-    toAllocation();
-    expect(alloc('จำเป็น').getAttribute('aria-label')).toBe('จำเป็น: 60% (เป้า 50%) — −฿10,000.00 เกินโควตา');
-    expect(alloc('จำเป็น').textContent).toContain('เกิน +10.0%');
-    expect(alloc('ตามใจ').textContent).toContain('ไม่มีข้อมูล');
-  });
-
-  it('lists the groups of each part with their share of it, and the unassigned remainder of savings', () => {
-    mount();
-    toAllocation();
-    expect(alloc('จำเป็น').textContent).toContain('ที่พัก');
-    expect(alloc('จำเป็น').textContent).toContain('67%'); // 30,000 of 45,000
-    expect(alloc('ออม/เหลือ').textContent).toContain('เหลือสุทธิ');
-    expect(alloc('ออม/เหลือ').textContent).not.toContain('Net Surplus');
-    expect(alloc('ออม/เหลือ').textContent).toContain('100%');
-  });
-
-  it('what-if: clicking a group takes it out, the savings grow by exactly that amount, and the badge says how much was cut', () => {
-    mount();
-    toAllocation();
-    click([...alloc('ตามใจ').querySelectorAll('button')].find(b => b.textContent!.includes('บันเทิง')));
-    expect(text()).toContain('จำลองลด 1 หมวด (−฿20,000.00)');
-    expect(alloc('ตามใจ').textContent).toContain('฿15,000.00'); // 35,000 − 20,000
-    expect(alloc('ตามใจ').textContent).toContain('+฿15,000.00 ในโควตา');
-    expect(alloc('ออม/เหลือ').textContent).toContain('฿40,000.00'); // income 100,000 − (45,000 + 15,000)
-    expect(alloc('ออม/เหลือ').textContent).toContain('40.0');
-  });
-
-  it('leaving 50/30/20 forgets the simulation', () => {
-    mount();
-    toAllocation();
-    click([...alloc('ตามใจ').querySelectorAll('button')].find(b => b.textContent!.includes('บันเทิง'))!);
-    expect(text()).toContain('จำลองลด');
-    click(mode('รายหมวดหมู่'));
-    toAllocation();
-    expect(text()).not.toContain('จำลองลด');
-    expect(alloc('ตามใจ').textContent).toContain('฿35,000.00');
-  });
-
-  it('with no income: warns, and measures the parts against income + surplus instead (no division by zero)', () => {
-    set({ totalIncome: 0, totalExpense: 80_000, netCashflow: 0 });
-    mount();
-    toAllocation();
-    expect(text()).toContain('ไม่มีรายรับ');
-    expect(headerTotal()).toContain('80,000.00');
+    cut('บันเทิง');
+    expect(text()).toContain('เงินเหลือเป็น −฿70,000.00');
     expect(text()).not.toMatch(/NaN|Infinity/);
   });
 
+  it('picking a category narrows the list beside it; picking it again goes back to all', () => {
+    mount();
+    click(row('ค่ากิน').querySelector('button'));
+    expect(h.picked?.id).toBe('c-food');
+    click(row('ค่ากิน').querySelector('button'));
+    expect(h.picked).toBeUndefined();
+  });
 });

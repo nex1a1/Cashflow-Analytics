@@ -11,14 +11,11 @@ export interface ViewTypeSwitcherProps {
   chartViewType: string;
   setChartViewType: (v: string) => void;
   setIsBreakdown: (v: boolean | ((prev: boolean) => boolean)) => void;
-  isSingleMonth?: boolean;
 }
 
 export interface SankeyControlsProps {
   sankeyMode: string;
   setSankeyMode: (v: string) => void;
-  sankeySortMode: string;
-  setSankeySortMode: (v: string) => void;
   showSkeleton?: boolean;
 }
 
@@ -32,6 +29,8 @@ export interface MainChartHeaderProps {
   mainChartType?: string;
   isBreakdown: boolean;
   dailyDisabled?: boolean;
+  /** Filter controls, in the same row. */
+  children?: React.ReactNode;
 }
 
 export interface MainChartCategorySelectorProps {
@@ -52,8 +51,6 @@ export interface MainChartFilterMenuProps {
   setDashboardCategory: (v: string[]) => void;
   categories: Category[];
   categoriesWithData: Set<string>;
-  isLogScale: boolean;
-  setIsLogScale: (v: boolean | ((prev: boolean) => boolean)) => void;
   hideFixedExpenses: boolean;
   setHideFixedExpenses: (v: boolean) => void;
   hideWantExpenses: boolean;
@@ -153,16 +150,10 @@ export interface MainChartToolbarProps {
   showSkeleton?: boolean;
   isBreakdown: boolean;
   setIsBreakdown: (v: boolean | ((prev: boolean) => boolean)) => void;
-  isLogScale: boolean;
-  setIsLogScale: (v: boolean | ((prev: boolean) => boolean)) => void;
   hideFixedExpenses: boolean;
   setHideFixedExpenses: (v: boolean) => void;
   hideWantExpenses: boolean;
   setHideWantExpenses: (v: boolean) => void;
-  sankeyMode: string;
-  setSankeyMode: (v: string) => void;
-  sankeySortMode: string;
-  setSankeySortMode: (v: string) => void;
   showCatMenu: boolean;
   setShowCatMenu: (v: boolean | ((prev: boolean) => boolean)) => void;
   filterMenuRef: React.RefObject<HTMLDivElement | null>;

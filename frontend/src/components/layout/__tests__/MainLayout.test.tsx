@@ -72,7 +72,7 @@ const dataFns = [
 ];
 const uiFns = [
   'setActiveTab', 'setShowAddModal', 'setShowExportModal', 'setShowImportGuide', 'setAddForm', 'handleOpenAddModal', 'setHideFixedExpenses',
-  'setHideWantExpenses', 'setDashboardCategory', 'setChartGroupBy', 'setTopXLimit',
+  'setHideWantExpenses', 'setDashboardCategory', 'setChartGroupBy',
 ];
 const filterFns = [
   'setFilterPeriod', 'setSearchQuery', 'clearFilters', 'setAdvancedFilterCategory', 'setAdvancedFilterGroup', 'setAdvancedFilterDate', 'setTypeFilter',
@@ -87,7 +87,7 @@ function reset(tab = 'insights') {
   h.ui = {
     activeTab: tab, showAddModal: false, showExportModal: false, showImportGuide: false,
     addForm: { type: 'savings', date: '2026-10-09', category: 'c-food', assetId: 'a1', side: 'sell' },
-    hideFixedExpenses: true, hideWantExpenses: false, dashboardCategory: 'c-food', chartGroupBy: 'week', topXLimit: 7,
+    hideFixedExpenses: true, hideWantExpenses: false, dashboardCategory: 'c-food', chartGroupBy: 'week',
     ...Object.fromEntries(uiFns.map(k => [k, fn()])),
   };
   h.data = {

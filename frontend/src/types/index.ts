@@ -178,8 +178,6 @@ export interface AppUIContextValue {
   setDashboardCategory: React.Dispatch<React.SetStateAction<string[]>>;
   chartGroupBy: string;
   setChartGroupBy: React.Dispatch<React.SetStateAction<string>>;
-  topXLimit: number;
-  setTopXLimit: React.Dispatch<React.SetStateAction<number>>;
   showAddModal: boolean;
   setShowAddModal: (show: boolean) => void;
   showExportModal: boolean;

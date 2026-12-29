@@ -4,6 +4,7 @@ import { AlertTriangle, TrendingUp } from 'lucide-react';
 import { THAI_MONTHS_SHORT, formatBaht } from '@/utils/formatters';
 import type { AllocationEvolutionMonth } from '@/utils/allocationEvolutionHelpers';
 import { tc, ALLOCATION_COLORS } from '@/constants/theme';
+import { PanelTitle } from '@/components/shared/panelParts';
 import { useSvgSize, linePath, MonoText } from '@/components/shared/svgChart';
 import { BUDGET_RULES } from '../SummaryCards/helpers';
 
@@ -19,7 +20,7 @@ const WANT_COLOR = ALLOCATION_COLORS.want;
 const SAVINGS_COLOR = ALLOCATION_COLORS.savings;
 
 const PAD_L = 38;
-const PAD_R = 16;
+const PAD_R = 26;
 const PAD_T = 16;
 const PAD_B = 26;
 const TIP_W = 196;
@@ -35,9 +36,9 @@ const monthTick = (ym: string) => { const [m, y] = monthName(ym); return `${m} '
 const monthFull = (ym: string) => monthName(ym).join(' ');
 
 const LEGEND: [string, string][] = [
-  [NEED_COLOR, 'NEED เป้า 50%'],
-  [WANT_COLOR, 'WANT เพดาน 30%'],
-  [SAVINGS_COLOR, `SAVE เป้า ${BUDGET_RULES.surplus.min}%`],
+  [NEED_COLOR, 'NEED 50%'],
+  [WANT_COLOR, 'WANT 30%'],
+  [SAVINGS_COLOR, `SAVE ${BUDGET_RULES.surplus.min}%`],
 ];
 
 export const AllocationEvolutionChart = memo(({ months, currentKey }: AllocationEvolutionChartProps) => {
@@ -79,7 +80,8 @@ export const AllocationEvolutionChart = memo(({ months, currentKey }: Allocation
   const hoverX = hoveredIdx !== null ? getX(hoveredIdx) : 0;
   const tipX = Math.max(PAD_L + 2, Math.min(viewW - TIP_W - 4, hoverX + TIP_W + 12 > viewW ? hoverX - TIP_W - 12 : hoverX + 12));
 
-  const tickStride = months.length > 24 ? 3 : months.length > 12 ? 2 : 1;
+  // Also by width: the panel can be narrow, and a "ม.ค. '26" needs about 52px.
+  const tickStride = Math.max(months.length > 24 ? 3 : months.length > 12 ? 2 : 1, Math.ceil(52 / (plotW / lastIdx)));
 
   // Discipline callout: the latest month up to today that has data
   const withData = months.filter(m => m.ym <= currentKey && m.total > 0);
@@ -93,20 +95,17 @@ export const AllocationEvolutionChart = memo(({ months, currentKey }: Allocation
 
   return (
     <div className="flex flex-col w-full h-full bg-canvas">
-      <div className="flex items-center gap-4 px-3 py-2 bg-surface border-b border-line text-[11px] font-mono select-none flex-wrap">
-        <div className="flex items-center gap-1.5">
-          <TrendingUp className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
-          <span className="text-[11px] font-black uppercase text-neutral-200">แนวโน้ม 50/30/20</span>
-        </div>
+      <div className="flex items-center gap-x-2 gap-y-0.5 px-4 py-1 min-h-[42px] bg-surface/80 border-b border-line text-[11px] select-none flex-wrap">
+        <div className="flex items-center gap-2"><PanelTitle icon={TrendingUp} title="แนวโน้ม" /></div>
         {LEGEND.map(([color, label]) => (
-          <div key={label} className="flex items-center gap-1.5">
-            <span className="w-3 h-3 inline-block shrink-0" style={{ backgroundColor: color }} />
+          <div key={label} className="flex items-center gap-1 whitespace-nowrap">
+            <span className="w-2.5 h-2.5 inline-block shrink-0" style={{ backgroundColor: color }} />
             <span className="text-neutral-300 font-bold">{label}</span>
           </div>
         ))}
       </div>
 
-      <div ref={containerRef} className="w-full flex-1 min-h-[220px] relative px-1">
+      <div ref={containerRef} className="w-full flex-1 min-h-[200px] relative px-1">
         <svg
           viewBox={`0 0 ${viewW} ${viewH}`}
           className="w-full h-full overflow-visible cursor-crosshair"

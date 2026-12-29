@@ -13,7 +13,7 @@ const set = (over: Record<string, unknown> = {}, analytics: Record<string, unkno
 
 type Props = Parameters<typeof useChartOptions>[0];
 const opts = (props: Partial<Props> = {}): any => {
-  const { result, unmount } = renderHook(() => useChartOptions({ chartViewType: 'bar', isBreakdown: false, isLogScale: false, ...props }));
+  const { result, unmount } = renderHook(() => useChartOptions({ chartViewType: 'bar', isBreakdown: false, ...props }));
   unmount();
   return result.current;
 };
@@ -33,13 +33,7 @@ describe('useChartOptions — which base options', () => {
     for (const mainChartType of ['combo', 'bar', 'daily-expense', undefined]) {
       set({}, { mainChartType });
       expect(Object.keys(opts().scales)).toEqual(['x', 'y']);
-      expect(Object.keys(opts({ chartViewType: 'line' }).scales)).toEqual(['x', 'y']);
     }
-  });
-
-  it('the line view starts at zero', () => {
-    expect(opts({ chartViewType: 'line' }).scales.y.beginAtZero).toBe(true);
-    expect(opts({ isBreakdown: true, chartViewType: 'line' }).scales.y.beginAtZero).toBe(true);
   });
 
   it('a spike cuts the axis, but never below the Cashflow line', () => {
@@ -51,35 +45,12 @@ describe('useChartOptions — which base options', () => {
   });
 });
 
-describe('useChartOptions — stacking and scale', () => {
-  it('stacks only a breakdown drawn as bars', () => {
-    const stacked = opts({ isBreakdown: true, chartViewType: 'bar' });
-    expect(stacked.scales.x.stacked).toBe(true);
-    expect(stacked.scales.y.stacked).toBe(true);
-    for (const o of [opts({ isBreakdown: true, chartViewType: 'line' }), opts({ isBreakdown: false, chartViewType: 'bar' }), opts({ chartViewType: 'line' })]) {
-      expect(o.scales.x.stacked).toBe(false);
-      expect(o.scales.y.stacked).toBe(false);
-    }
+describe('useChartOptions — stacking', () => {
+  it('stacks only a breakdown', () => {
+    const stacked = opts({ isBreakdown: true });
+    expect([stacked.scales.x.stacked, stacked.scales.y.stacked]).toEqual([true, true]);
+    expect([opts().scales.x.stacked, opts().scales.y.stacked]).toEqual([false, false]);
   });
-
-  it('log scale: logarithmic axis starting at 1 (log of 0 is undefined), no headroom', () => {
-    const y = opts({ isLogScale: true }).scales.y;
-    expect(y.type).toBe('logarithmic');
-    expect(y.min).toBe(1);
-    expect(y.grace).toBeUndefined();
-  });
-
-  it('linear scale has no forced minimum', () => {
-    const y = opts({ isLogScale: false }).scales.y;
-    expect(y.type).toBe('linear');
-    expect(y.min).toBeUndefined();
-  });
-
-  it('log scale applies to the line view too', () => {
-    const y = opts({ chartViewType: 'line', isLogScale: true }).scales.y;
-    expect(y).toMatchObject({ type: 'logarithmic', min: 1 });
-  });
-
 });
 
 describe('useChartOptions — x axis skipping follows the period', () => {
@@ -105,7 +76,7 @@ describe('useChartOptions — follows its inputs on the same mounted chart', () 
   let rerender: () => void;
   let teardown: () => void;
   beforeEach(() => {
-    props = { chartViewType: 'bar', isBreakdown: false, isLogScale: false };
+    props = { chartViewType: 'bar', isBreakdown: false };
     const container = document.createElement('div');
     document.body.appendChild(container);
     const root = createRoot(container);
@@ -127,10 +98,7 @@ describe('useChartOptions — follows its inputs on the same mounted chart', () 
     expect(result.current.scales.x.ticks.autoSkip).toBe(true);
   });
 
-  it('log scale, breakdown and view type', () => {
-    props = { ...props, isLogScale: true };
-    rerender();
-    expect(result.current.scales.y.type).toBe('logarithmic');
+  it('breakdown and view type', () => {
     props = { ...props, isBreakdown: true };
     rerender();
     expect(result.current.scales.x.stacked).toBe(true);

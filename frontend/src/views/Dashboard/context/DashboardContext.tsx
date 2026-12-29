@@ -21,8 +21,6 @@ export interface DashboardContextValue {
   setChartGroupBy: React.Dispatch<React.SetStateAction<string>>;
   /** false when the period is too long for the รายวัน chart (chartGroupBy is then already 'monthly') */
   dailyChartAllowed?: boolean;
-  topXLimit: number;
-  setTopXLimit: React.Dispatch<React.SetStateAction<number>>;
   analytics: DashboardAnalyticsResult;
   isLoading: boolean;
   showSkeleton?: boolean;

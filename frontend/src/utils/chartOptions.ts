@@ -22,7 +22,7 @@ const formatTickValue = (v: number): string => {
   return `${sign}${abs.toLocaleString()}`;
 };
 
-const getScaleOptions = (beginAtZero = false, yType = 'linear', autoSkip = true) => ({
+const getScaleOptions = (autoSkip: boolean) => ({
   x: {
     ticks: {
       color: tc('ink-body'),
@@ -40,9 +40,8 @@ const getScaleOptions = (beginAtZero = false, yType = 'linear', autoSkip = true)
     border: { display: false },
   },
   y: {
-    type: yType,
-    ...(beginAtZero && { beginAtZero: true }),
-    ...(yType === 'linear' && { grace: '15%' }),
+    type: 'linear' as const,
+    grace: '15%',
     ticks: {
       color: tc('ink-body'),
       font: { size: 11, weight: '500' },
@@ -64,7 +63,7 @@ const getScaleOptions = (beginAtZero = false, yType = 'linear', autoSkip = true)
 });
 
 // Income, expense and net cashflow are all baht, so they share one axis (two axes put their zeros at different heights).
-export const getComboChartOptions = (yType = 'linear', autoSkip = true) => {
+export const getAxisChartOptions = (autoSkip = true) => {
   return {
     maintainAspectRatio: false,
     interaction: { mode: 'index' as const, intersect: false },
@@ -80,24 +79,6 @@ export const getComboChartOptions = (yType = 'linear', autoSkip = true) => {
     maxBarThickness: 80,
     barPercentage: 0.6,
     categoryPercentage: 0.8,
-    scales: getScaleOptions(false, yType, autoSkip),
+    scales: getScaleOptions(autoSkip),
   };
 };
-
-export const getBarChartOptions = (yType = 'linear', autoSkip = true) =>
-  getComboChartOptions(yType, autoSkip);
-
-export const getLineChartOptions = (yType = 'linear', autoSkip = true) => ({
-  maintainAspectRatio: false,
-  interaction: { mode: 'index' as const, intersect: false },
-  plugins: {
-    legend: { display: false },
-    tooltip: {
-      ...getTooltipOptions(),
-      callbacks: {
-        label: (ctx: TooltipItem<'bar' | 'line'>) => ` ${ctx.dataset.label}: ${formatBaht(ctx.parsed.y as number)}`,
-      },
-    },
-  },
-  scales: getScaleOptions(true, yType, autoSkip),
-});

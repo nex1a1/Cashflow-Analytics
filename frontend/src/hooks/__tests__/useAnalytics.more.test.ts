@@ -262,6 +262,11 @@ describe('forecast status', () => {
     expect(f.eomStatus.code).toBe('DEFICIT');
   });
 
+  it('spentSoFar counts bills and daily spending up to today, not rows dated ahead', () => {
+    const f = at([tx('i', '2026-09-01', 'c_inc', 30000), tx('r', '2026-09-02', 'c_rent', 4000), tx('e', '2026-09-05', 'c_movie', 1000), tx('p', '2026-09-20', 'c_movie', 700)]);
+    expect(f.spentSoFar).toBe(5000);
+  });
+
   it('the last day uses what was really spent (no projection left)', () => {
     expect(pace(24300, 30).code).toBe('OVER_PACING'); // 19% left
     expect(pace(23000, 30).code).toBe('MODERATE'); // 23.3%

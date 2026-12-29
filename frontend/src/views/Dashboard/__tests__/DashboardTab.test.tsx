@@ -39,7 +39,6 @@ beforeEach(() => {
   h.ui = {
     hideFixedExpenses: false, setHideFixedExpenses: vi.fn(), hideWantExpenses: false, setHideWantExpenses: vi.fn(),
     dashboardCategory: ['ALL'], setDashboardCategory: vi.fn(), chartGroupBy: 'monthly', setChartGroupBy: vi.fn(),
-    topXLimit: 7, setTopXLimit: vi.fn(),
   };
 });
 afterEach(() => {
@@ -59,8 +58,8 @@ describe('DashboardTab', () => {
     expect(h.props!.analytics.totalExpense).toBe(300);
     expect(h.props).toMatchObject({
       transactions: h.data.transactions, categories: h.data.categories, cashflowGroups: h.data.cashflowGroups, filterPeriod: '2026-10',
-      hideFixedExpenses: false, setHideFixedExpenses: h.ui.setHideFixedExpenses, dashboardCategory: ['ALL'], chartGroupBy: 'monthly', topXLimit: 7,
-      setTopXLimit: h.ui.setTopXLimit, showPortfolio: false, isLoading: true,
+      hideFixedExpenses: false, setHideFixedExpenses: h.ui.setHideFixedExpenses, dashboardCategory: ['ALL'], chartGroupBy: 'monthly',
+      showPortfolio: false, isLoading: true,
     });
   });
 });

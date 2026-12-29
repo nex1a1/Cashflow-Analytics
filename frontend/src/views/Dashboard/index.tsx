@@ -5,10 +5,10 @@ import { DashboardProvider, type DashboardAnalyticsResult } from './context/Dash
 import DashboardSkeleton from './components/DashboardSkeleton';
 
 // Components
-import SummaryCards from './components/SummaryCards';
+import SummaryCards, { DailyHabits, Limits, SpendingPlan } from './components/SummaryCards';
+import SankeyPanel from './components/SankeyPanel';
 import ExpenseProportion from './components/ExpenseProportion';
 import MainChart from './components/MainChart';
-import TopTransactions from './components/TopTransactions';
 import CashflowTable from './components/CashflowTable';
 import PortfolioSnapshot from './components/PortfolioSnapshot';
 import { effectiveChartGroupBy, isDailyChartAllowed } from '@/utils/chartGrouping';
@@ -28,8 +28,6 @@ export interface DashboardViewProps {
   setDashboardCategory: React.Dispatch<React.SetStateAction<string[]>>;
   chartGroupBy: string;
   setChartGroupBy: React.Dispatch<React.SetStateAction<string>>;
-  topXLimit: number;
-  setTopXLimit: React.Dispatch<React.SetStateAction<number>>;
   analytics: DashboardAnalyticsResult;
   isLoading: boolean;
   showPortfolio?: boolean;
@@ -102,8 +100,6 @@ export default function DashboardView(props: DashboardViewProps) {
     props.setDashboardCategory,
     props.chartGroupBy,
     props.setChartGroupBy,
-    props.topXLimit,
-    props.setTopXLimit,
     props.analytics,
     props.isLoading,
     showSkeleton
@@ -134,16 +130,20 @@ export default function DashboardView(props: DashboardViewProps) {
     <DashboardProvider value={dashboardContextValue}>
       <div className="w-full pb-10 flex flex-col gap-4">
 
-        <div className="flex flex-col gap-4 w-full">
-          <SummaryCards />
-          {props.showPortfolio !== false && <PortfolioSnapshot />}
-          <ExpenseProportion />
+        <SummaryCards />
+        <div className="grid grid-cols-[minmax(0,1fr)_440px] gap-4">
+          <SankeyPanel />
+          <Limits />
         </div>
+        {/* keyed: a picked category or a what-if belongs to the period it was made in */}
+        <ExpenseProportion key={props.filterPeriod} />
 
-        <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-4 items-stretch">
-          <MainChart />
-          <TopTransactions />
+        <SpendingPlan />
+        <div className="flex gap-4">
+          <div className="flex-1 min-w-0"><MainChart /></div>
+          <DailyHabits />
         </div>
+        {props.showPortfolio !== false && <PortfolioSnapshot />}
         <CashflowTable />
 
       </div>

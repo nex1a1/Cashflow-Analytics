@@ -5,7 +5,6 @@ import { Chart } from 'react-chartjs-2';
 import '@/utils/chartSetup';
 
 import { useDashboardContext } from '../../context/DashboardContext';
-import { useSankeyEngine } from '../../hooks/useSankeyEngine';
 import { useChartDataEngine } from '../../hooks/useChartDataEngine';
 import { useChartOptions } from '../../hooks/useChartOptions';
 import { useFutureZone } from '../../hooks/useFutureZone';
@@ -33,10 +32,7 @@ export default function MainChart() {
 
   // UI State
   const [chartViewType, setChartViewType] = useState('bar');
-  const [sankeySortMode, setSankeySortMode] = useState('value');
-  const [sankeyMode, setSankeyMode] = useState('standard');
   const [isBreakdown, setIsBreakdown] = useState(false);
-  const [isLogScale, setIsLogScale] = useState(false);
   const [showCatMenu, setShowCatMenu] = useState(false);
 
   // Interactive Legend state
@@ -73,11 +69,10 @@ export default function MainChart() {
   }, [showCatMenu]);
 
   // The Logic Engines
-  const sankeyData = useSankeyEngine({ chartViewType, sankeySortMode, sankeyMode });
   const { displayChartData, legendDatasets, categoriesWithData } = useChartDataEngine({
-    chartViewType, isBreakdown, sankeyData, hiddenDatasets
+    chartViewType, isBreakdown, hiddenDatasets
   });
-  const options = useChartOptions({ chartViewType, isBreakdown, isLogScale });
+  const options = useChartOptions({ chartViewType, isBreakdown });
   const futureZone = useFutureZone(chartViewType);
 
   const card = 'rounded-none border shadow-xs transition-colors h-full flex flex-col bg-canvas border-line';
@@ -95,24 +90,16 @@ export default function MainChart() {
         mainChartType={analytics.mainChartType}
         isBreakdown={isBreakdown}
         dailyDisabled={dailyChartAllowed === false}
-      />
-
-      <div className="p-4 flex flex-col flex-1 min-h-0 gap-3">
+      >
         <MainChartToolbar
           chartViewType={chartViewType}
           showSkeleton={showSkeleton}
           isBreakdown={isBreakdown}
           setIsBreakdown={setIsBreakdown}
-          isLogScale={isLogScale}
-          setIsLogScale={setIsLogScale}
           hideFixedExpenses={hideFixedExpenses}
           setHideFixedExpenses={setHideFixedExpenses}
           hideWantExpenses={hideWantExpenses}
           setHideWantExpenses={setHideWantExpenses}
-          sankeyMode={sankeyMode}
-          setSankeyMode={setSankeyMode}
-          sankeySortMode={sankeySortMode}
-          setSankeySortMode={setSankeySortMode}
           showCatMenu={showCatMenu}
           setShowCatMenu={setShowCatMenu}
           filterMenuRef={filterMenuRef}
@@ -121,8 +108,10 @@ export default function MainChart() {
           categories={categories}
           categoriesWithData={categoriesWithData}
         />
+      </MainChartHeader>
 
-        <div className="relative w-full flex-1 min-h-[350px]">
+      <div className="p-4 flex flex-col flex-1 min-h-0 gap-2">
+        <div className="relative w-full flex-1 min-h-[260px]">
           {showSkeleton ? (
             <div className="absolute inset-0 rounded-none animate-pulse bg-surface-elevated/40" />
           ) : chartViewType === 'multiples' ? (
@@ -131,13 +120,13 @@ export default function MainChart() {
             // keyed per mode: a fresh canvas replays Chart.js's grow-in instead of morphing the old bars
             <div key={isBreakdown ? 'breakdown' : 'standard'} className="absolute inset-0 m-fade-in">
               <Chart
-                type={chartViewType === 'sankey' ? 'sankey' : 'bar' as ChartType}
+                type={'bar' as ChartType}
                 data={displayChartData as ChartData}
                 options={options as ChartOptions}
                 plugins={CHART_PLUGINS}
                 aria-label={chartLabel}
               />
-              <MainChartTextAlternative caption={chartLabel} isSankey={chartViewType === 'sankey'} data={displayChartData} />
+              <MainChartTextAlternative caption={chartLabel} isSankey={false} data={displayChartData} />
             </div>
           )}
         </div>

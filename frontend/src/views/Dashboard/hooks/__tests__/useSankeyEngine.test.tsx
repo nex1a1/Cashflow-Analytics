@@ -36,7 +36,7 @@ const set = (over: Record<string, unknown> = {}) => {
   h.ctx = { analytics: {}, transactions: month, categories, cashflowGroups: groups, filterPeriod: '2026-10', ...over };
 };
 const run = (props: Partial<Parameters<typeof useSankeyEngine>[0]> = {}) => {
-  const hook = renderHook(() => useSankeyEngine({ chartViewType: 'sankey', sankeySortMode: 'amount', ...props }));
+  const hook = renderHook(() => useSankeyEngine(props));
   const out = hook.result.current as any;
   hook.unmount();
   return out;
@@ -47,11 +47,6 @@ const find = (list: ReturnType<typeof flows>, from: string, to: string) => list.
 beforeEach(() => set());
 
 describe('useSankeyEngine — when it produces anything', () => {
-  it('only for the Sankey view', () => {
-    expect(run({ chartViewType: 'line' })).toBeNull();
-    expect(run({ chartViewType: 'bar' })).toBeNull();
-  });
-
   it('needs analytics, transactions and groups', () => {
     for (const missing of ['analytics', 'transactions', 'cashflowGroups']) {
       set({ [missing]: undefined });
@@ -109,11 +104,9 @@ describe('useSankeyEngine — standard layout (income → total cash → expense
     expect(find(list, 'เงินเข้าทั้งหมด', 'คงเหลือสุทธิ')!.flow).toBe(16_000); // the 6,000 is back in the pot
   });
 
-  it('sorts groups and categories by amount, or by their own order when asked', () => {
-    const byAmount = run({ sankeySortMode: 'amount' }).datasets[0].priority;
+  it('sorts groups and categories by amount', () => {
+    const byAmount = run().datasets[0].priority;
     expect(byAmount['ค่าเช่า (8,000.00)']).toBeLessThan(byAmount['ข้าว (2,000.00)']);
-    const byIndex = run({ sankeySortMode: 'index' }).datasets[0].priority;
-    expect(byIndex['ข้าว (2,000.00)']).toBeLessThan(byIndex['ค่าเช่า (8,000.00)']); // order_index 1 vs 2
   });
 
   it('only the selected period counts, and deleted rows never do', () => {
@@ -200,11 +193,6 @@ describe('useSankeyEngine — NEED / WANT / SAVINGS layout', () => {
     expect(list.filter(f => f.from.startsWith('NEED')).map(f => f.to)).toEqual(['ค่าเช่า (8,000.00)', 'ข้าว (2,000.00)']);
     expect(find(list, 'WANT', 'บันเทิง')).toMatchObject({ flow: 4_000, percent: '100.0% ของ WANT' });
     expect(find(list, 'SAVE', 'กองทุน')).toMatchObject({ flow: 6_000, percent: '100.0% ของเงินลงทุน' });
-  });
-
-  it('sorting by order puts the lower order_index first', () => {
-    const list = alloc({ sankeySortMode: 'index' });
-    expect(list.filter(f => f.from.startsWith('NEED')).map(f => f.to)).toEqual(['ข้าว (2,000.00)', 'ค่าเช่า (8,000.00)']);
   });
 
   it('an expense group with no allocation of its own counts as WANT', () => {

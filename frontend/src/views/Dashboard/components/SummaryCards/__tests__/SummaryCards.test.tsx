@@ -2,21 +2,18 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
-import SummaryCards from '..';
-import { SummaryForecasting } from '../Forecasting/SummaryForecasting';
+import SummaryCards, { DailyHabits, Limits, SpendingPlan } from '..';
+import { Headline } from '../Headline';
 import { q, byText, type } from '@/test-utils/dom';
 import type { SummaryAnalytics, ForecastingDetails } from '../types';
 
-// Real cards, real thresholds. Only the dashboard context and the two Chart.js canvases (jsdom has no canvas) are replaced.
-const h = vi.hoisted(() => ({ analytics: null as unknown, skeleton: false, forecastChart: null as null | Record<string, unknown> }));
+// Real cards, real thresholds. Only the dashboard context is replaced.
+const h = vi.hoisted(() => ({ analytics: null as unknown, skeleton: false }));
 vi.mock('@/views/Dashboard/context/DashboardContext', () => ({
-  useDashboardContext: () => ({ analytics: h.analytics, showSkeleton: h.skeleton }),
+  useDashboardContext: () => ({ analytics: h.analytics, showSkeleton: h.skeleton, filterPeriod: '2026-09' }),
 }));
-vi.mock('@/views/Dashboard/components/SummaryCards/Forecasting/ForecastingTrajectoryChart', () => ({
-  ForecastingTrajectoryChart: (props: Record<string, unknown>) => { h.forecastChart = props; return null; },
-}));
-// the budget column has its own tests (BudgetEnvelopes.test.tsx)
-vi.mock('@/views/Dashboard/components/BudgetEnvelopes', () => ({ default: () => null }));
+// the budget column has its own tests (BudgetBurnup.test.tsx)
+vi.mock('@/views/Dashboard/components/BudgetBurnup', () => ({ default: () => null }));
 
 const days = (n: number) => Array.from({ length: n }, (_, i) => `2026-09-${String(i + 1).padStart(2, '0')}`);
 
@@ -44,19 +41,19 @@ const mountNode = (node: React.ReactElement) => {
 const show = (over: Partial<SummaryAnalytics> = {}, skeleton = false) => {
   h.analytics = withData(over);
   h.skeleton = skeleton;
-  mountNode(<SummaryCards />);
+  mountNode(<><SummaryCards /><Limits /><SpendingPlan /><DailyHabits /></>);
 };
 const remount = (over: Partial<SummaryAnalytics> = {}) => {
   act(() => root!.unmount()); container!.remove();
   show(over);
 };
 const text = () => document.body.textContent ?? '';
-const card = (label: string) => q(`section[aria-label="${label}"]`)!;
-const edge = (label: string) => card(label).querySelector<HTMLElement>('[data-edge]')!.className;
-/** The hover / focus detail layer of a card (always in the DOM, hidden with `visibility` until shown). */
-const openDetails = (label: string) => card(label).querySelector<HTMLElement>('[data-details]')!;
-const overBadges = () => [...document.querySelectorAll('span')].filter(s => s.textContent === 'เกินเกณฑ์').length;
-const nearBadges = () => [...document.querySelectorAll('span')].filter(s => s.textContent === 'ใกล้เกณฑ์').length;
+/** One rule of the limits board, or a panel. */
+const row = (label: string) => q(`li[aria-label="${label}"]`)!;
+const level = (label: string) => row(label).dataset.level;
+const panel = (label: string) => q(`[aria-label="${label}"]`)!.textContent!;
+const overBadges = () => document.querySelectorAll('li[data-level="over"]').length;
+const nearBadges = () => document.querySelectorAll('li[data-level="warn"]').length;
 const pill = (startsWith: string) => [...document.querySelectorAll<HTMLElement>('[title]')].find(d => d.textContent?.startsWith(startsWith));
 
 beforeEach(() => { h.analytics = null; h.skeleton = false; });
@@ -67,7 +64,7 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-describe('SummaryVitals — income, expense, money left', () => {
+describe('Headline — income, expense, money left', () => {
   it('shows the three totals with per-day averages over the days in the period', () => {
     show();
     const t = text();
@@ -85,22 +82,12 @@ describe('SummaryVitals — income, expense, money left', () => {
     });
     expect(text()).toContain('เฉลี่ย ฿1,000/วัน'); // 30,000 / 30, not / 6
     expect(text()).toContain('เฉลี่ย ฿500/วัน'); // not 20,000 / 6
-    expect(text()).toContain('จ่ายแล้ว ฿3,000.00 · แผน ฿17,000.00');
-    expect(text()).not.toContain('รับแล้ว');
-  });
-
-  it('"ใช้ไป" and "เหลือ" add up to 100%, and "ใช้ไป" turns danger only past 100%', () => {
-    show();
-    expect(pill('ใช้ไป 66.7%')!.className).not.toContain('text-danger');
-    expect(pill('เหลือ 33.3%')).toBeDefined();
-    remount({ totalIncome: 10_000, totalExpense: 12_000, netCashflow: -2_000, savingsRate: -20 });
-    expect(pill('ใช้ไป 120.0%')!.className).toContain('text-danger');
+    expect(text()).toContain('จ่ายแล้ว ฿3,000แผน ฿17,000');
   });
 
   it('with no income it says there is nothing to compare with instead of a 0% share', () => {
     show({ totalIncome: 0, totalExpense: 500, netCashflow: -500, savingsRate: 0 });
     expect(text()).toContain('ไม่มีรายรับให้เทียบ');
-    expect(text()).not.toContain('ใช้ไป');
     expect(text()).not.toMatch(/NaN|Infinity/);
   });
 
@@ -155,7 +142,7 @@ describe('SummaryVitals — income, expense, money left', () => {
 
 });
 
-describe('SummaryStrategic — the single grade', () => {
+describe('LimitsBoard — the single grade', () => {
   it('A when every rule holds, with the all-clear tooltip', () => {
     show();
     const grade = byText('span[title]', 'เกรด A · ดีเยี่ยม')!;
@@ -184,312 +171,183 @@ describe('SummaryStrategic — the single grade', () => {
   it('the lifestyle share is WANT spending over income, not over expense', () => {
     show({ wantTotal: 9_500 }); // 31.7% of 30,000 — over the 30% rule
     expect(text()).toContain('เกินเกณฑ์ [ WANT ]');
-    expect(card('รายจ่ายตามใจ').textContent).toContain('31.7%');
+    expect(row('WANT').textContent).toContain('31.7%');
   });
 
 });
 
-describe('SummaryStrategic — rule cards', () => {
-  it('rent: shows the share and the rule; "เกินเกณฑ์" only past 30%', () => {
+describe('LimitsBoard — the rules', () => {
+  const order = () => [...document.querySelectorAll<HTMLElement>('li[data-level]')].map(li => li.getAttribute('aria-label'));
+
+  it('ranks by share of the own ceiling, whatever the baht; what is left closes the list', () => {
+    show(); // NEED 93%, WANT 67%, rent 67%, subscriptions 60%, food 60%
+    expect(order()).toEqual(['NEED', 'WANT', 'ที่พัก', 'บริการรายเดือน', 'อาหาร', 'เงินเหลือ']);
+    expect(row('NEED').textContent).toContain('ใกล้เพดานที่สุด');
+    remount({ subscriptionPctOfIncome: 6, subscriptionTotal: 1_800 }); // 120% of its 5%
+    expect(order()[0]).toBe('บริการรายเดือน');
+    expect(row('บริการรายเดือน').textContent).toContain('เกินเพดานมากที่สุด');
+    expect(row('บริการรายเดือน').textContent).toContain('เกิน ฿300');
+  });
+
+  it('names no closest rule when nothing was spent', () => {
+    show({ totalExpense: 0, netCashflow: 30_000, savingsRate: 100, needTotal: 0, wantTotal: 0, rentPercentage: 0, rentTotal: 0, subscriptionPctOfIncome: 0, subscriptionTotal: 0, foodPercentage: 0, foodTotal: 0 });
+    expect(text()).not.toContain('ใกล้เพดานที่สุด');
+    expect(order()).toHaveLength(6);
+  });
+
+  it('rent: the share, the rule and what the rule allows in baht; over only past 30%', () => {
     show();
-    expect(card('ภาระที่พักอาศัย').textContent).toContain('20.0%');
-    expect(card('ภาระที่พักอาศัย').textContent).toContain('< 30% ของรายรับ');
+    expect(row('ที่พัก').textContent).toContain('20.0%');
+    expect(row('ที่พัก').textContent).toContain('ไม่เกิน 30% ของรายรับ');
+    expect(row('ที่พัก').textContent).toContain('เหลือ ฿3,000'); // 30% of 30,000 less 6,000
+    remount({ rentPercentage: 30 }); // exactly at the limit
     expect(overBadges()).toBe(0);
+    expect(byText('span[title]', 'เกรด A · ดีเยี่ยม')).not.toBeNull();
     remount({ rentPercentage: 40 });
-    expect(card('ภาระที่พักอาศัย').textContent).toContain('40.0%');
-    expect(edge('ภาระที่พักอาศัย')).toContain('bg-danger');
+    expect(level('ที่พัก')).toBe('over');
     expect(overBadges()).toBe(1);
   });
 
-  it('rent and lifestyle: with no income they say so, and never count as breached', () => {
+  it('NEED and WANT are shares of income, against 50% and 30%', () => {
+    show(); // 14,000 and 6,000 of 30,000
+    expect(row('NEED').textContent).toContain('46.7%');
+    expect(row('NEED').textContent).toContain('เหลือ ฿1,000');
+    expect(row('WANT').textContent).toContain('20.0%');
+    expect(row('WANT').textContent).toContain('เหลือ ฿3,000'); // 30% of 30,000 less 6,000
+    remount({ wantTotal: 10_000 });
+    expect(row('WANT').textContent).toContain('เกิน ฿1,000');
+    expect(level('WANT')).toBe('over');
+  });
+
+  it('what is left is a floor: under 20% it has not reached the target, past it is fine', () => {
+    show();
+    expect(row('เงินเหลือ').textContent).toContain('33.3%');
+    expect(row('เงินเหลือ').textContent).not.toContain('ยังไม่ถึง');
+    remount({ savingsRate: 5, netCashflow: 1_500 });
+    expect(row('เงินเหลือ').textContent).toContain('ยังไม่ถึง');
+    expect(level('เงินเหลือ')).toBe('warn');
+  });
+
+  it('with no income the income rules say so, and never count as breached', () => {
     show({ totalIncome: 0, netCashflow: -20_000, savingsRate: 0, rentPercentage: 40, wantTotal: 9_000, subscriptionPercentage: 1 });
-    expect(card('ภาระที่พักอาศัย').textContent).toContain('ไม่มีรายรับให้เทียบ');
-    expect(card('รายจ่ายตามใจ').textContent).toContain('ไม่มีรายรับให้เทียบ');
-    expect(card('ภาระที่พักอาศัย').textContent).not.toContain('40.0%');
+    for (const r of ['ที่พัก', 'WANT', 'NEED', 'เงินเหลือ']) expect(row(r).textContent).toContain('ไม่มีรายรับให้เทียบ');
+    expect(row('ที่พัก').textContent).not.toContain('40.0%');
     expect(text()).toContain('เกินเกณฑ์ [ ขาดดุล ]');
   });
 
-  it('near the rule (past 80% of it) a card says "ใกล้เกณฑ์" and its bar turns amber, without counting as a breach', () => {
-    show({ subscriptionPctOfIncome: 4.5 }); // over 4% (80% of 5%) but not over 5%
+  it('near the rule (past 80% of it) warns without counting as a breach', () => {
+    show({ needTotal: 9_000, subscriptionPctOfIncome: 4.5 }); // over 4% (80% of 5%) but not over 5%
     expect(nearBadges()).toBe(1);
-    expect(card('บริการรายเดือน').querySelector('.bg-warn')).not.toBeNull();
+    expect(level('บริการรายเดือน')).toBe('warn');
     expect(overBadges()).toBe(0);
     expect(byText('span[title]', 'เกรด A · ดีเยี่ยม')).not.toBeNull();
-  });
-
-  it('lifestyle: the top 4 want categories with their share; one fills the row, 2–3 add the total, 4 fill the grid', () => {
-    const want = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `w${i}`, name: `ตามใจ${i}`, icon: 'gift', amount: 1_000 * (n - i), pctOfWant: 10 * (n - i) }));
-    const lifestyle = () => openDetails('รายจ่ายตามใจ');
-    show({ topWantCategories: want(5) });
-    expect(lifestyle().textContent).toContain('ตามใจ3');
-    expect(card('รายจ่ายตามใจ').textContent).not.toContain('ตามใจ4'); // only four
-    expect(card('รายจ่ายตามใจ').textContent).toContain('(50%)');
-    expect(card('รายจ่ายตามใจ').textContent).toContain('4 อันดับแรก');
-    expect(card('รายจ่ายตามใจ').textContent).not.toContain('รวมรายจ่ายตามใจ');
-    remount({ topWantCategories: want(3) });
-    expect(lifestyle().textContent).toContain('รวมรายจ่ายตามใจ฿6,000.00(100%)');
-    expect(card('รายจ่ายตามใจ').textContent).toContain('3 อันดับแรก');
-    remount({ topWantCategories: want(2) });
-    expect(lifestyle().textContent).toContain('รวมรายจ่ายตามใจ฿6,000.00');
-    expect(card('รายจ่ายตามใจ').textContent).not.toContain('(100%)');
-    remount({ topWantCategories: want(1) });
-    expect(lifestyle().querySelector('.col-span-2')!.textContent).toContain('ตามใจ0');
-    expect(card('รายจ่ายตามใจ').textContent).not.toContain('รวมรายจ่ายตามใจ');
-    remount({ topWantCategories: undefined });
-    expect(lifestyle().textContent).toContain('ไม่มีรายจ่ายตามใจ');
-    expect(card('รายจ่ายตามใจ').textContent).not.toContain('อันดับแรก');
-  });
-
-  it('lifestyle: over 30% of income is danger and flagged', () => {
-    show({ wantTotal: 10_000 });
-    expect(edge('รายจ่ายตามใจ')).toContain('bg-danger');
-    expect(card('รายจ่ายตามใจ').textContent).toContain('เกินเกณฑ์');
-  });
-
-  it('rent: exactly at the limit is not over, and costs nothing in the grade', () => {
-    show({ rentPercentage: 30 });
-    expect(overBadges()).toBe(0);
-    expect(byText('span[title]', 'เกรด A · ดีเยี่ยม')).not.toBeNull();
-  });
-
-  it('rent: the details list the items with their count, or say there is no data', () => {
-    show();
-    const c = openDetails('ภาระที่พักอาศัย');
-    expect(c.textContent).toContain('฿5,000.00');
-    expect(c.textContent).toContain('3 รายการ'); // water is 0
-    remount({ rentSub: { rent: 0, electricity: 0, internet: 0, water: 0 } });
-    expect(openDetails('ภาระที่พักอาศัย').textContent).toContain('ไม่มีข้อมูลที่พักอาศัยในช่วงนี้');
   });
 
   it('subscriptions: against income (limit 5%) when there is income, against expense (limit 8%) when there is not', () => {
     show({ subscriptionPctOfIncome: 3 });
-    expect(card('บริการรายเดือน').textContent).toContain('3.0%');
-    expect(card('บริการรายเดือน').textContent).toContain('< 5% ของรายรับ');
+    expect(row('บริการรายเดือน').textContent).toContain('3.0%');
+    expect(row('บริการรายเดือน').textContent).toContain('ไม่เกิน 5% ของรายรับ');
     remount({ totalIncome: 0, netCashflow: -20_000, savingsRate: 0, subscriptionPercentage: 9 });
-    const c = card('บริการรายเดือน').textContent!;
-    expect(c).toContain('9.0%');
-    expect(c).toContain('< 8% ของรายจ่าย');
+    expect(row('บริการรายเดือน').textContent).toContain('9.0%');
+    expect(row('บริการรายเดือน').textContent).toContain('ไม่เกิน 8% ของรายจ่าย');
     expect(overBadges()).toBe(1);
   });
 
-  it('subscriptions: each service shows its share of the subscription total', () => {
+  it('food: share of expense, against the 25% rule', () => {
     show();
-    const t = openDetails('บริการรายเดือน').textContent!;
-    expect(t).toContain('Netflix');
-    expect(t).toContain('47%'); // 419 / 900
-    expect(t).toContain('53%'); // 481 / 900
-    expect(t).toContain('3 รายการ');
-  });
-
-  it('food: share of expense as the headline, against the 25% rule', () => {
-    show();
-    expect(card('ค่าอาหาร').textContent).toContain('15.0%');
-    expect(card('ค่าอาหาร').textContent).toContain('< 25% ของรายจ่าย');
-    remount({ foodPercentage: 22 }); // past 80% of 25%
-    expect(nearBadges()).toBe(1);
+    expect(row('อาหาร').textContent).toContain('15.0%');
+    expect(row('อาหาร').textContent).toContain('ไม่เกิน 25% ของรายจ่าย');
     remount({ foodPercentage: 30 });
     expect(overBadges()).toBe(1);
   });
+});
 
-  it('food: daily average, work vs holiday, share of income and the peak day, all on the card', () => {
+describe('DailyHabits — what a day costs', () => {
+  it('leaves rent out of the average and gives the rent-inclusive figure its own line', () => {
     show();
-    const t = card('ค่าอาหาร').textContent!;
-    for (const s of ['฿100.00', 'ทำงาน ฿150.00', 'หยุด ฿100.00', '10.0% ของรายรับ', 'วันที่จ่ายมากสุด ฿450.00']) expect(t).toContain(s);
-    remount({ foodTotal: 0, foodDailyAvg: 0, foodPercentage: 0 });
-    expect(card('ค่าอาหาร').textContent).toContain('ไม่มีข้อมูลค่าอาหารในช่วงนี้');
-  });
-
-  it('daily expense: the average per day without rent, rent-inclusive on its own line; no rent → one figure', () => {
-    show();
-    let t = card('รายจ่ายเฉลี่ย/วัน').textContent!;
-    expect(t).toContain('฿466.67');
-    expect(t).toContain('ไม่รวมค่าที่พัก');
-    expect(t).toContain('รวมค่าที่พักแล้ว฿666.67/วัน');
+    expect(panel('ทุกอย่าง ไม่รวมที่พัก')).toContain('฿466.67');
+    expect(panel('ทุกอย่าง ไม่รวมที่พัก')).toContain('วันทำงาน฿700วันหยุด฿600');
+    expect(panel('เฉพาะอาหาร')).toContain('วันทำงาน฿150วันหยุด฿100');
+    expect(panel('วันหนึ่งใช้เท่าไร')).toContain('รวมค่าที่พัก฿666.67/วัน');
     remount({ livingDailyAvg: 666.67 }); // rent is in the period but not due yet
-    t = card('รายจ่ายเฉลี่ย/วัน').textContent!;
-    expect(t).toContain('ค่าที่พักยังไม่ถึงกำหนดจ่าย');
-    expect(t).not.toContain('รวมค่าที่พักแล้ว');
-    remount({ rentTotal: 0, livingDailyAvg: 666.67 });
-    t = card('รายจ่ายเฉลี่ย/วัน').textContent!;
-    expect(t).toContain('฿666.67');
-    expect(t).not.toContain('ค่าที่พัก');
+    expect(panel('วันหนึ่งใช้เท่าไร')).toContain('ยังไม่ถึงกำหนดจ่าย');
+    remount({ rentTotal: 0, livingDailyAvg: 0 });
+    expect(panel('ทุกอย่าง')).toContain('฿666.67');
   });
 
-  it('daily expense: work vs holiday, and which of the two costs more', () => {
-    show();
-    const t = card('รายจ่ายเฉลี่ย/วัน').textContent!;
-    expect(t).toContain('เฉลี่ยจาก 30 วัน');
-    expect(t).toContain('฿700.00');
-    expect(t).toContain('฿600.00');
-    expect(t).toContain('วันทำงานจ่ายมากกว่า');
-    expect(t).toContain('฿100.00/วัน');
-    expect(t).not.toContain('฿20,000.00'); // the total lives in Vitals
-  });
-
-  it('daily expense: no-spend days and small spends; the cheapest day stands in when no day was free', () => {
+  it('no-spend days and small spends; the cheapest day stands in when no day was free', () => {
     const pulse = { noSpendDays: 3, longestNoSpendRun: 2, pastDays: 10, smallCount: 12, smallAmount: 600, habitTotal: 4_000, lowestDay: { date: '2026-09-01', amount: 0 } };
     show({ habitPulse: pulse });
-    let t = card('รายจ่ายเฉลี่ย/วัน').textContent!;
-    expect(t).toContain('วันไม่ใช้เงิน 3 วันติดกันนานสุด 2 วัน');
-    expect(t).toContain('฿600.0012 รายการ · 15%');
+    expect(panel('วันหนึ่งใช้เท่าไร')).toContain('วันไม่ใช้เงินติดกันนานสุด 2 วัน3 วัน');
+    expect(panel('วันหนึ่งใช้เท่าไร')).toContain('12 รายการ · 15%฿600.00');
     remount({ habitPulse: { ...pulse, noSpendDays: 0, longestNoSpendRun: 0, lowestDay: { date: '2026-09-06', amount: 45 } } });
-    t = card('รายจ่ายเฉลี่ย/วัน').textContent!;
-    expect(t).toContain('วันที่ใช้น้อยสุด ฿45.00');
-    expect(t).not.toContain('วันไม่ใช้เงิน');
+    expect(panel('วันหนึ่งใช้เท่าไร')).toMatch(/วันที่ใช้น้อยสุด\D+6 ก\.ย\.\D*฿45\.00/);
     remount({ habitPulse: { ...pulse, pastDays: 0 } }); // not started
-    expect(card('รายจ่ายเฉลี่ย/วัน').textContent).not.toContain('ยอดเล็ก');
+    expect(panel('วันหนึ่งใช้เท่าไร')).not.toContain('ยอดเล็ก');
   });
 });
 
-describe('SummaryForecasting — end of month forecast', () => {
-  const details: ForecastingDetails = {
-    currentDay: 15, lastDayOfMonth: 30, remainingDays: 15, monthProgressPct: 50,
-    fixedTotal: 14_000, variableUpToToday: 3_000, projectedVariableRemaining: 3_000, actualDailyVariableAvg: 200,
-    projectedSurplusPct: 33, maxAllowedExpense: 21_000, requiredReduction: 0, requiredDailyReduction: 0, actualDailySeries: [],
-    projectedSurplus: 10_000,
-    pendingFixed: 0, pendingFixedItems: [], estimatedIncome: 0, oneOffExcluded: 0, plannedAhead: 0, targetExpense: 24_000, targetShortfall: 0, safeToSpendForTarget: 400, projectedRange: null,
-    paceStatus: { label: 'คุมงบได้ดี', color: '#10B981', bg: 'bg-emerald-950/30' },
-    eomStatus: { label: 'โซนปลอดภัยสูง', color: '#10B981', bg: 'bg-emerald-950/40', border: 'border-emerald-500' },
-  } as ForecastingDetails & { projectedSurplus: number };
-  const forecast = (over: Partial<SummaryAnalytics> = {}, d: Partial<ForecastingDetails> = {}, skeleton = false) =>
-    mountNode(<SummaryForecasting analytics={withData({ showForecasting: true, forecastingDetails: { ...details, ...d }, ...over })} showSkeleton={skeleton} />);
+describe('Headline — does the money last to the end of the month', () => {
+  // Day 15 of 30: ฿10,000 spent, ฿3,000 of bills to come, ฿200 a day → ฿16,000 of ฿21,000.
+  const details = {
+    remainingDays: 15, spentSoFar: 10_000, actualDailyVariableAvg: 200, maxAllowedExpense: 21_000,
+    pendingFixedItems: [], estimatedIncome: 0, safeToSpendForTarget: 253,
+  } as unknown as ForecastingDetails;
+  const check = (over: Partial<SummaryAnalytics> = {}, d: Partial<ForecastingDetails> = {}) =>
+    mountNode(<Headline analytics={withData({ showForecasting: true, projectedExpense: 16_000, safeToSpend: 533, forecastingDetails: { ...details, ...d }, ...over })} />);
 
-  it('renders nothing when forecasting does not apply to the period', () => {
-    mountNode(<SummaryForecasting analytics={withData({ showForecasting: false })} />);
-    expect(container!.innerHTML).toBe('');
+  it('gives no verdict outside the current month', () => {
+    check({ showForecasting: false });
+    expect(q('#month-end-pace')).toBeNull();
+    expect(text()).not.toContain('ใช้แบบนี้');
   });
 
-  it('on track: projected spend, the daily ceiling with headroom, and a surplus that needs no cuts', () => {
-    forecast();
+  it('answers yes, and its parts add up to the forecast', () => {
+    check();
     const t = text();
-    expect(h.forecastChart).toMatchObject({ currentDay: 15, lastDayOfMonth: 30, trialExpense: null, paceStatus: { label: 'คุมงบได้ดี' } });
-    expect(t).toContain('รายรับ ฿21,000.00');
-    expect(t).toContain('ตอนนี้ใช้ ฿200.00/วัน');
-    expect(t).toContain('+฿300.00/วัน'); // 500 allowed − 200 actual
-    expect(t).toContain('ยังเหลือที่ว่าง:');
-    expect(t).toContain('ใช้อยู่ 40% ของที่ใช้ได้');
-    expect(t).toContain('บิลประจำ 70%'); // 14,000 of the 20,000 projected
-    expect(t).toContain('ใช้ไปแล้ว 15%');
-    expect(t).toContain('+฿10,000.00');
-    expect(t).toContain('คุมงบได้ตามเป้า');
-    expect(t).not.toContain('ขาดอีก');
-    // the projected leftover is money left, not savings (SAVE means investing only)
-    expect(t).toContain('เหลือ 33%');
-    expect(t).toContain('เป้า 20% = ฿4,200.00');
-    expect(t).not.toContain('ออม 33%');
+    expect(t).toContain('เหลือ ฿5,000.00 (24%)');
+    expect(t).toContain('จ่ายทั้งเดือน ฿16,000');
+    expect(t).toContain('จ่ายแล้ว ฿10,000');
+    expect(t).toContain('บิลและแผนที่รออยู่ ฿3,000');
+    expect(t).toContain('ใช้รายวันอีก 15 วัน ฿3,000');
+    expect(t).not.toContain('ไม่พอ');
   });
 
-  it('above the 20% target: every part of the card agrees it is on target', () => {
-    forecast({}, { targetExpense: 24_000, targetShortfall: 0, safeToSpendForTarget: 700 });
-    const t = text();
-    expect(t).toContain('ถึงเป้าแล้ว');
-    expect(t).toContain('คุมงบได้ตามเป้า');
-    expect(t).toContain('ถ้าจะให้เหลือ 20%:');
-    expect(t).toContain('ใช้ได้ ฿700.00/วัน');
-    expect(t).not.toContain('ต่ำกว่าเป้า');
+  it('a trial amount changes only the daily part: under the 20% target warns, past income says no', () => {
+    check();
+    type(q('#month-end-pace'), '300'); // +100 × 15 days
+    expect(text()).toContain('พอ แต่เหลือน้อย');
+    expect(text()).toContain('เหลือ ฿3,500.00');
+    expect(text()).toContain('บิลและแผนที่รออยู่ ฿3,000');
+    type(q('#month-end-pace'), '1000'); // +800 × 15 days
+    expect(text()).toContain('ไม่พอ');
+    expect(text()).toContain('ขาด ฿7,000.00');
+    act(() => byText('button', 'ใช้จริง ฿200')!.click());
+    expect(text()).toContain('เหลือ ฿5,000.00');
   });
 
-  it('shows the range and says where it comes from', () => {
-    forecast({}, { projectedRange: { low: 18_000, high: 21_000 } });
-    expect(text()).toContain('ถ้าใช้แบบ 3 เดือนก่อน:');
-    expect(text()).toContain('฿18,000.00 – ฿21,000.00');
-    expect(q('[title*="3 เดือนก่อน"]')?.getAttribute('title')).toBe('ถ้าวันที่เหลือใช้เท่าเดือนที่น้อยที่สุดหรือมากที่สุดใน 3 เดือนก่อน หรือเท่าตอนนี้');
+  it('an emptied field falls back to the real pace', () => {
+    check();
+    type(q('#month-end-pace'), '');
+    expect(text()).toContain('เหลือ ฿5,000.00');
   });
 
-  it('hands the range and the target to the chart', () => {
-    const projectedRange = { low: 18_000, high: 21_000 };
-    forecast({}, { projectedRange, targetExpense: 24_000 });
-    expect(h.forecastChart).toMatchObject({ projectedRange, targetExpense: 24_000 });
+  it('without income it gives no verdict', () => {
+    check({}, { maxAllowedExpense: 0 });
+    expect(text()).toContain('ยังไม่มีรายรับ');
+    expect(text()).not.toMatch(/ไม่พอ|NaN|Infinity/);
   });
 
-  it('exactly on the 20% target still counts as on target', () => {
-    forecast({ projectedSurplus: 6_000, projectedExpense: 24_000 }, { projectedSurplusPct: 20 });
-    expect(text()).toContain('คุมงบได้ตามเป้า');
-    expect(text()).not.toContain('ต่ำกว่าเป้า');
+  it('says when part of the income or the bills is only expected', () => {
+    check({}, { estimatedIncome: 5_000, pendingFixedItems: [{ name: 'ค่าเช่า', amount: 3_000 }] });
+    expect(text()).toContain('ยังไม่ลง คาดจากเดือนก่อน ฿5,000');
+    expect(q('[title*="ค่าเช่า"]')).not.toBeNull();
   });
 
-  it('trying another daily amount moves the month end by the difference over the days left', () => {
-    forecast(); // 200/day now, 15 days left, ฿10,000 left at month end, ฿20,000 projected spend
-    type(q('#forecast-trial'), '500');
-    expect(text()).toContain('สิ้นเดือนจะเหลือ:฿5,500.00'); // 10,000 − (500 − 200) × 15
-    expect(h.forecastChart).toMatchObject({ trialExpense: 24_500 });
-    type(q('#forecast-trial'), '1000');
-    expect(text()).toContain('สิ้นเดือนจะติดลบ:−฿2,000.00');
-    type(q('#forecast-trial'), '');
-    expect(h.forecastChart).toMatchObject({ trialExpense: null });
+  it('a pay cycle is called รอบ, and the last day has nothing left to try', () => {
+    check({ filterPeriod: 'cycle:2026-09' }, { remainingDays: 0 });
+    expect(text()).toContain('ใช้แบบนี้ สิ้นรอบ');
+    expect(text()).toContain('วันสุดท้ายของรอบแล้ว');
+    expect(q('#month-end-pace')).toBeNull();
   });
-
-  it('positive but under the 20% target: no "safe" wording, says how much is missing (warn colour)', () => {
-    forecast({ projectedSurplus: 3_000, projectedExpense: 27_000 }, {
-      projectedSurplusPct: 10, targetExpense: 24_000, targetShortfall: 3_000, safeToSpendForTarget: 400,
-      paceStatus: { label: 'ใช้เร็วเกินแผน', color: '#F59E0B', bg: 'bg-amber-950/30' },
-      eomStatus: { label: 'เหลือน้อย', color: '#F59E0B', bg: 'bg-amber-950/40', border: 'border-amber-500' },
-    });
-    const t = text();
-    expect(t).toContain('ต่ำกว่าเป้า 20%');
-    expect(t).toContain('ขาดอีก ฿3,000.00 ถึงเป้า');
-    expect(t).not.toContain('ถึงเป้าแล้ว');
-    expect(t).not.toContain('คุมงบได้ตามเป้า');
-    expect(byText('div', '+฿3,000.00')?.classList.contains('text-warn')).toBe(true);
-  });
-
-  it('names the bills that were expected but not logged yet', () => {
-    forecast({}, { pendingFixed: 6_000, pendingFixedItems: [{ name: 'ค่าเช่า', amount: 4_500 }, { name: 'ค่าไฟ', amount: 1_500 }] });
-    expect(text()).toContain('ในนี้ยังไม่ได้ลง (คาดจากเดือนก่อน):');
-    expect(text()).toContain('฿6,000.00');
-    expect(q('[title*="ค่าเช่า"]')?.getAttribute('title')).toContain('ค่าไฟ');
-  });
-
-  it('says when the ceiling leans on an estimated salary', () => {
-    forecast({}, { estimatedIncome: 25_000 });
-    expect(text()).toContain('รวมรายรับที่ยังไม่ลง ฿25,000.00 จากประวัติ');
-  });
-
-  it('says nothing about bills or salary when all of it is logged', () => {
-    forecast();
-    expect(text()).not.toContain('ยังไม่ลง');
-  });
-
-  it('after a lump the left-out amount is shown and says why', () => {
-    forecast({}, { oneOffExcluded: 4_000 });
-    expect(text()).toContain('ของเป็นก้อน (นับครั้งเดียว):');
-    expect(text()).toContain('฿4,000.00');
-    expect(q('[title*="นับว่าจ่ายแล้ว"]')).not.toBeNull();
-    // the pace under the ceiling says it leaves the lump out, so it is not read as the plain daily average
-    expect(text()).toContain('ไม่รวมของเป็นก้อน');
-  });
-
-  it('splits what is still to come into the daily pace and the rows planned ahead', () => {
-    forecast({}, { remainingDays: 15, actualDailyVariableAvg: 200, projectedVariableRemaining: 4_000, plannedAhead: 1_000 });
-    const t = text();
-    expect(t).toContain('คาดว่าใช้อีก (15 วัน):');
-    expect(t).toContain('ค่ากินอยู่ ฿200.00 × 15 วัน:');
-    expect(t).toContain('฿3,000.00');
-    expect(t).toContain('รายการที่ลงแผนไว้:');
-    expect(t).toContain('฿1,000.00');
-  });
-
-  it('nothing planned ahead: no split', () => {
-    forecast();
-    expect(text()).not.toContain('รายการที่ลงแผนไว้');
-  });
-
-  it('when the 20% target is out of reach it says so instead of ฿0.00 a day', () => {
-    forecast({}, { safeToSpendForTarget: 0 });
-    expect(text()).toContain('เดือนนี้ไม่ทันแล้ว');
-    expect(text()).not.toContain('ใช้ได้ ฿0.00/วัน');
-  });
-
-  it('over the ceiling: says how much to cut per day and in total, and the surplus turns negative', () => {
-    forecast({ safeToSpend: 100, projectedExpense: 31_500, projectedSurplus: -1_500 }, { actualDailyVariableAvg: 200, requiredDailyReduction: 100, requiredReduction: 1_500, projectedSurplusPct: -5 });
-    const t = text();
-    expect(t).toContain('−฿100.00/วัน');
-    expect(t).toContain('ต้องลดวันละ:');
-    expect(t).toContain('ใช้อยู่ 200% ของที่ใช้ได้');
-    expect(t).toContain('ใช้น้อยลงอีก ฿1,500.00 ถึงไม่ติดลบ');
-    expect(t).toContain('−฿1,500.00');
-    expect(t).toContain('ติดลบ');
-  });
-
 });
-

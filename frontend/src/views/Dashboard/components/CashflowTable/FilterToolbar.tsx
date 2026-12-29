@@ -7,7 +7,7 @@ import { PanelTitle } from '@/components/shared/panelParts';
 export function FilterToolbar({ resetFilters, totalExcludedCount }: FilterToolbarProps) {
   return (
     <div className="px-4 py-2 min-h-11 border-b flex items-center justify-between gap-2 bg-surface/80 border-line">
-      <PanelTitle icon={FileSpreadsheet} title="ตารางสรุปกระแสเงินสด" />
+      <div className="flex items-center gap-2"><PanelTitle icon={FileSpreadsheet} title="ตารางสรุปกระแสเงินสด" /></div>
       {totalExcludedCount > 0 && (
         <button
           onClick={resetFilters}

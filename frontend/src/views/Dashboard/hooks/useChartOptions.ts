@@ -1,9 +1,5 @@
 import { useMemo } from 'react';
-import {
-  getComboChartOptions,
-  getBarChartOptions,
-  getLineChartOptions,
-} from '@/utils/chartOptions';
+import { getAxisChartOptions } from '@/utils/chartOptions';
 import { formatBaht } from '@/utils/formatters';
 import { useDashboardContext } from '../context/DashboardContext';
 import { isSingleUnitPeriod } from '@/utils/payCycle';
@@ -18,12 +14,10 @@ import { tc } from '@/constants/theme';
 interface SankeyTip { dataset?: { data?: SankeyFlow[] }; dataIndex: number; raw?: SankeyFlow }
 interface TooltipColorContext { tooltipItems: { element?: { options?: { backgroundColor?: string } } }[] }
 interface AxisTip { dataIndex: number; parsed: { y: number | null } }
-type AxisChartOptions = ReturnType<typeof getComboChartOptions> | ReturnType<typeof getLineChartOptions>;
 
 interface ChartOptionsProps {
   chartViewType: string;
   isBreakdown: boolean;
-  isLogScale: boolean;
 }
 
 function formatAllocLine(label: string, amount: number, total: number, isCurrentFlow?: boolean): string {
@@ -80,30 +74,7 @@ function formatSankeyTooltipTitle(tooltipItems: SankeyTip[]): string {
   return `${cleanSankeyNodeName(item.from)} → ${cleanSankeyNodeName(item.to)}`;
 }
 
-interface ResolveBaseChartOptionsParams {
-  isBreakdown: boolean;
-  chartViewType: string;
-  mainChartType?: string;
-  yType: 'logarithmic' | 'linear';
-  autoSkip: boolean;
-}
-
-function resolveBaseChartOptions({ isBreakdown, chartViewType, mainChartType, yType, autoSkip }: ResolveBaseChartOptionsParams): AxisChartOptions {
-  if (isBreakdown) {
-    return chartViewType === 'line'
-      ? getLineChartOptions(yType, autoSkip)
-      : getBarChartOptions(yType, autoSkip);
-  }
-  if (chartViewType === 'line') {
-    return getLineChartOptions(yType, autoSkip);
-  }
-  if (mainChartType === 'combo') {
-    return getComboChartOptions(yType, autoSkip);
-  }
-  return getBarChartOptions(yType, autoSkip);
-}
-
-export function useChartOptions({ chartViewType, isBreakdown, isLogScale }: ChartOptionsProps) {
+export function useChartOptions({ chartViewType, isBreakdown }: ChartOptionsProps) {
   const { analytics, filterPeriod } = useDashboardContext();
   const futureZone = useFutureZone(chartViewType);
 
@@ -159,19 +130,11 @@ export function useChartOptions({ chartViewType, isBreakdown, isLogScale }: Char
       };
     }
     
-    const yType = isLogScale ? 'logarithmic' : 'linear';
-    const isStacked = isBreakdown && chartViewType === 'bar';
-    const baseOptions = resolveBaseChartOptions({
-      isBreakdown,
-      chartViewType,
-      mainChartType: analytics.mainChartType,
-      yType,
-      autoSkip
-    });
+    const isStacked = isBreakdown;
+    const baseOptions = getAxisChartOptions(autoSkip);
 
     const planUnit = futureZone?.unit;
-    // Bars only: a line keeps its shape, and the log scale already tames a spike.
-    const spikeTotals = chartViewType === 'bar' && !isLogScale ? barTotals(analytics.mainChartData?.datasets, isStacked) : [];
+    const spikeTotals = barTotals(analytics.mainChartData?.datasets, isStacked);
     const cap = spikeTotals.length ? resolveSpikeCap(spikeTotals) : null;
     // the Cashflow line shares the axis: never cut it off along with a bar
     const lineMax = Math.max(0, ...((analytics.mainChartData?.datasets ?? []) as ChartSeries[]).filter(ds => ds.type === 'line').flatMap(ds => ds.data ?? []));
@@ -198,7 +161,6 @@ export function useChartOptions({ chartViewType, isBreakdown, isLogScale }: Char
         y: { 
           ...baseOptions.scales?.y, 
           stacked: isStacked,
-          ...(isLogScale && { min: 1 }),
           ...(spikeCap && { max: spikeCap }),
         },
       },
@@ -227,5 +189,5 @@ export function useChartOptions({ chartViewType, isBreakdown, isLogScale }: Char
         },
       },
     };
-  }, [isBreakdown, chartViewType, analytics?.mainChartType, analytics, isLogScale, filterPeriod, futureZone]);
+  }, [isBreakdown, chartViewType, analytics, filterPeriod, futureZone]);
 }

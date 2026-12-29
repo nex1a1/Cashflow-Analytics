@@ -193,6 +193,7 @@ export function calculateForecastingDetails({
   const requiredDailyReduction = dailyLivingRunRate > safeToSpend ? dailyLivingRunRate - safeToSpend : 0;
 
   const forecastingDetails = {
+    spentSoFar: forecastRef.expenseUpToToday,
     currentDay,
     lastDayOfMonth,
     remainingDays,

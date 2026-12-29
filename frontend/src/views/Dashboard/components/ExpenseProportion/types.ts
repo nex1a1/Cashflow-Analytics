@@ -1,9 +1,4 @@
 // src/views/Dashboard/components/ExpenseProportion/types.ts
-
-export type DisplayMode = 'category' | 'allocation' | 'evolution';
-
-export type SortMode = 'amount-desc' | 'amount-asc' | 'order-asc' | 'order-desc';
-
 export interface CategoryItemData {
   id: string;
   name: string;
@@ -15,79 +10,4 @@ export interface CategoryItemData {
   percentage: string | number;
   cashflow_group_id?: string;
   order_index?: number;
-}
-
-export interface AllocationGroupItemData {
-  id: string;
-  name: string;
-  amount: number;
-  icon?: string;
-  color?: string;
-  relativePercentage?: string | number;
-}
-
-export interface AllocationItemData {
-  id: string;
-  name: string;
-  amount: number;
-  planAmount?: number;
-  color: string;
-  icon: string;
-  target: number;
-  percentage: string | number;
-  order_index?: number;
-  groups: AllocationGroupItemData[];
-}
-
-export type ProportionItem = CategoryItemData | AllocationItemData;
-
-export interface CatItemProps {
-  cat: CategoryItemData;
-  idx: number;
-  isHovered: boolean;
-  onHover: (idx: number) => void;
-  /** the biggest category's amount: the row's wash is measured against it */
-  maxAmount: number;
-}
-
-export interface AllocationItemProps {
-  item: AllocationItemData;
-  idx: number;
-  isHovered: boolean;
-  onHover: (idx: number) => void;
-  activeTotal?: number;
-  excludedGroupIds?: string[];
-  onToggleGroup?: (groupId: string) => void;
-}
-
-export interface ExpenseProportionHeaderProps {
-  displayMode: DisplayMode;
-  onChangeMode: (mode: DisplayMode) => void;
-  sortMode: SortMode;
-  onToggleSort: (targetType: 'amount' | 'order') => void;
-  isAllocationMode: boolean;
-  excludedGroupIds: string[];
-  totalReduced: number;
-  onResetExclusions: () => void;
-  showSkeleton?: boolean;
-  itemCount: number;
-  hasNoIncomeData?: boolean;
-  evolutionEligible: boolean;
-  evolutionLabel: string;
-  hasPlan?: boolean;
-  /** income (50/30/20) or expense total (category); omitted for evolution / empty */
-  total?: number;
-  /** sum of plan (future-dated) amounts across the active items */
-  planTotal?: number;
-}
-
-export interface ExpenseProportionGridProps {
-  categoryItems: CategoryItemData[];
-  allocationItems: AllocationItemData[];
-  isAllocationMode: boolean;
-  hoveredIdx: number;
-  onHover: (idx: number) => void;
-  allocationTotal: number;
-  excludedGroupIds: string[];
-  onToggleGroup: (groupId: string) => void;
 }

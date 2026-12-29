@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import CategoryGlyph from '@/components/shared/CategoryGlyph';
 import { getContrastTextColor } from './helpers';
-import { ToolbarToggleSwitch, ToolbarAllocationSelector } from './MainChartToolbarControls';
+import { ToolbarAllocationSelector } from './MainChartToolbarControls';
 import { MainChartCategorySelectorProps, MainChartFilterMenuProps } from './types';
 
 import { tc } from '@/constants/theme';
@@ -141,7 +141,6 @@ export const MainChartFilterMenu = memo(({
   showSkeleton, showCatMenu, setShowCatMenu, filterMenuRef,
   dashboardCategory, setDashboardCategory,
   categories, categoriesWithData,
-  isLogScale, setIsLogScale,
   hideFixedExpenses, setHideFixedExpenses,
   hideWantExpenses, setHideWantExpenses
 }: MainChartFilterMenuProps) => {
@@ -155,7 +154,7 @@ export const MainChartFilterMenu = memo(({
   }, [showCatMenu]);
 
   const isCatFiltered = Array.isArray(dashboardCategory) && !dashboardCategory.includes('ALL');
-  const hasActiveModifiers = isCatFiltered || isLogScale || hideFixedExpenses || hideWantExpenses;
+  const hasActiveModifiers = isCatFiltered || hideFixedExpenses || hideWantExpenses;
 
   return (
     <div className="relative" ref={filterMenuRef}>
@@ -198,22 +197,6 @@ export const MainChartFilterMenu = memo(({
 
           {/* Body */}
           <div className="p-3.5 flex flex-col gap-3">
-            {/* Y-axis scale */}
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-black uppercase text-slate-500">แกน Y แบบลอการิทึม</span>
-              <button
-                disabled={showSkeleton}
-                onClick={() => setIsLogScale(prev => !prev)}
-                title="ใช้สเกลลอการิทึม หมวดยอดน้อยจะไม่จมหายเมื่ออยู่คู่หมวดยอดสูง"
-                className={`flex items-center gap-2 px-2.5 py-1 rounded-none text-[11px] font-bold disabled:opacity-40 ${
-                  isLogScale ? 'bg-emerald-600/20 text-emerald-300' : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                {isLogScale ? 'เปิด' : 'ปิด'}
-                <ToolbarToggleSwitch isActive={isLogScale} activeColor="bg-emerald-500" />
-              </button>
-            </div>
-
             {/* Allocation filter */}
             <div className="flex flex-col gap-1.5">
               <span className="text-[11px] font-black uppercase text-slate-500">แสดงเฉพาะ</span>

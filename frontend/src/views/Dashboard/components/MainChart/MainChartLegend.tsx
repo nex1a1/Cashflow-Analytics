@@ -54,7 +54,7 @@ export const BreakdownLegend = memo(({ categories, categoriesWithData, dashboard
   if (catsWithDataList.length === 0) return null;
 
   return (
-    <div className="flex flex-wrap gap-x-3 gap-y-1.5 pt-3 mt-1 border-t border-line/60 m-stagger">
+    <div className="flex flex-wrap gap-x-3 gap-y-1 pt-1.5 border-t border-line/60 m-stagger">
       {catsWithDataList.map(c => {
         const isActive = activeCats.includes('ALL') || activeCats.includes(c.name) || activeCats.includes(c.id);
         return (
@@ -104,7 +104,7 @@ export const StandardLegend = memo(({ legendDatasets, hiddenDatasets, setHiddenD
   if (legendDatasets.length === 0) return null;
 
   return (
-    <div className="flex flex-wrap gap-x-3 gap-y-1.5 pt-3 mt-1 border-t border-line/60 m-stagger">
+    <div className="flex flex-wrap gap-x-3 gap-y-1 pt-1.5 border-t border-line/60 m-stagger">
       {legendDatasets.map((ds, i) => (
         <StandardLegendItem
           key={ds.label || i}

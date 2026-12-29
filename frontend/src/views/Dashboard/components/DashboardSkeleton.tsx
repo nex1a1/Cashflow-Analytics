@@ -1,6 +1,4 @@
 
-const SKELETON_CARD_KEYS = ['card-income', 'card-expense', 'card-savings', 'card-burn'];
-
 export default function DashboardSkeleton() {
   const shimmer = 'bg-surface-elevated/50 animate-pulse';
   const surface = 'bg-surface-hover';
@@ -8,31 +6,17 @@ export default function DashboardSkeleton() {
 
   return (
     <div role="status" aria-busy="true" aria-label="กำลังโหลดข้อมูล" className="w-full pb-10 flex flex-col gap-4 animate-in fade-in duration-300">
-      {/* Summary Cards Row */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        {SKELETON_CARD_KEYS.map((cardKey) => (
-          <div key={cardKey} className={`h-28 rounded-none border ${border} ${surface} p-4 flex flex-col gap-3`}>
-             <div className={`h-3 w-16 rounded-none ${shimmer}`} />
-             <div className={`h-8 w-24 rounded-none ${shimmer}`} />
-             <div className={`h-3 w-20 rounded-none ${shimmer}`} />
-          </div>
-        ))}
-      </div>
+      {/* What is left + the income / spending bars */}
+      <div className={`h-[170px] w-full border ${border} ${surface} ${shimmer}`} />
 
-      {/* Expense Proportion Row */}
-      <div className={`h-32 w-full rounded-none border ${border} ${surface} p-4 flex items-center gap-4`}>
-         <div className={`h-24 w-24 rounded-full ${shimmer}`} />
-         <div className="flex-1 flex flex-col gap-2">
-            <div className={`h-4 w-1/3 rounded-none ${shimmer}`} />
-            <div className={`h-8 w-full rounded-none ${shimmer}`} />
-         </div>
-      </div>
-
-      {/* Main Chart + Top Transactions Row */}
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-4 items-stretch">
+      {/* Money flow + limits */}
+      <div className="grid grid-cols-[minmax(0,1fr)_440px] gap-4">
         <div className={`h-[400px] rounded-none border ${border} ${surface} ${shimmer}`} />
         <div className={`h-[400px] rounded-none border ${border} ${surface} ${shimmer}`} />
       </div>
+
+      {/* Categories */}
+      <div className={`h-[430px] w-full rounded-none border ${border} ${surface} ${shimmer}`} />
 
       {/* Cashflow Table Skeleton */}
       <div className={`h-[400px] w-full rounded-none border ${border} ${surface} ${shimmer}`} />

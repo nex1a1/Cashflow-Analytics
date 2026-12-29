@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
-import BudgetEnvelopes from '../BudgetEnvelopes';
+import BudgetBurnup from '../BudgetBurnup';
 import '@/test-utils/dom'; // switches React's act environment on
 import type { CashflowGroup, Category, TransactionDisplay } from '@/types';
 
@@ -14,6 +14,8 @@ const h = vi.hoisted(() => ({
 vi.mock('@/views/Dashboard/context/DashboardContext', () => ({ useDashboardContext: () => h.ctx }));
 vi.mock('@/hooks/useBudgets', () => ({ default: () => ({ budgets: h.budgets, setBudget: async () => true }) }));
 vi.mock('@/utils/payCycle', async (orig) => ({ ...(await orig<typeof import('@/utils/payCycle')>()), localTodayIso: () => '2026-10-15' }));
+
+vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
 
 const sat = (baht: number) => baht * 100;
 const groups: CashflowGroup[] = [
@@ -42,7 +44,7 @@ const mount = () => {
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
-  act(() => root!.render(<BudgetEnvelopes />));
+  act(() => root!.render(<BudgetBurnup />));
 };
 const rows = () => [...document.querySelectorAll('li')];
 const row = (name: string) => rows().find(r => r.textContent!.includes(name))!;
@@ -55,7 +57,7 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-describe('BudgetEnvelopes — what is counted', () => {
+describe('BudgetBurnup — what is counted', () => {
   it('spent = expense rows of the group dated up to today; rows dated later are a plan, not spending', () => {
     set({ transactions: [
       tx('a', '2026-10-05', 'c-food', 3_000),
@@ -66,7 +68,8 @@ describe('BudgetEnvelopes — what is counted', () => {
     const t = row('ค่ากิน').textContent!;
     expect(t).toContain('฿3,500 / ฿5,000');
     expect(t).toContain('เหลือ ฿1,500');
-    expect(t).toContain('คาดการณ์อีก ฿700');
+    expect(t).toContain('ในแผนอีก ฿700');
+    expect(t).toContain('ใช้ได้อีกวันละ ฿50'); // (1,500 − 700) over the 16 days after today
   });
 
   it('ignores savings / income rows, rows without a category and other months', () => {
@@ -88,8 +91,8 @@ describe('BudgetEnvelopes — what is counted', () => {
       // July has nothing: still one of the three months averaged
     ] });
     mount();
-    expect(row('ค่ากิน').textContent).toContain('เฉลี่ย ฿2,000');
-    expect(document.body.textContent).toContain('เฉลี่ย 3 เดือน');
+    expect(row('ค่ากิน').textContent).toContain('ปกติใช้ ฿2,000/เดือน');
+    expect(row('ค่ากิน').querySelector('[title="เฉลี่ยของ 3 เดือนก่อนหน้า"]')).not.toBeNull();
   });
 
   it('in cycle mode the unit is "รอบ" and the cycle (25th–24th) decides what is in it', () => {
@@ -103,9 +106,9 @@ describe('BudgetEnvelopes — what is counted', () => {
   });
 });
 
-describe('BudgetEnvelopes — colour steps', () => {
+describe('BudgetBurnup — colour steps', () => {
   const level = (name: string) => {
-    return row(name).querySelector('.font-black')!.className; // the left / over figure
+    return row(name).querySelector('[data-left]')!.className; // the left / over figure
   };
   const used = (amount: number, id = 'c-fun') => { set({ transactions: [tx('x', '2026-10-05', id, amount)] }); mount(); };
 
@@ -117,12 +120,12 @@ describe('BudgetEnvelopes — colour steps', () => {
 
 });
 
-describe('BudgetEnvelopes — loading', () => {
+describe('BudgetBurnup — loading', () => {
   it('shows shimmer instead of numbers while the new period loads (the rows still belong to the old one)', () => {
     set({ showSkeleton: true, transactions: [tx('a', '2026-10-05', 'c-food', 3_000)] });
     mount();
     expect(document.body.textContent).not.toContain('฿3,000');
-    expect(document.querySelectorAll('.animate-pulse').length).toBe(4); // bar + figures for two rows
+    expect(document.querySelectorAll('.animate-pulse').length).toBe(2);
     expect(rows()).toHaveLength(2);
   });
 });

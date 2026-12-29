@@ -15,7 +15,6 @@ export default function DashboardTab({ showPortfolio, isLoading }: { showPortfol
     hideWantExpenses, setHideWantExpenses,
     dashboardCategory, setDashboardCategory,
     chartGroupBy, setChartGroupBy,
-    topXLimit, setTopXLimit,
   } = useAppUI();
 
   const analytics = useAnalytics({
@@ -51,8 +50,6 @@ export default function DashboardTab({ showPortfolio, isLoading }: { showPortfol
       setDashboardCategory={setDashboardCategory}
       chartGroupBy={chartGroupBy}
       setChartGroupBy={setChartGroupBy}
-      topXLimit={topXLimit}
-      setTopXLimit={setTopXLimit}
       categories={categories}
       showPortfolio={showPortfolio}
       isLoading={isLoading}

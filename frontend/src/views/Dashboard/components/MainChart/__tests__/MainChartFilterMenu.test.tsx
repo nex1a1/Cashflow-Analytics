@@ -19,13 +19,12 @@ const withData = new Set(['ค่าเช่า', 'ค่ากิน', 'บั
 
 
 interface HarnessProps {
-  open?: boolean; category?: string | string[]; log?: boolean; hideFixed?: boolean; hideWant?: boolean;
+  open?: boolean; category?: string | string[]; hideFixed?: boolean; hideWant?: boolean;
   showSkeleton?: boolean; cats?: Category[]; data?: Set<string>;
 }
-function Harness({ open = true, category = ['ALL'], log = false, hideFixed = false, hideWant = false, showSkeleton = false, cats = categories, data = withData }: HarnessProps) {
+function Harness({ open = true, category = ['ALL'], hideFixed = false, hideWant = false, showSkeleton = false, cats = categories, data = withData }: HarnessProps) {
   const [isOpen, setOpen] = useState(open);
   const [cat, setCat] = useState<string | string[]>(category);
-  const [isLog, setLog] = useState(log);
   const [hf, setHf] = useState(hideFixed);
   const [hw, setHw] = useState(hideWant);
   const ref = useRef<HTMLDivElement>(null);
@@ -34,7 +33,6 @@ function Harness({ open = true, category = ['ALL'], log = false, hideFixed = fal
       showSkeleton={showSkeleton} showCatMenu={isOpen} setShowCatMenu={setOpen} filterMenuRef={ref}
       dashboardCategory={cat} setDashboardCategory={setCat}
       categories={cats} categoriesWithData={data}
-      isLogScale={isLog} setIsLogScale={setLog}
       hideFixedExpenses={hf} setHideFixedExpenses={setHf}
       hideWantExpenses={hw} setHideWantExpenses={setHw}
     />

@@ -1,230 +1,135 @@
 // src/views/Dashboard/components/ExpenseProportion/index.tsx
-import { useMemo, useState, useCallback } from 'react';
-import { Inbox, TrendingUp } from 'lucide-react';
-import { useDashboardContext } from '../../context/DashboardContext';
-import {
-  DisplayMode,
-  SortMode,
-  AllocationItemData,
-  ProportionItem,
-  CategoryItemData,
-} from './types';
-import {
-  calculateSimulatedAllocation,
-  sortProportionItems,
-  planOf,
-} from './proportionHelpers';
-import { ExpenseProportionHeader } from './ExpenseProportionHeader';
-import { ExpenseProportionGrid } from './ExpenseProportionGrid';
-import { AllocationEvolutionChart } from './AllocationEvolutionChart';
-import { monthKeyOf } from '@/utils/payCycle';
+import { useCallback, useMemo, useState } from 'react';
+import { Inbox, RotateCcw, ShoppingBasket } from 'lucide-react';
+import { PanelTitle } from '@/components/shared/panelParts';
+import { PlanKey } from '@/components/shared/PlanKey';
 import useToday from '@/hooks/useToday';
-import type { AllocationEvolutionData } from '@/utils/allocationEvolutionHelpers';
+import { readable } from '@/constants/theme';
+import { formatBaht } from '@/utils/formatters';
+import { isSingleUnitPeriod } from '@/utils/payCycle';
+import { useDashboardContext } from '../../context/DashboardContext';
+import { ChartFilterBadge } from '../ChartFilterBadge';
+import { planHatch, Shimmer } from '../SummaryCards/helpers';
+import TopTransactions from '../TopTransactions';
+import { CategoryRow } from './CategoryRow';
+import { planOf, stripOrder, usualByCategory, whatIfWithout } from './proportionHelpers';
+import type { CategoryItemData } from './types';
 
-function ExpenseProportionEmpty() {
+/** The whole of the spending as one bar, groups side by side. The rows below carry the numbers, so it is hidden from screen readers. */
+const Strip = ({ items, focusId, onHover, onSelect }: {
+  items: CategoryItemData[]; focusId: string | null; onHover: (id: string | null) => void; onSelect: (id: string) => void;
+}) => {
+  const total = items.reduce((sum, c) => sum + c.amount, 0);
+  if (total <= 0) return null;
   return (
-    <div className="flex flex-col w-full h-full items-center justify-center text-center text-ink-body p-10">
-      <Inbox className="w-10 h-10 mb-2 opacity-20" />
-      <p className="text-sm font-bold uppercase">ไม่มีข้อมูลรายจ่าย</p>
-      <p className="text-[11px] font-medium normal-case tracking-normal mt-1">
-        ลองเปลี่ยนเดือน หรือเพิ่มรายการรายจ่ายใหม่
-      </p>
-    </div>
-  );
-}
-
-function AllocationEvolutionEmpty() {
-  return (
-    <div className="flex flex-col w-full h-full items-center justify-center text-center text-ink-body p-10">
-      <TrendingUp className="w-10 h-10 mb-2 opacity-20" />
-      <p className="text-sm font-bold uppercase">ยังไม่มีข้อมูลย้อนหลังพอ</p>
-      <p className="text-[11px] font-medium normal-case tracking-normal mt-1">
-        บันทึกรายการต่อเนื่องอย่างน้อย 2 เดือนเพื่อดูแนวโน้ม 50/30/20
-      </p>
-    </div>
-  );
-}
-
-const SKELETON_KEYS = Array.from({ length: 12 }, (_, i) => `prop-skel-${i}`);
-
-/** Same shape as the category view: the strip, then rows in four columns. */
-function ExpenseProportionSkeleton() {
-  return (
-    <div className="flex flex-col gap-3 p-3 animate-pulse">
-      <div className="h-3 bg-surface-elevated" />
-      <div className="grid grid-cols-4 gap-px bg-line">
-        {SKELETON_KEYS.map((key) => (
-          <div key={key} className="h-8 px-2.5 flex items-center gap-2 bg-surface">
-            <div className="h-2 flex-1 max-w-24 bg-surface-elevated" />
-            <div className="h-2 w-10 ml-auto bg-surface-elevated" />
+    <div className="flex h-5 gap-px" aria-hidden="true" onMouseLeave={() => onHover(null)}>
+      {stripOrder(items).map((cat) => {
+        const plan = planOf(cat);
+        return (
+          <div
+            key={cat.id || cat.name}
+            onMouseEnter={() => onHover(cat.id)}
+            onClick={() => onSelect(cat.id)}
+            title={`${cat.name} · ${formatBaht(cat.amount)} (${cat.percentage}%)`}
+            className={`h-full min-w-0 flex cursor-pointer transition-opacity duration-150 ${focusId && focusId !== cat.id ? 'opacity-30' : ''}`}
+            style={{ width: `${(cat.amount / total) * 100}%` }}
+          >
+            <div className="h-full flex-1" style={{ backgroundColor: cat.color }} />
+            {plan > 0 && <div className="h-full shrink-0" style={{ width: `${(plan / cat.amount) * 100}%`, ...planHatch(readable(cat.color)) }} />}
           </div>
-        ))}
-      </div>
+        );
+      })}
     </div>
   );
-}
+};
 
-/**
- * ExpenseProportion - Financial expenditure proportions dashboard component.
- */
+/** Where the spending went, by category, with the biggest rows of the picked category (or of all) beside it. */
 export function ExpenseProportion() {
-  const { analytics, showSkeleton, filterPeriod } = useDashboardContext();
+  const { analytics, transactions, showSkeleton, filterPeriod, hideFixedExpenses, hideWantExpenses } = useDashboardContext();
   const today = useToday();
-  const [displayMode, setDisplayMode] = useState<DisplayMode>('category');
-  const [sortMode, setSortMode] = useState<SortMode>('amount-desc');
-  const [hoveredIdx, setHoveredIdx] = useState<number>(-1);
-  const [excludedGroupIds, setExcludedGroupIds] = useState<string[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [excludedIds, setExcludedIds] = useState<string[]>([]);
 
-  const {
-    sortedCats = [] as CategoryItemData[],
-    chartTotal = 0,
-    totalExpense = 0,
-    sortedAllocation = [] as AllocationItemData[],
-    totalIncome = 0,
-    netCashflow = 0,
-    allocationEvolution,
-  } = analytics as Omit<typeof analytics, 'sortedCats' | 'sortedAllocation'> & { sortedCats?: CategoryItemData[]; sortedAllocation?: AllocationItemData[] };
+  const { sortedCats, chartTotal = 0, totalIncome = 0, netCashflow = 0 } = analytics as Omit<typeof analytics, 'sortedCats'> & { sortedCats?: CategoryItemData[] };
+  const items = useMemo(() => [...(sortedCats ?? [])].sort((a, b) => b.amount - a.amount), [sortedCats]);
+  const planTotal = items.reduce((sum, i) => sum + planOf(i), 0);
 
-  const evolutionData = (allocationEvolution as AllocationEvolutionData | undefined) || { eligible: false, hasData: false, months: [], label: '' };
-
-  // Fall back to Category if the period filter changed underneath an active
-  // Evolution selection and it's no longer eligible (e.g. switched to a
-  // single month) — mirrors SummaryStrategic's effectiveTab pattern.
-  const effectiveDisplayMode: DisplayMode = (displayMode === 'evolution' && !evolutionData.eligible) ? 'category' : displayMode;
-  const isAllocationMode = effectiveDisplayMode === 'allocation';
-  const isEvolutionMode = effectiveDisplayMode === 'evolution';
-
-  const toggleGroupExclusion = useCallback((groupId: string) => {
-    setExcludedGroupIds(prev => 
-      prev.includes(groupId) ? prev.filter(id => id !== groupId) : [...prev, groupId]
-    );
-  }, []);
-
-  const resetExclusions = useCallback(() => {
-    setExcludedGroupIds([]);
-  }, []);
-  
-  const changeDisplayMode = useCallback((mode: DisplayMode) => {
-    setDisplayMode(mode);
-    setHoveredIdx(-1);
-    setExcludedGroupIds([]);
-  }, []);
-
-  const { simulatedAllocation, totalReduced } = useMemo(() => {
-    return calculateSimulatedAllocation(
-      isAllocationMode, excludedGroupIds, sortedAllocation, totalIncome, totalExpense, netCashflow
-    );
-  }, [isAllocationMode, excludedGroupIds, sortedAllocation, totalIncome, totalExpense, netCashflow]);
-
-  const rawItems = useMemo(() => {
-    if (isAllocationMode) return simulatedAllocation;
-    return sortedCats;
-  }, [isAllocationMode, simulatedAllocation, sortedCats]);
-
-  const handleSortToggle = useCallback((targetType: 'amount' | 'order') => {
-    setSortMode(prev => {
-      if (targetType === 'amount') {
-        return prev === 'amount-desc' ? 'amount-asc' : 'amount-desc';
-      }
-      return prev === 'order-asc' ? 'order-desc' : 'order-asc';
-    });
-  }, []);
-
-  const activeItems = useMemo(() => {
-    return sortProportionItems<ProportionItem>(rawItems, sortMode, isAllocationMode);
-  }, [rawItems, sortMode, isAllocationMode]);
-
-  // Sorted independently of the active mode, since the Grid always mounts both
-  // modes' cells (stacked in the same CSS grid cell) to keep their heights in sync.
-  const categoryActiveItems = useMemo(() => {
-    return sortProportionItems(sortedCats, sortMode, false);
-  }, [sortedCats, sortMode]);
-
-  // money dated after today (entered ahead): drawn hatched in the cells, summed in the header
-  const planTotal = useMemo(() => activeItems.reduce((sum, i) => sum + planOf(i), 0), [activeItems]);
-
-  const allocationTotal = useMemo(() => {
-    return totalIncome || (totalExpense + Math.max(0, netCashflow || 0));
-  }, [totalExpense, totalIncome, netCashflow]);
-
-  const activeTotal = isAllocationMode ? allocationTotal : chartTotal;
-
-  const itemCount = isEvolutionMode
-    ? evolutionData.months.filter(m => m.total > 0).length
-    : activeItems.length;
-
-  const cardClass = "rounded-none border flex flex-col w-full bg-canvas border-line relative overflow-visible z-10";
-  const isEmpty = !isEvolutionMode && itemCount === 0 && !showSkeleton;
-  const hasNoIncomeData = isAllocationMode && totalIncome <= 0;
-
-  const categoryAllocationBody = isEmpty ? (
-    <ExpenseProportionEmpty />
-  ) : (
-    <div className="flex flex-row items-stretch h-full">
-      <ExpenseProportionGrid
-        categoryItems={categoryActiveItems}
-        allocationItems={simulatedAllocation}
-        isAllocationMode={isAllocationMode}
-        hoveredIdx={hoveredIdx}
-        onHover={setHoveredIdx}
-        allocationTotal={allocationTotal}
-        excludedGroupIds={excludedGroupIds}
-        onToggleGroup={toggleGroupExclusion}
-      />
-    </div>
+  // Only one month / cycle has the 3 before it loaded; a NEED / WANT filter would compare a part with the whole.
+  const comparable = isSingleUnitPeriod(filterPeriod) && !showSkeleton && !hideFixedExpenses && !hideWantExpenses;
+  const usual = useMemo(
+    () => (comparable ? usualByCategory(transactions ?? [], items.map((c) => c.id), filterPeriod, today) : new Map<string, number>()),
+    [comparable, transactions, items, filterPeriod, today],
   );
+  // A year brings ~30 categories: a third column keeps the panel about one screen tall.
+  const columns = items.length > 16 ? 3 : 2;
+  const listRows = Math.ceil(items.length / columns);
+  const scale = Math.max(1, ...items.map((c) => Math.max(c.amount, usual.get(c.id) ?? 0)));
 
-  const evolutionBody = evolutionData.hasData ? (
-    <AllocationEvolutionChart months={evolutionData.months} currentKey={monthKeyOf(today, filterPeriod)} />
-  ) : (
-    <AllocationEvolutionEmpty />
-  );
+  const select = useCallback((id: string) => setSelectedId((prev) => (prev === id ? null : id)), []);
+  const exclude = useCallback((id: string) => setExcludedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id])), []);
+
+  // A chart filter can take a picked category off the list.
+  const selected = items.find((c) => c.id === selectedId);
+  const excluded = excludedIds.filter((id) => items.some((c) => c.id === id));
+  const whatIf = whatIfWithout(items, excluded, totalIncome, netCashflow);
 
   return (
-    <div className={cardClass}>
-      <ExpenseProportionHeader
-        displayMode={effectiveDisplayMode}
-        onChangeMode={changeDisplayMode}
-        sortMode={sortMode}
-        onToggleSort={handleSortToggle}
-        isAllocationMode={isAllocationMode}
-        excludedGroupIds={excludedGroupIds}
-        totalReduced={totalReduced}
-        onResetExclusions={resetExclusions}
-        showSkeleton={showSkeleton}
-        itemCount={itemCount}
-        hasNoIncomeData={hasNoIncomeData}
-        evolutionEligible={evolutionData.eligible}
-        evolutionLabel={evolutionData.label}
-        hasPlan={planTotal > 0 && !isEvolutionMode}
-        total={isEvolutionMode || isEmpty ? undefined : activeTotal}
-        planTotal={planTotal}
-      />
-
-      {showSkeleton ? (
-        <ExpenseProportionSkeleton />
-      ) : evolutionData.eligible ? (
-        // Both bodies mount at once, stacked in the same CSS grid cell
-        // ([grid-area:1/1]) like ExpenseProportionGrid's own Category/
-        // Allocation stack, so Evolution's height always matches whichever
-        // of the two is taller instead of resizing the card on switch.
-        <div className="grid flex-1">
-          <div
-            className={`[grid-area:1/1] ${isEvolutionMode ? 'invisible pointer-events-none' : ''}`}
-            aria-hidden={isEvolutionMode}
-          >
-            {categoryAllocationBody}
-          </div>
-          <div
-            className={`[grid-area:1/1] ${isEvolutionMode ? '' : 'invisible pointer-events-none'}`}
-            aria-hidden={!isEvolutionMode}
-          >
-            {evolutionBody}
-          </div>
+    <section aria-label="จ่ายกับอะไรบ้าง" className="grid gap-px border border-line bg-line" style={{ gridTemplateColumns: `minmax(0, ${columns === 3 ? 2.2 : 1.65}fr) minmax(0, 1fr)` }}>
+      <div className="flex flex-col min-w-0 bg-canvas">
+        <div className="px-4 py-1 min-h-[42px] border-b border-line bg-surface/80 flex items-center justify-between flex-wrap gap-x-4 gap-y-1.5">
+          <div className="flex items-center gap-2"><PanelTitle icon={ShoppingBasket} title="จ่ายกับอะไรบ้าง" /><ChartFilterBadge /></div>
+          {!showSkeleton && items.length > 0 && (
+            <div className="flex items-center gap-3 text-[11px] text-ink-muted tabular-nums">
+              <span>{items.length} หมวด</span>
+              {planTotal > 0 && <PlanKey />}
+              <span>รวม <span className="text-sm font-bold text-ink-display">{formatBaht(chartTotal)}</span></span>
+            </div>
+          )}
         </div>
-      ) : (
-        categoryAllocationBody
-      )}
-    </div>
+        {showSkeleton ? <Shimmer className="flex-1 min-h-[240px] m-3" /> : items.length === 0 ? (
+          <div className="flex-1 flex flex-col items-center justify-center gap-2 p-6 text-center text-ink-body">
+            <Inbox className="w-10 h-10 text-ink-muted" />
+            <p className="text-sm font-bold">ไม่มีข้อมูลรายจ่าย</p>
+            <p className="text-xs">ลองเปลี่ยนเดือน หรือเพิ่มรายการรายจ่ายใหม่</p>
+          </div>
+        ) : (
+          <>
+            <div className="px-4 py-3"><Strip items={items.filter((c) => !excluded.includes(c.id))} focusId={hoveredId ?? selected?.id ?? null} onHover={setHoveredId} onSelect={select} /></div>
+            <ul
+              className="flex-1 grid grid-flow-col gap-x-px bg-line border-t border-line"
+              style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${listRows}, minmax(2.875rem, 1fr))` }}
+            >
+              {items.map((cat) => (
+                <CategoryRow
+                  key={cat.id || cat.name} cat={cat} scale={scale} usual={usual.get(cat.id)}
+                  selected={selected?.id === cat.id} excluded={excluded.includes(cat.id)} dimmed={Boolean(selected && selected.id !== cat.id)}
+                  onSelect={select} onExclude={exclude} onHover={setHoveredId}
+                />
+              ))}
+              {Array.from({ length: listRows * columns - items.length }, (_, i) => <li key={`blank-${i}`} aria-hidden="true" className="bg-canvas" />)}
+            </ul>
+            <div className="px-4 py-1.5 min-h-9 flex items-center gap-3 border-t border-line text-xs text-ink-body tabular-nums" aria-live="polite">
+              {excluded.length > 0 ? (
+                <>
+                  <span>
+                    ถ้าตัด {excluded.length} หมวด ประหยัด <span className="font-bold text-ink-display">{formatBaht(whatIf.saved)}</span> · เงินเหลือเป็น{' '}
+                    <span className="font-bold text-ink-display">{formatBaht(whatIf.left)}</span>{whatIf.leftPct !== null && ` (${whatIf.leftPct.toFixed(1)}%)`}
+                  </span>
+                  <button type="button" onClick={() => setExcludedIds([])} className="ml-auto flex items-center gap-1 text-ink-body hover:text-ink-display">
+                    <RotateCcw className="w-3 h-3" /> คืนค่า
+                  </button>
+                </>
+              ) : (
+                <span className="text-[11px] text-ink-muted">
+                  {usual.size > 0 && 'ขีดขาว = ยอดปกติ (เฉลี่ยก่อนหน้านี้) · ลูกศร = เกินปกติเท่าไร · '}คลิกหมวดเพื่อดูรายการข้างใน · รูปตา = ลองตัดหมวดออก
+                </span>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+      <TopTransactions category={selected} onClearCategory={() => setSelectedId(null)} />
+    </section>
   );
 }

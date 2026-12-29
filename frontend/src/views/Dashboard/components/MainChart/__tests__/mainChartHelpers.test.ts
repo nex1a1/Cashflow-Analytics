@@ -1,30 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { getAvailableChartViews, getMainChartTitle, getContrastTextColor, updateActiveCategories, getDatasetIndicatorStyle } from '../helpers';
+import { getMainChartTitle, getContrastTextColor, updateActiveCategories, getDatasetIndicatorStyle } from '../helpers';
 import { tc } from '@/constants/theme';
 
 describe('MainChart helpers', () => {
-  describe('getAvailableChartViews', () => {
-    it('returns all 4 views with multiples marked disabled when isSingleMonth is true (default)', () => {
-      const views = getAvailableChartViews(true);
-      expect(views.map(v => v.id)).toEqual(['line', 'bar', 'sankey', 'multiples']);
-      const multiplesView = views.find(v => v.id === 'multiples');
-      expect(multiplesView?.label).toBe('Sparkline');
-      expect(multiplesView?.disabled).toBe(true);
-      expect(multiplesView?.title).toBe('ต้องเลือกช่วงเวลามากกว่า 1 เดือน เพื่อดู Sparkline');
-    });
-
-    it('returns all 4 views with multiples enabled when isSingleMonth is false (> 1 month selected)', () => {
-      const views = getAvailableChartViews(false);
-      expect(views.map(v => v.id)).toEqual(['line', 'bar', 'sankey', 'multiples']);
-      const multiplesView = views.find(v => v.id === 'multiples');
-      expect(multiplesView?.label).toBe('Sparkline');
-      expect(multiplesView?.disabled).toBe(false);
-    });
-  });
-
   describe('getMainChartTitle', () => {
     it('returns correct titles for various view modes', () => {
-      expect(getMainChartTitle('sankey')).toBe('โครงสร้างกระแสเงินสด');
       expect(getMainChartTitle('multiples')).toBe('เทรนด์รายหมวด');
       expect(getMainChartTitle('bar', 'combo', false)).toBe('วิเคราะห์กระแสเงินสด');
       expect(getMainChartTitle('bar', 'combo', true)).toBe('แจกแจงรายจ่ายตามหมวดหมู่');
@@ -34,17 +14,9 @@ describe('MainChart helpers', () => {
   describe('getMainChartTitle — the remaining views', () => {
     it('names each series type, and a breakdown beats the series type', () => {
       expect(getMainChartTitle('bar', 'daily-expense', false)).toBe('รายจ่ายรายวัน');
-      expect(getMainChartTitle('line', 'bar', false)).toBe('เทรนด์เปรียบเทียบ');
-      expect(getMainChartTitle('line', undefined, false)).toBe('เปรียบเทียบรายจ่ายตามหมวดหมู่');
-      expect(getMainChartTitle('line', 'daily-expense', true)).toBe('แจกแจงรายจ่ายตามหมวดหมู่');
-    });
-  });
-
-  describe('getAvailableChartViews — the other views are never disabled', () => {
-    it('only Sparkline depends on the period', () => {
-      for (const single of [true, false]) {
-        expect(getAvailableChartViews(single).filter(v => v.id !== 'multiples').every(v => v.disabled === false && !v.title)).toBe(true);
-      }
+      expect(getMainChartTitle('bar', 'bar', false)).toBe('เทรนด์เปรียบเทียบ');
+      expect(getMainChartTitle('bar', undefined, false)).toBe('เปรียบเทียบรายจ่ายตามหมวดหมู่');
+      expect(getMainChartTitle('bar', 'daily-expense', true)).toBe('แจกแจงรายจ่ายตามหมวดหมู่');
     });
   });
 
