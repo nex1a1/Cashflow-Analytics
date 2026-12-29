@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { THAI_MONTHS } from '../thaiMonths';
-import { resolveDefaultDayTypeId, DAY_OF_WEEK_LABELS } from '@/utils/dayTypes';
+import { dayTypeOfDate, resolveDefaultDayTypeId, DAY_OF_WEEK_LABELS } from '@/utils/dayTypes';
 import { DayType } from '@/types';
 
 describe('dayTypes', () => {
@@ -36,6 +36,14 @@ describe('dayTypes', () => {
     ];
     const result = resolveDefaultDayTypeId(configWithoutNames, true);
     expect(result).toBe('custom-2');
+  });
+
+  it('unmarked days follow the name code even after day types are re-ordered; a marked day keeps its type', () => {
+    const reordered = [mockDayTypeConfig[1], mockDayTypeConfig[0], mockDayTypeConfig[2]];
+    // Mon, Sat, then a Monday marked as sick leave
+    expect(dayTypeOfDate('2026-10-05', {}, reordered)).toBe('dt-work');
+    expect(dayTypeOfDate('2026-10-10', {}, reordered)).toBe('dt-holiday');
+    expect(dayTypeOfDate('2026-10-05', { '2026-10-05': 'dt-sick' }, reordered)).toBe('dt-sick');
   });
 
   it('provides all 12 Thai months', () => {

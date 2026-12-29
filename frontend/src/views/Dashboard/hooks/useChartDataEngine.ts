@@ -96,15 +96,9 @@ export function useChartDataEngine({ chartViewType, isBreakdown, sankeyData, hid
 
     if (isBreakdown) {
       const activeCats = Array.isArray(dashboardCategory) ? dashboardCategory : [dashboardCategory];
-      let catsToRender = activeCats.includes('ALL')
+      const catsToRender = activeCats.includes('ALL')
         ? categories.filter(c => c.type === 'expense' && categoriesWithData.has(c.name))
         : categories.filter(c => (activeCats.includes(c.name) || activeCats.includes(c.id)) && categoriesWithData.has(c.name));
-
-      if (hideFixedExpenses) {
-        catsToRender = catsToRender.filter(c => c.allocation_type !== 'need');
-      } else if (hideWantExpenses) {
-        catsToRender = catsToRender.filter(c => c.allocation_type === 'need');
-      }
 
       const datasets = catsToRender.map(catObj => {
         const catName = catObj.name;
@@ -132,7 +126,10 @@ export function useChartDataEngine({ chartViewType, isBreakdown, sankeyData, hid
         };
       });
 
-      return { labels: xLabels, datasets };
+      // The maps are already NEED / WANT filtered row by row; a category's own default says nothing about its rows.
+      // With a filter on, only drop the categories it left empty.
+      const isAllocFiltered = hideFixedExpenses || hideWantExpenses;
+      return { labels: xLabels, datasets: isAllocFiltered ? datasets.filter(ds => ds.data.some(v => v !== 0)) : datasets };
     }
 
     const processedDatasets = analytics.mainChartData.datasets.map(ds =>

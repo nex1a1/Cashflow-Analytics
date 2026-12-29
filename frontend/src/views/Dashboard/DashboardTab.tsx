@@ -8,7 +8,7 @@ import { effectiveChartGroupBy } from '@/utils/chartGrouping';
 import DashboardView from './index';
 
 export default function DashboardTab({ showPortfolio, isLoading }: { showPortfolio: boolean; isLoading: boolean }) {
-  const { transactions, categories, cashflowGroups, dayTypes, dayTypeConfig, summaryData, dbStatus, refreshData } = useAppData();
+  const { transactions, categories, cashflowGroups, summaryData, dbStatus, refreshData } = useAppData();
   const { filterPeriod, getFilterLabel } = useAppFilter();
   const {
     hideFixedExpenses, setHideFixedExpenses,
@@ -27,8 +27,6 @@ export default function DashboardTab({ showPortfolio, isLoading }: { showPortfol
     hideWantExpenses,
     dashboardCategory,
     chartGroupBy: effectiveChartGroupBy(chartGroupBy, filterPeriod),
-    dayTypes,
-    dayTypeConfig,
     summaryData,
   });
 
@@ -56,8 +54,6 @@ export default function DashboardTab({ showPortfolio, isLoading }: { showPortfol
       topXLimit={topXLimit}
       setTopXLimit={setTopXLimit}
       categories={categories}
-      dayTypeConfig={dayTypeConfig}
-      dayTypes={dayTypes}
       showPortfolio={showPortfolio}
       isLoading={isLoading}
       loadFailed={Boolean(dbStatus?.startsWith('Offline'))}

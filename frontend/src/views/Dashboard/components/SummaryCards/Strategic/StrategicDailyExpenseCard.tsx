@@ -1,6 +1,8 @@
 import { memo } from 'react';
-import { TrendingDown, Briefcase, Palmtree } from 'lucide-react';
-import { formatBaht } from '@/utils/formatters';
+import { TrendingDown, Briefcase, Palmtree, CalendarOff, Coins } from 'lucide-react';
+import { formatBaht, formatBahtShort, formatThaiDayMonth, THAI_DAY_CONFIG } from '@/utils/formatters';
+import { parseDateStrToObj } from '@/utils/dateHelpers';
+import { SMALL_SPEND_MAX, type HabitPulse } from '@/utils/analytics';
 import { Shimmer } from '../helpers';
 import { StrategicCardShell } from './StrategicCardShell';
 
@@ -17,13 +19,44 @@ interface DailyExpenseCardProps {
   elapsedDays: number;
   /** The period has not started: the average is over planned rows. */
   notStarted?: boolean;
+  /** No-spend days and small spends; left out when no day of the period has passed. */
+  habitPulse?: HabitPulse;
   showSkeleton?: boolean;
 }
+
+/** The two habits of the days so far: days with nothing spent (or the cheapest day), and what the small purchases add up to. */
+const HabitRows = ({ pulse }: { pulse: HabitPulse }) => {
+  const smallPct = pulse.habitTotal > 0 ? Math.round((pulse.smallAmount / pulse.habitTotal) * 100) : 0;
+  const lowest = pulse.noSpendDays === 0 ? pulse.lowestDay : null;
+  return (
+    <div className="flex flex-col gap-2 text-[11px] text-ink-muted leading-tight tabular-nums" aria-label="นิสัยการใช้เงินรายวัน">
+      <div className="flex items-center gap-1.5" title="ไม่นับบิล (ค่าที่พัก บริการรายเดือน) และการลงทุน">
+        <CalendarOff size={13} className="shrink-0" />
+        {lowest ? (
+          <>
+            <span>วันที่ใช้น้อยสุด <span className="text-ink-soft font-semibold">{formatBaht(lowest.amount)}</span></span>
+            <span className="ml-auto text-right">{THAI_DAY_CONFIG[parseDateStrToObj(lowest.date).getDay()].label} {formatThaiDayMonth(lowest.date)}</span>
+          </>
+        ) : (
+          <>
+            <span>วันไม่ใช้เงิน <span className="text-ink-soft font-semibold">{pulse.noSpendDays} วัน</span></span>
+            <span className="ml-auto text-right">ติดกันนานสุด {pulse.longestNoSpendRun} วัน</span>
+          </>
+        )}
+      </div>
+      <div className="flex items-center gap-1.5" title={`รวมรายการรายจ่ายรายวันที่ไม่เกิน ${formatBahtShort(SMALL_SPEND_MAX)} ต่อรายการ ไม่นับบิล`}>
+        <Coins size={13} className="shrink-0" />
+        <span>ยอดเล็ก ≤{formatBahtShort(SMALL_SPEND_MAX)} <span className="text-ink-soft font-semibold">{formatBaht(pulse.smallAmount)}</span></span>
+        <span className="ml-auto text-right">{pulse.smallCount} รายการ · {smallPct}%</span>
+      </div>
+    </div>
+  );
+};
 
 /**
  * How spending moves through the week. Rent is a fixed lump that says nothing about the days,
  * so the headline and the work / day-off split leave it out; the rent-inclusive figure stays as a quiet line.
- * The total and the NEED / WANT split live elsewhere (Vitals, verdict row).
+ * Below it, the habits behind the average. The total and the income side live in Vitals.
  */
 export const StrategicDailyExpenseCard = memo(({
   dailyAvg,
@@ -33,6 +66,7 @@ export const StrategicDailyExpenseCard = memo(({
   hasRent,
   elapsedDays,
   notStarted = false,
+  habitPulse,
   showSkeleton
 }: DailyExpenseCardProps) => {
   const diff = dailyHolidayAvg - dailyWorkdayAvg;
@@ -86,6 +120,7 @@ export const StrategicDailyExpenseCard = memo(({
               <span className="ml-auto text-ink-soft font-semibold tabular-nums">{formatBaht(dailyHolidayAvg)}</span>
             </div>
           </div>
+          {habitPulse && habitPulse.pastDays > 0 && <HabitRows pulse={habitPulse} />}
         </div>
       )}
     </StrategicCardShell>

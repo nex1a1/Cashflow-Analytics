@@ -20,14 +20,6 @@ export function applyBackendMonthlyCashflow(cashflowMap: CashflowMap, summaryDat
   });
 }
 
-/** Top of the spend heat scale: the 90th-percentile day, so one huge day does not wash out the rest. */
-export function calculateGlobalMaxThreshold(globalDailySum: Record<string, number>) {
-  const globalValues = Object.values(globalDailySum).filter(v => v > 0).sort((a, b) => a - b);
-  if (globalValues.length === 0) return 100;
-  const p90Index = Math.floor(globalValues.length * 0.9);
-  return globalValues[p90Index] || globalValues[globalValues.length - 1];
-}
-
 export function calculateSavingsMetrics(totals: Totals, uniqueMonthsSet: Set<string>) {
   const actualSavings = totals.income - totals.expense;
   const numMonths = uniqueMonthsSet.size || 1;

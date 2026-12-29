@@ -190,12 +190,12 @@ describe('useChartDataEngine — breakdown by category', () => {
     expect(labelsOf(bd({ dashboardCategory: ['ไม่เคยใช้'] }))).toEqual([]);
   });
 
-  it('"only WANT" (NEED hidden) keeps everything that is not NEED', () => {
-    expect(labelsOf(bd({ hideFixedExpenses: true, transactions: [tx('a', '2026-10-01', 'c-food', 50), tx('b', '2026-10-02', 'c-fun', 300), tx('c', '2026-10-02', 'c-misc', 5)] }))).toEqual(['บันเทิง', 'จิปาถะ']);
-  });
-
-  it('"only NEED" (WANT hidden) keeps just the NEED categories', () => {
-    expect(labelsOf(bd({ hideWantExpenses: true, transactions: [tx('a', '2026-10-01', 'c-food', 50), tx('b', '2026-10-02', 'c-fun', 300), tx('c', '2026-10-02', 'c-misc', 5)] }))).toEqual(['ข้าว']);
+  // the maps arrive already filtered row by row, so what is left in them decides, not the category's default
+  it('NEED / WANT filter: a category whose default is the other side still shows the rows that passed', () => {
+    const onlyFood = analytics({ dailyCatMap: { 'c-food': { '2026-10-01': 50 } } });
+    expect(labelsOf(bd({ hideFixedExpenses: true, analytics: onlyFood }))).toEqual(['ข้าว']); // NEED by default, WANT rows
+    const onlyFun = analytics({ dailyCatMap: { 'c-fun': { '2026-10-02': 300 } } });
+    expect(labelsOf(bd({ hideWantExpenses: true, analytics: onlyFun }))).toEqual(['บันเทิง']); // WANT by default, NEED rows
   });
 
   it('line style: translucent fill, thinner line, points; hidden series are flagged', () => {

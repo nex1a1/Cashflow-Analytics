@@ -22,19 +22,14 @@ export function calculateAdjustedGroupValue({
   row,
   excludedCategories,
   categories,
-  filteredGroupMap,
-  filteredCatMap,
   analytics,
 }: AdjustedGroupValueParams): number {
-  const rawVal = filteredGroupMap[groupId]?.[row.monthStr] ?? (row.groups[groupId] || 0);
+  const rawVal = row.groups[groupId] || 0;
   const groupCats = categories.filter((c) => c.cashflowGroup === groupId || c.cashflow_group_id === groupId);
   const excludedCatSum = groupCats
     .filter((c) => excludedCategories?.has(c.id))
     .reduce(
-      (cSum, c) =>
-        cSum +
-        (filteredCatMap[c.id]?.[row.monthStr] ??
-          (analytics.monthlyCatMap?.[c.id]?.[row.monthStr] || 0)),
+      (cSum, c) => cSum + (analytics.cashflowCatMap?.[c.id]?.[row.monthStr] || 0),
       0,
     );
   return Math.max(0, rawVal - excludedCatSum);
@@ -46,8 +41,6 @@ export function calculateAdjustedGroupsTotal({
   excludedGroups,
   excludedCategories,
   categories,
-  filteredGroupMap,
-  filteredCatMap,
   analytics,
 }: AdjustedTotalParams): number {
   if (!row) return 0;
@@ -56,7 +49,7 @@ export function calculateAdjustedGroupsTotal({
     .reduce(
       (sum, g) =>
         sum +
-        calculateAdjustedGroupValue({ groupId: g.id, row, excludedCategories, categories, filteredGroupMap, filteredCatMap, analytics }),
+        calculateAdjustedGroupValue({ groupId: g.id, row, excludedCategories, categories, analytics }),
       0,
     );
 }
@@ -66,14 +59,12 @@ export function calculateActiveMonthGroupTotal({
   activeMonths,
   categories,
   excludedCategories,
-  filteredGroupMap,
-  filteredCatMap,
   analytics,
 }: ActiveMonthGroupTotalParams): number {
   return activeMonths.reduce(
     (s, r) =>
       s +
-      calculateAdjustedGroupValue({ groupId, row: r, excludedCategories, categories, filteredGroupMap, filteredCatMap, analytics }),
+      calculateAdjustedGroupValue({ groupId, row: r, excludedCategories, categories, analytics }),
     0,
   );
 }

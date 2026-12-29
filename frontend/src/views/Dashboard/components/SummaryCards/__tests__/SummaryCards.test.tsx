@@ -326,42 +326,18 @@ describe('SummaryStrategic — rule cards', () => {
     expect(t).not.toContain('฿20,000.00'); // the total lives in Vitals
   });
 
-});
-
-describe('SummaryStrategic — average money left per day', () => {
-  it('positive: income − NEED − WANT per day, with investing shown inside the result', () => {
-    show();
-    expect(text()).toContain('฿333.33'); // (30,000 − 14,000 − 6,000) / 30
-    expect(text()).toContain('รอบ 30 วัน · ผ่านไป 30 วัน');
-    expect(text()).toContain('฿1,000.00'); // income per day
-    expect(text()).toContain('ในนั้นลงทุน ฿100.00/วัน'); // 3,000 / 30
-  });
-
-  it('mid-period: income and monthly bills spread over the whole period, habit spending over the days passed', () => {
-    show({ elapsedDays: 10, billNeed: 6_900, billWant: 0, habitNeedSoFar: 7_100, habitWantSoFar: 6_000 });
-    expect(text()).toContain('฿1,000.00'); // income 30,000 / 30, not / 10
-    // NEED: bills 6,900 / 30 + other 7,100 / 10 = 940; WANT 6,000 / 10 = 600
-    expect(text()).toContain('−฿540.00'); // 1,000 − 940 − 600
-    expect(text()).toContain('ติดลบสุทธิ/วัน');
-    expect(text()).toContain('รอบ 30 วัน · ผ่านไป 10 วัน');
-  });
-
-  it('mid-period: rows entered ahead of today are not divided by the days passed', () => {
-    // WANT 6,000 in the period, but only 3,000 of it dated up to today
-    show({ elapsedDays: 10, billNeed: 6_900, billWant: 0, habitNeedSoFar: 7_100, habitWantSoFar: 3_000 });
-    expect(text()).toContain('−฿240.00'); // 1,000 − 940 − 3,000 / 10
-  });
-
-  it('negative: shows a minus sign and says "ติดลบสุทธิ/วัน"', () => {
-    show({ wantTotal: 20_000 });
-    expect(text()).toContain('−฿133.33'); // 1,000 − 466.67 − 666.67
-    expect(text()).toContain('ติดลบสุทธิ/วัน');
-  });
-
-  it('a one-day period divides by 1, and an empty period list does not divide by 0', () => {
-    show({ datesInPeriod: undefined });
-    expect(text()).toContain('ผ่านไป 1 วัน');
-    expect(text()).toContain('฿10,000.00');
+  it('daily expense: no-spend days and small spends; the cheapest day stands in when no day was free', () => {
+    const pulse = { noSpendDays: 3, longestNoSpendRun: 2, pastDays: 10, smallCount: 12, smallAmount: 600, habitTotal: 4_000, lowestDay: { date: '2026-09-01', amount: 0 } };
+    show({ habitPulse: pulse });
+    let t = card('รายจ่ายเฉลี่ย/วัน').textContent!;
+    expect(t).toContain('วันไม่ใช้เงิน 3 วันติดกันนานสุด 2 วัน');
+    expect(t).toContain('฿600.0012 รายการ · 15%');
+    remount({ habitPulse: { ...pulse, noSpendDays: 0, longestNoSpendRun: 0, lowestDay: { date: '2026-09-06', amount: 45 } } });
+    t = card('รายจ่ายเฉลี่ย/วัน').textContent!;
+    expect(t).toContain('วันที่ใช้น้อยสุด ฿45.00');
+    expect(t).not.toContain('วันไม่ใช้เงิน');
+    remount({ habitPulse: { ...pulse, pastDays: 0 } }); // not started
+    expect(card('รายจ่ายเฉลี่ย/วัน').textContent).not.toContain('ยอดเล็ก');
   });
 });
 

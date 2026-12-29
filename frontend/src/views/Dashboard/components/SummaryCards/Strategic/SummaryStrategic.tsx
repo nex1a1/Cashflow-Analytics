@@ -4,7 +4,6 @@ import { StrategicSubscriptionCard } from './StrategicSubscriptionCard';
 import { StrategicLifestyleCard } from './StrategicLifestyleCard';
 import { StrategicFoodCard } from './StrategicFoodCard';
 import { StrategicDailyExpenseCard } from './StrategicDailyExpenseCard';
-import { StrategicVictoryCard } from './StrategicVictoryCard';
 import { SummaryForecasting } from '../Forecasting/SummaryForecasting';
 import { gradeBudget, NEUTRAL_PILL, PILL } from '../helpers';
 import { AnalysisTabHeader, AnalysisTabItem } from '@/components/shared/AnalysisTabHeader';
@@ -40,10 +39,10 @@ export const SummaryStrategic = memo(({ analytics, showSkeleton }: SummaryStrate
   });
 
   const {
-    totalIncome, totalSavings, netCashflow, savingsRate, showForecasting,
+    totalIncome, netCashflow, savingsRate, showForecasting,
     dailyAvg, livingDailyAvg, foodPercentage, foodTotal, foodDailyAvg, foodAhead, foodPctOfIncome,
     foodWorkdayAvg, foodHolidayAvg, dailyWorkdayAvg, dailyHolidayAvg, maxFoodDayAmount,
-    wantTotal, needTotal, topWantCategories, billNeed, billWant, habitNeedSoFar, habitWantSoFar, habitPulse,
+    wantTotal, topWantCategories, habitPulse,
     rentPercentage, rentTotal, rentSub, datesInPeriod, elapsedDays, notStarted,
     subscriptionTotal, subscriptionPctOfIncome, subscriptionPercentage,
     subscriptionCount, topSubscriptionServices
@@ -53,17 +52,7 @@ export const SummaryStrategic = memo(({ analytics, showSkeleton }: SummaryStrate
   const days = Math.max(1, elapsedDays ?? datesInPeriod?.length ?? 1);
   const hasIncome = totalIncome > 0;
 
-  // "Left per day" mixes two clocks. Income, investing and the monthly bills (rent, subscriptions) land once
-  // and pay for the whole period, so they spread over every day of it; habit spending (the rest of NEED, all
-  // of WANT) runs day by day, so it averages over the days that have passed. Dividing a salary by 5 elapsed
-  // days would claim five times the real daily pay.
   const periodDays = Math.max(1, datesInPeriod?.length ?? days);
-  // Habit spend counts only rows up to today: rows entered ahead have not been spent yet.
-  const dailyIncome = totalIncome / periodDays;
-  const needParts = { bills: (billNeed ?? 0) / periodDays, spent: (habitNeedSoFar ?? needTotal) / days };
-  const wantParts = { bills: (billWant ?? 0) / periodDays, spent: (habitWantSoFar ?? wantTotal) / days };
-  const dailyNeed = needParts.bills + needParts.spent;
-  const dailyWant = wantParts.bills + wantParts.spent;
 
   const rentPercentageNum = Number.parseFloat(String(rentPercentage)) || 0;
   const lifestyleRatio    = hasIncome ? (wantTotal / totalIncome) * 100 : 0;
@@ -166,21 +155,10 @@ export const SummaryStrategic = memo(({ analytics, showSkeleton }: SummaryStrate
                 dailyHolidayAvg={dailyHolidayAvg}
                 elapsedDays={days}
                 notStarted={notStarted}
+                habitPulse={habitPulse}
                 showSkeleton={showSkeleton}
               />
             </div>
-
-            {/* Verdict: the bottom-line answer, given distinct full-width weight instead of co-equal card treatment */}
-            <StrategicVictoryCard
-              dailyLeft={dailyIncome - dailyNeed - dailyWant}
-              elapsedDays={days}
-              notStarted={notStarted}
-              periodDays={periodDays}
-              dailyIncome={dailyIncome}
-              dailySavings={totalSavings / periodDays}
-              habitPulse={habitPulse}
-              showSkeleton={showSkeleton}
-            />
           </div>
         )}
 

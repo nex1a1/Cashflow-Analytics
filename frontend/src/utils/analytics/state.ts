@@ -33,7 +33,6 @@ export function createInitialAnalyticsState() {
     foodWeekend: 0, foodWeekday: 0, foodDailyMap: {} as Record<string, number>,
     // Per-date expense (all, and without rent): per-day averages sum only the days that have passed.
     expenseDailyMap: {} as Record<string, number>, livingDailyMap: {} as Record<string, number>,
-    bills: { need: 0, want: 0 },
     habitDaily: { need: {} as Record<string, number>, want: {} as Record<string, number> },
     // Habit rows of SMALL_SPEND_MAX or less, by date.
     smallDaily: {} as Record<string, { count: number; amount: number }>,
@@ -53,6 +52,8 @@ export function createInitialAnalyticsState() {
   const monthlyAllMap: Record<string, number> = {};
   const dailyCatMap: Record<string, Record<string, number>> = {};
   const monthlyCatMap: Record<string, Record<string, number>> = {};
+  /** Every row in the period per category, whatever the chart filters hide: adds up to cashflowMap's group totals. */
+  const cashflowCatMap: Record<string, Record<string, number>> = {};
   const dailyAllocMap: Record<string, Record<string, number>> = { need: {}, want: {}, savings: {} };
   const monthlyAllocMap: Record<string, Record<string, number>> = { need: {}, want: {}, savings: {} };
   const globalDailySum: Record<string, number> = {};
@@ -92,6 +93,7 @@ export function createInitialAnalyticsState() {
     dayExpenseMap,
     uniqueMonthsSet,
     cashflowMap,
+    cashflowCatMap,
     catMapData,
     wantCatMapData,
     dailyAllMap,

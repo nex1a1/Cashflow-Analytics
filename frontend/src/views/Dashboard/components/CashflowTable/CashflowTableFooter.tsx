@@ -10,7 +10,6 @@ export const CashflowTableFooter = React.memo(({
   activeIncomeGroups, activeExpenseGroups, expandedGroups,
   getActiveCatsForGroup, analytics, thinBorder, boundaryBorder, boxBorder,
   excludedMonths, excludedGroups, excludedCategories, categories,
-  filteredCatMap = {}, filteredGroupMap = {},
 }: FooterProps) => {
   const activeMonths = useMemo(
     () => (analytics.sortedCashflow as MonthRow[]).filter((r) => !excludedMonths.has(r.monthStr)),
@@ -24,15 +23,15 @@ export const CashflowTableFooter = React.memo(({
     for (const r of activeMonths) {
       income += calculateAdjustedGroupsTotal({
         groups: activeIncomeGroups, row: r, excludedGroups, excludedCategories, categories,
-        filteredGroupMap, filteredCatMap, analytics,
+        analytics,
       });
       expense += calculateAdjustedGroupsTotal({
         groups: activeExpenseGroups, row: r, excludedGroups, excludedCategories, categories,
-        filteredGroupMap, filteredCatMap, analytics,
+        analytics,
       });
     }
     return { totalActiveIncome: income, totalActiveExpense: expense };
-  }, [activeMonths, activeIncomeGroups, activeExpenseGroups, excludedGroups, excludedCategories, categories, filteredGroupMap, filteredCatMap, analytics]);
+  }, [activeMonths, activeIncomeGroups, activeExpenseGroups, excludedGroups, excludedCategories, categories, analytics]);
 
   // Fix #13: แสดง message แทนการหาย เมื่อมีแค่เดือนเดียว (moved after hooks — Rules of Hooks)
   if ((analytics.numMonths as number) <= 1) {
@@ -79,7 +78,7 @@ export const CashflowTableFooter = React.memo(({
                 style={{ color: isGroupExcluded ? undefined : readable(g.color || tc('income')) }}
               >
                 {formatMoney(calculateActiveMonthGroupTotal({
-                  groupId: g.id, activeMonths, categories, excludedCategories, filteredGroupMap, filteredCatMap, analytics,
+                  groupId: g.id, activeMonths, categories, excludedCategories, analytics,
                 }))}
               </td>
               {isExpanded && cats.map((c, cIdx) => {
@@ -96,7 +95,7 @@ export const CashflowTableFooter = React.memo(({
                     {formatMoney(
                       activeMonths.reduce(
                         (s, r) =>
-                          s + (filteredCatMap[c.id]?.[r.monthStr] ?? (analytics.monthlyCatMap?.[c.id]?.[r.monthStr] || 0)),
+                          s + (analytics.cashflowCatMap?.[c.id]?.[r.monthStr] || 0),
                         0,
                       ),
                     )}
@@ -120,7 +119,7 @@ export const CashflowTableFooter = React.memo(({
                 style={{ color: isGroupExcluded ? undefined : readable(g.color || tc('gray-300')) }}
               >
                 {formatMoney(calculateActiveMonthGroupTotal({
-                  groupId: g.id, activeMonths, categories, excludedCategories, filteredGroupMap, filteredCatMap, analytics,
+                  groupId: g.id, activeMonths, categories, excludedCategories, analytics,
                 }))}
               </td>
               {isExpanded && cats.map((c) => {
@@ -137,7 +136,7 @@ export const CashflowTableFooter = React.memo(({
                     {formatMoney(
                       activeMonths.reduce(
                         (s, r) =>
-                          s + (filteredCatMap[c.id]?.[r.monthStr] ?? (analytics.monthlyCatMap?.[c.id]?.[r.monthStr] || 0)),
+                          s + (analytics.cashflowCatMap?.[c.id]?.[r.monthStr] || 0),
                         0,
                       ),
                     )}

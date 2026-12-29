@@ -27,6 +27,28 @@ const transactions = [
   tx('6', '2026-02-15', 'c_food', 999), // previous month → MoM only
 ];
 
+describe('cashflow table figures under the chart filters', () => {
+  const rows = [
+    ...transactions,
+    { ...tx('7', '2026-03-05', 'c_food', 70), allocation_type: 'want' as const },
+  ];
+  it.each([
+    ['only WANT', { hideFixedExpenses: true }],
+    ['only NEED', { hideWantExpenses: true }],
+    ['one category', { dashboardCategory: ['c_fun'] }],
+  ])('%s: categories still add up to their group total', (_label, filter) => {
+    const f = computeCoreAnalytics({
+      transactions: rows, categories, cashflowGroups: groups, filterPeriod: '2026-03',
+      hideFixedExpenses: false, hideWantExpenses: false, dashboardCategory: 'ALL', ...filter,
+    });
+    const month = f.cashflowMap['2026-03'];
+    for (const c of categories) {
+      expect(f.state.cashflowCatMap[c.id]['2026-03']).toBe(month.groups[c.cashflowGroup!]);
+    }
+    expect(month.groups.g_food).toBe(570);
+  });
+});
+
 describe('computeCoreAnalytics', () => {
   const r = computeCoreAnalytics({
     transactions, categories, cashflowGroups: groups, filterPeriod: '2026-03',
@@ -128,7 +150,7 @@ describe('computeCoreAnalytics — a month still in progress', () => {
       expect(r.adjustedDailyAvg).toBeCloseTo(1000 / 10);
       expect(r.livingDailyAvg).toBeCloseTo(1000 / 10);
       expect(r.dailyWorkdayAvg).toBeCloseTo(800 / 7);
-      expect(r.habitNeedSoFar + r.habitWantSoFar).toBe(1000); // the 8,000 entered ahead is left out
+      expect(r.habitPulse.habitTotal).toBe(1000); // the 8,000 entered ahead is left out
     } finally {
       vi.useRealTimers();
     }

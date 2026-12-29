@@ -14,7 +14,6 @@ export const CashflowTableRow = React.memo(({
   getActiveCatsForGroup, analytics, thinBorder, boundaryBorder, boxBorder,
   isExcluded, isPartial, isCurrent = false, isCycleMode, excludedMonths, toggleMonth,
   excludedGroups, excludedCategories, categories,
-  filteredCatMap = {}, filteredGroupMap = {},
 }: RowProps) => {
   // Fix #2: memoize all three adjusted totals so they don't recompute on unrelated state changes
   const prevMonth = useMemo(
@@ -23,8 +22,8 @@ export const CashflowTableRow = React.memo(({
   );
 
   const adjustedTotalParams = useMemo(
-    () => ({ excludedGroups, excludedCategories, categories, filteredGroupMap, filteredCatMap, analytics }),
-    [excludedGroups, excludedCategories, categories, filteredGroupMap, filteredCatMap, analytics],
+    () => ({ excludedGroups, excludedCategories, categories, analytics }),
+    [excludedGroups, excludedCategories, categories, analytics],
   );
 
   const currentAdjustedIncome = useMemo(
@@ -57,8 +56,6 @@ export const CashflowTableRow = React.memo(({
       excludedGroups={excludedGroups}
       excludedCategories={excludedCategories}
       categories={categories}
-      filteredGroupMap={filteredGroupMap}
-      filteredCatMap={filteredCatMap}
       analytics={analytics}
       thinBorder={thinBorder}
       boundaryBorder={boundaryBorder}

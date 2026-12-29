@@ -19,13 +19,13 @@ const rows: MonthRow[] = [
 ];
 const analytics = {
   numMonths: 3, sortedCashflow: rows,
-  monthlyCatMap: {
+  cashflowCatMap: {
     'c-rent': { '2026-08': 7_000, '2026-09': 7_000, '2026-10': 7_000 },
     'c-power': { '2026-08': 1_000, '2026-09': 2_000, '2026-10': 1_000 },
     'c-food': { '2026-08': 4_000, '2026-09': 5_000, '2026-10': 0 },
   },
 } as unknown as Analytics;
-const base = { excludedCategories: new Set<string>(), categories: cats, filteredGroupMap: {}, filteredCatMap: {}, analytics };
+const base = { excludedCategories: new Set<string>(), categories: cats, analytics };
 const group = (over: Partial<CashflowGroup> = {}): CashflowGroup => ({ id: 'g-home', name: 'ที่พัก', type: 'expense', allocation_type: 'need', order_index: 1, ...over });
 
 describe('calculateAdjustedGroupValue — the one place "group total minus excluded categories" is worked out', () => {
@@ -42,21 +42,8 @@ describe('calculateAdjustedGroupValue — the one place "group total minus exclu
     expect(calculateAdjustedGroupValue({ ...base, groupId: 'g-home', row: rows[0], excludedCategories: new Set(['c-food']) })).toBe(8_000);
   });
 
-  it('prefers the allocation-filtered figures over the analytics ones, zero included', () => {
-    const filteredGroupMap = { 'g-home': { '2026-08': 0 } };
-    expect(calculateAdjustedGroupValue({ ...base, groupId: 'g-home', row: rows[0], filteredGroupMap })).toBe(0);
-
-    const v = calculateAdjustedGroupValue({
-      ...base, groupId: 'g-home', row: rows[0],
-      filteredGroupMap: { 'g-home': { '2026-08': 3_000 } },
-      filteredCatMap: { 'c-power': { '2026-08': 500 } },
-      excludedCategories: new Set(['c-power']),
-    });
-    expect(v).toBe(2_500);
-  });
-
   it('never goes below zero', () => {
-    expect(calculateAdjustedGroupValue({ ...base, groupId: 'g-home', row: rows[0], filteredGroupMap: { 'g-home': { '2026-08': 100 } }, excludedCategories: new Set(['c-rent']) })).toBe(0);
+    expect(calculateAdjustedGroupValue({ ...base, groupId: 'g-home', row: { monthStr: '2026-08', groups: { 'g-home': 100 } }, excludedCategories: new Set(['c-rent']) })).toBe(0);
   });
 
   it('a group with no figure for the month is 0', () => {

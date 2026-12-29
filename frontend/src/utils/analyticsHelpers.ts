@@ -1,8 +1,7 @@
 // src/utils/analyticsHelpers.ts
 import { getThaiMonth, hexToRgb } from './formatters';
-import { Category, DayType } from '../types';
+import { Category } from '../types';
 import { isSingleUnitPeriod } from './payCycle';
-import { dayTypeOfDate } from '@/utils/dayTypes';
 
 import { tc } from '@/constants/theme';
 /**
@@ -296,24 +295,4 @@ export const generateMainChartData = ({
     chartType: 'line',
     chartData: { labels: xLabels, datasets }
   };
-};
-
-/**
- * Calculates day type distribution for the activity timeline.
- */
-export const calculateDayTypeCounts = (
-  datesInPeriod: string[],
-  dayTypes: Record<string, string>,
-  dayTypeConfig: DayType[]
-): Record<string, number> => {
-  const dayTypeCounts: Record<string, number> = {};
-  dayTypeConfig.forEach(dt => { dayTypeCounts[dt.id] = 0; });
-  
-  datesInPeriod.forEach(dateStr => { // YYYY-MM-DD (generateDatesForPeriod)
-    // same rule as the calendar / day modal (by name code, so re-ordering day types in Settings can't flip it)
-    const currentType = dayTypeOfDate(dateStr, dayTypes, dayTypeConfig);
-    if (currentType) dayTypeCounts[currentType] = (dayTypeCounts[currentType] || 0) + 1;
-  });
-
-  return dayTypeCounts;
 };

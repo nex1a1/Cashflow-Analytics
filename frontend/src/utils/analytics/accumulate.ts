@@ -198,18 +198,14 @@ function accumulateExpenseItem(
   } else if (isWant) {
     totals.variable += amt;
   }
-  // Money-left-per-day: bills (rent, subscriptions) spread over the period; the rest is habit spend, kept by date
-  // so only the days that have passed are averaged.
-  if (isNeed || isWant) {
+  // Habit spend (everything but rent and subscriptions), kept by date so only the days that have passed count.
+  if ((isNeed || isWant) && !flags.isRent && !flags.isSubscription) {
     const side = isNeed ? 'need' : 'want';
-    if (flags.isRent || flags.isSubscription) totals.bills[side] += amt;
-    else {
-      totals.habitDaily[side][isoDate] = (totals.habitDaily[side][isoDate] || 0) + amt;
-      if (amt > 0 && amt <= SMALL_SPEND_MAX) {
-        const day = totals.smallDaily[isoDate] ?? (totals.smallDaily[isoDate] = { count: 0, amount: 0 });
-        day.count += 1;
-        day.amount += amt;
-      }
+    totals.habitDaily[side][isoDate] = (totals.habitDaily[side][isoDate] || 0) + amt;
+    if (amt > 0 && amt <= SMALL_SPEND_MAX) {
+      const day = totals.smallDaily[isoDate] ?? (totals.smallDaily[isoDate] = { count: 0, amount: 0 });
+      day.count += 1;
+      day.amount += amt;
     }
   }
 
@@ -221,10 +217,10 @@ function accumulateExpenseItem(
 function processAnalyticsTx(t: TransactionDisplay, isoDate: string, txContext: TxContext, kinds: TxKinds, opts: AggregationOptions, state: AnalyticsState) {
   if (!isDateInFilter(isoDate, opts.filterPeriod)) return false;
 
-  const { amt, cGroupId, groupObj, isInc, isSav, isExp } = txContext;
+  const { amt, catId, cGroupId, groupObj, isInc, isSav, isExp } = txContext;
   const { groupMeta } = opts;
   const { isFood, isRent } = kinds;
-  const { totals, cashflowMap, dayIncomeMap } = state;
+  const { totals, cashflowMap, cashflowCatMap, dayIncomeMap } = state;
   const ym = monthKeyOf(isoDate, opts.filterPeriod);
   state.uniqueMonthsSet.add(ym);
 
@@ -242,6 +238,8 @@ function processAnalyticsTx(t: TransactionDisplay, isoDate: string, txContext: T
   if (cashflowMap[ym].groups[cGroup] !== undefined) {
     cashflowMap[ym].groups[cGroup] += amt;
   }
+  const catMonths = (cashflowCatMap[catId] ??= {});
+  catMonths[ym] = (catMonths[ym] || 0) + amt;
 
   if (isInc) {
     totals.income += amt;

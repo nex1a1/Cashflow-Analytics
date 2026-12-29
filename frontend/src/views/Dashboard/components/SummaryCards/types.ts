@@ -109,12 +109,6 @@ export interface SummaryAnalytics {
   /** The whole period is still to come: every figure is plan. */
   notStarted?: boolean;
   filterPeriod?: string;
-  /** NEED / WANT bills (rent, subscriptions) for the whole period: spread over every day of it. */
-  billNeed?: number;
-  billWant?: number;
-  /** NEED / WANT habit spend (not bills) dated up to today: averaged over elapsedDays. */
-  habitNeedSoFar?: number;
-  habitWantSoFar?: number;
   /** No-spend days and small spends up to today. */
   habitPulse?: HabitPulse;
   prevTotals?: PrevTotals;

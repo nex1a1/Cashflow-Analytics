@@ -9,11 +9,10 @@ import SummaryCards from './components/SummaryCards';
 import ExpenseProportion from './components/ExpenseProportion';
 import MainChart from './components/MainChart';
 import TopTransactions from './components/TopTransactions';
-import ActivityTimeline from './components/ActivityTimeline';
 import CashflowTable from './components/CashflowTable';
 import PortfolioSnapshot from './components/PortfolioSnapshot';
 import { effectiveChartGroupBy, isDailyChartAllowed } from '@/utils/chartGrouping';
-import { TransactionDisplay, Category, CashflowGroup, DayType } from '../../types';
+import { TransactionDisplay, Category, CashflowGroup } from '../../types';
 
 export interface DashboardViewProps {
   transactions: TransactionDisplay[];
@@ -33,8 +32,6 @@ export interface DashboardViewProps {
   setTopXLimit: React.Dispatch<React.SetStateAction<number>>;
   analytics: DashboardAnalyticsResult;
   isLoading: boolean;
-  dayTypeConfig: DayType[];
-  dayTypes: Record<string, string>;
   showPortfolio?: boolean;
   /** The last row load failed: `transactions` is empty because nothing arrived, not because nothing was recorded. */
   loadFailed?: boolean;
@@ -109,8 +106,6 @@ export default function DashboardView(props: DashboardViewProps) {
     props.setTopXLimit,
     props.analytics,
     props.isLoading,
-    props.dayTypeConfig,
-    props.dayTypes,
     showSkeleton
   ]);
 
@@ -149,7 +144,6 @@ export default function DashboardView(props: DashboardViewProps) {
           <MainChart />
           <TopTransactions />
         </div>
-        <ActivityTimeline />
         <CashflowTable />
 
       </div>

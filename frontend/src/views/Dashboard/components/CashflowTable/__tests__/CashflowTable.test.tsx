@@ -3,10 +3,10 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import CashflowTable from '..';
-import { click, q, byText } from '@/test-utils/dom';
+import { click, q } from '@/test-utils/dom';
 import type { CashflowGroup, Category, TransactionDisplay } from '@/types';
 
-// Real table, rows, cells, footer, toolbar and filter engine. Replaced: the dashboard context and "today" (so the
+// Real table, rows, cells, footer, and toolbar. Replaced: the dashboard context and "today" (so the
 // pay-cycle tests do not depend on the date the suite runs on).
 const h = vi.hoisted(() => ({ ctx: {} as Record<string, unknown> }));
 vi.mock('@/views/Dashboard/context/DashboardContext', () => ({ useDashboardContext: () => h.ctx }));
@@ -28,7 +28,7 @@ const categories: Category[] = [
 const month = (monthStr: string, inc: number, home: number, food: number) => ({ monthStr, groups: { 'g-inc': inc, 'g-home': home, 'g-food': food, 'g-unused': 0 } });
 const analytics = (rows = [month('2026-08', 30_000, 8_000, 4_000), month('2026-09', 30_000, 9_000, 5_000), month('2026-10', 32_000, 8_000, 0)]) => ({
   numMonths: rows.length, sortedCashflow: rows,
-  monthlyCatMap: {
+  cashflowCatMap: {
     'c-rent': { '2026-08': 7_000, '2026-09': 7_000, '2026-10': 7_000 },
     'c-power': { '2026-08': 1_000, '2026-09': 2_000, '2026-10': 1_000 },
     'c-food': { '2026-08': 4_000, '2026-09': 5_000, '2026-10': 0 },
@@ -197,54 +197,29 @@ describe('CashflowTable — leaving things out of the calculation', () => {
   });
 });
 
-describe('CashflowTable — hiding WANT / NEED / SAVINGS', () => {
-  const openFilter = () => click(q('button[title^="เปิด/ปิด ตัวกรอง"]')); // the title also carries the hidden count once something is hidden
-
-  it('hiding WANT recomputes the figures from the rows, counts the filter, and "ล้างตัวกรอง" puts everything back', () => {
+describe('CashflowTable — bringing everything back', () => {
+  it('counts the excluded months, groups and categories together; one click clears them all', () => {
     mount();
-    openFilter();
-    click(byText('button', 'ปิด WANT (ตามใจ)'));
-    expect(cells(AUG)[2]).toBe('7,000.00'); // the power bill is a WANT category
-    expect(cells(AUG)[4]).toBe('11,000.00');
-    expect(cells(AUG)[1]).toBe('30,000.00'); // income untouched
-    expect(footer()[4]).toBe('30,000.00');   // 34,000 minus the power bill of the three months (1,000 + 2,000 + 1,000)
-    expect(q('button[title^="เปิด/ปิด ตัวกรอง (กำลังซ่อนอยู่ 1"]')!.textContent).toContain('1');
-    expect(byText('button', 'ล้างตัวกรอง')).not.toBeNull();
-
-    click(byText('button', 'ล้างตัวกรอง'));
-    expect(cells(AUG)[2]).toBe('8,000.00');
-    expect(footer()[4]).toBe('34,000.00');
-    expect(byText('button', 'ล้างตัวกรอง')).toBeNull();
-  });
-
-  it('hiding NEED keeps only the WANT spending', () => {
-    mount();
-    openFilter();
-    click(byText('button', 'ปิด NEED (จำเป็น)'));
-    expect(cells(AUG)[2]).toBe('1,000.00');
-    expect(cells(AUG)[3]).toBe('-');
-    expect(cells(AUG)[4]).toBe('1,000.00');
-  });
-
-  it('the count adds the filters, excluded months, groups and categories together; reset clears them all', () => {
-    mount();
+    const reset = () => q('button[title^="นำทุกเดือน"]');
+    expect(reset()).toBeNull();
     click(monthBtn(AUG));
     click(q('thead button[title="ยกเว้นกลุ่ม อาหาร จากการคำนวณ"]'));
-    openFilter();
-    click(byText('button', 'ปิด WANT (ตามใจ)'));
-    expect(q('button[title^="เปิด/ปิด ตัวกรอง (กำลังซ่อนอยู่ 3"]')).not.toBeNull();
-    click(byText('button', 'ล้างตัวกรอง'));
+    expand('กลุ่มรายจ่าย ที่พัก');
+    click(q('thead button[title="ยกเว้นหมวด ค่าไฟ จากการคำนวณ"]'));
+    expect(text(reset())).toBe('ล้างที่ยกเว้นไว้ (3)');
+    click(reset());
     expect(monthBtn(AUG).getAttribute('aria-pressed')).toBe('false');
-    expect(q('thead button[title="ยกเว้นกลุ่ม อาหาร จากการคำนวณ"]')).not.toBeNull();
-    expect(footer()[4]).toBe('34,000.00');
+    expect(footer().slice(1, 3)).toEqual(['92,000.00', '25,000.00']);
+    expect(footer().at(-4)).toBe('34,000.00');
+    expect(reset()).toBeNull();
   });
 });
 
 describe('CashflowTable — income categories', () => {
   const withBonus = () => {
     const a = analytics([month('2026-08', 30_000, 8_000, 4_000), month('2026-09', 35_000, 9_000, 5_000), month('2026-10', 32_000, 8_000, 0)]);
-    a.monthlyCatMap['c-salary'] = { '2026-08': 30_000, '2026-09': 30_000, '2026-10': 32_000 };
-    (a.monthlyCatMap as Record<string, Record<string, number>>)['c-bonus'] = { '2026-09': 5_000 };
+    a.cashflowCatMap['c-salary'] = { '2026-08': 30_000, '2026-09': 30_000, '2026-10': 32_000 };
+    (a.cashflowCatMap as Record<string, Record<string, number>>)['c-bonus'] = { '2026-09': 5_000 };
     set({
       analytics: a,
       categories: [...categories, { id: 'c-bonus', name: 'โบนัส', cashflow_group_id: 'g-inc' }],

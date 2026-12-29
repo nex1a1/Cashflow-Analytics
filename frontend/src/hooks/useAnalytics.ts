@@ -1,6 +1,6 @@
 // src/hooks/useAnalytics.ts — memoised wrapper around the pure aggregation in utils/analytics
 import { useMemo } from 'react';
-import { TransactionDisplay, Category, CashflowGroup, DayType } from '../types';
+import { TransactionDisplay, Category, CashflowGroup } from '../types';
 import { generateMainChartData } from '../utils/analyticsHelpers';
 import { computeCoreAnalytics, AnalyticsSummary } from '../utils/analytics';
 
@@ -13,8 +13,6 @@ export interface UseAnalyticsProps {
   hideWantExpenses?: boolean;
   dashboardCategory?: string | string[];
   chartGroupBy?: string;
-  dayTypes?: Record<string, string>;
-  dayTypeConfig?: DayType[];
   summaryData?: AnalyticsSummary | null;
 }
 
@@ -30,8 +28,6 @@ export default function useAnalytics({
   hideWantExpenses = false,
   dashboardCategory = 'ALL',
   chartGroupBy = 'monthly',
-  dayTypes,
-  dayTypeConfig,
   summaryData
 }: UseAnalyticsProps) {
   // ── Phase 1: Core Transaction Aggregation ──────────────────────────
@@ -39,8 +35,8 @@ export default function useAnalytics({
   const coreAggregation = useMemo(() => computeCoreAnalytics({
     transactions, categories, cashflowGroups, filterPeriod,
     hideFixedExpenses, hideWantExpenses, dashboardCategory,
-    dayTypes, dayTypeConfig, summaryData,
-  }), [transactions, filterPeriod, categories, cashflowGroups, hideFixedExpenses, hideWantExpenses, dashboardCategory, dayTypes, dayTypeConfig, summaryData]);
+    summaryData,
+  }), [transactions, filterPeriod, categories, cashflowGroups, hideFixedExpenses, hideWantExpenses, dashboardCategory, summaryData]);
 
   // ── Phase 2: Chart & Sparkline Generation ─────────────────────────
   // Re-runs only when chart display settings change (chartGroupBy)
@@ -90,12 +86,11 @@ export default function useAnalytics({
       rentPercentage: core.pcts.rentPercentage,
       rentSub: core.totals.rentSub,
       needTotal: core.totals.fixed, wantTotal: core.totals.variable, elapsedDays: core.elapsedDays, notStarted: core.notStarted,
-      billNeed: core.billNeed, billWant: core.billWant, habitNeedSoFar: core.habitNeedSoFar, habitWantSoFar: core.habitWantSoFar, habitPulse: core.habitPulse,
-      globalMaxThreshold: core.globalMaxThreshold, datesInPeriod: core.datesInPeriod, filterPeriod, dayTypeCounts: core.dayTypeCounts,
-      dailyAllMap: core.state.dailyAllMap,
+      habitPulse: core.habitPulse,
+      datesInPeriod: core.datesInPeriod, filterPeriod,
       sortedMonthsKeys: core.sortedMonthsKeys, monthlyCatMap: core.state.monthlyCatMap, dailyCatMap: core.state.dailyCatMap,
       mainChartData: charts.mainChartData, mainChartType: charts.mainChartType,
-      sortedCashflow: core.sortedCashflow,
+      sortedCashflow: core.sortedCashflow, cashflowCatMap: core.state.cashflowCatMap,
       sortedGroups: core.sortedGroups,
       sortedAllocation: core.sortedAllocation
     };

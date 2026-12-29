@@ -8,7 +8,7 @@ export interface MonthRow {
   groups: Record<string, number>;
 }
 
-/** Alias: the table reads sortedCashflow / numMonths / monthlyCatMap */
+/** Alias: the table reads sortedCashflow / numMonths / cashflowCatMap */
 export type Analytics = DashboardAnalyticsResult;
 
 export interface HoveredGroupState {
@@ -21,8 +21,6 @@ export interface HoveredGroupState {
   activeCats?: Category[];
 }
 
-export type MonthlyMap = Record<string, Record<string, number>>;
-
 // ─── Calculation helper param types ────────────────────────────────────────────
 
 export interface AdjustedGroupValueParams {
@@ -30,8 +28,6 @@ export interface AdjustedGroupValueParams {
   row: MonthRow;
   excludedCategories: Set<string>;
   categories: Category[];
-  filteredGroupMap: MonthlyMap;
-  filteredCatMap: MonthlyMap;
   analytics: Analytics;
 }
 
@@ -41,8 +37,6 @@ export interface AdjustedTotalParams {
   excludedGroups: Set<string>;
   excludedCategories: Set<string>;
   categories: Category[];
-  filteredGroupMap: MonthlyMap;
-  filteredCatMap: MonthlyMap;
   analytics: Analytics;
 }
 
@@ -51,8 +45,6 @@ export interface ActiveMonthGroupTotalParams {
   activeMonths: MonthRow[];
   categories: Category[];
   excludedCategories: Set<string>;
-  filteredGroupMap: MonthlyMap;
-  filteredCatMap: MonthlyMap;
   analytics: Analytics;
 }
 
@@ -81,8 +73,6 @@ export interface CommonTableProps extends BorderClasses {
   excludedCategories: Set<string>;
   toggleCategoryExclusion: (catId: string) => void;
   categories: Category[];
-  filteredCatMap: MonthlyMap;
-  filteredGroupMap: MonthlyMap;
   isCycleMode: boolean;
 }
 
@@ -101,8 +91,6 @@ export interface GroupCellsProps extends BorderClasses {
   excludedGroups: Set<string>;
   excludedCategories: Set<string>;
   categories: Category[];
-  filteredGroupMap: MonthlyMap;
-  filteredCatMap: MonthlyMap;
   analytics: Analytics;
   isExcluded: boolean;
 }
@@ -155,10 +143,6 @@ export interface FooterProps extends Omit<CommonTableProps, 'toggleMonth' | 'tog
 }
 
 export interface FilterToolbarProps {
-  isFilterBarOpen: boolean;
-  setIsFilterBarOpen: (updater: (prev: boolean) => boolean) => void;
-  excludedAllocations: Set<string>;
-  toggleAllocationFilter: (allocType: string) => void;
   resetFilters: () => void;
   totalExcludedCount: number;
 }

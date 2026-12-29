@@ -1,7 +1,7 @@
 // Pure dashboard aggregation: one pass over the transactions → every total, map and breakdown useAnalytics returns.
-import type { TransactionDisplay, Category, CashflowGroup, DayType } from '@/types';
+import type { TransactionDisplay, Category, CashflowGroup } from '@/types';
 import { generateDatesForPeriod } from '@/utils/dateHelpers';
-import { createCategoryMap, calculateDayTypeCounts } from '@/utils/analyticsHelpers';
+import { createCategoryMap } from '@/utils/analyticsHelpers';
 import { calculateAllocationEvolution } from '@/utils/allocationEvolutionHelpers';
 import { isCyclePeriod, monthKeyOf } from '@/utils/payCycle';
 import type { AnalyticsSummary } from './types';
@@ -12,10 +12,9 @@ import { findExpectedRows, calculateForecastingDetails } from './forecast';
 import { buildSortedCategories, buildGroupBreakdown, buildAllocationBreakdown, calculateTopWantCategories, calculateTopSubscriptionServices } from './breakdowns';
 import { elapsedDatesOf, sumOver, calculateHabitPulse, calculateWorkdayAndHolidayStats } from './dailyStats';
 import { calculatePeriodWindow, compareLikeForLike } from './periodCompare';
-import { applyBackendSummaryTotals, applyBackendMonthlyCashflow, calculateGlobalMaxThreshold, calculateSavingsMetrics, calculateFinancialPercentages, buildVitalTotals } from './totals';
+import { applyBackendSummaryTotals, applyBackendMonthlyCashflow, calculateSavingsMetrics, calculateFinancialPercentages, buildVitalTotals } from './totals';
 
 export { calculateHabitPulse, elapsedDatesOf, SMALL_SPEND_MAX, type HabitPulse } from './dailyStats';
-export { calculateGlobalMaxThreshold } from './totals';
 export type { AnalyticsSummary } from './types';
 
 export interface CoreAnalyticsInput {
@@ -26,8 +25,6 @@ export interface CoreAnalyticsInput {
   hideFixedExpenses: boolean;
   hideWantExpenses: boolean;
   dashboardCategory: string | string[];
-  dayTypes?: Record<string, string>;
-  dayTypeConfig?: DayType[];
   summaryData?: AnalyticsSummary | null;
 }
 
@@ -35,7 +32,7 @@ export interface CoreAnalyticsInput {
 export function computeCoreAnalytics({
   transactions, categories, cashflowGroups, filterPeriod,
   hideFixedExpenses, hideWantExpenses, dashboardCategory,
-  dayTypes, dayTypeConfig, summaryData,
+  summaryData,
 }: CoreAnalyticsInput) {
   const catMapLookup = createCategoryMap(categories);
   // backend summary is grouped by calendar month — pay-cycle periods are aggregated client-side only.
@@ -80,8 +77,6 @@ export function computeCoreAnalytics({
   const sortedCashflow = Object.values(cashflowMap).sort((a, b) => a.monthStr.localeCompare(b.monthStr));
   const sortedMonthsKeys = sortedCashflow.map(c => c.monthStr);
 
-  const globalMaxThreshold = calculateGlobalMaxThreshold(state.globalDailySum);
-  const dayTypeCounts = calculateDayTypeCounts(datesInPeriod, dayTypes || {}, dayTypeConfig || []);
   // Per-day averages divide by the days that have happened: the current month on day 6 is 6 days of spending, not 30.
   const elapsedDates = elapsedDatesOf(datesInPeriod, stateRef.todayIso);
   const elapsedDays = Math.max(1, elapsedDates.length);
@@ -141,20 +136,16 @@ export function computeCoreAnalytics({
     netCashflow, savingsRate, numMonths, chartTotal,
     sortedCats, sortedGroups, sortedAllocation,
     sortedCashflow, sortedMonthsKeys, cashflowMap,
-    globalMaxThreshold, dayTypeCounts,
     foodWorkdayAvg, foodHolidayAvg, dailyWorkdayAvg, dailyHolidayAvg, maxFoodDayAmount,
     topWantCategories, topSubscriptionServices, pcts,
     showForecasting, forecastingDetails, projectedExpense, safeToSpend, projectedSurplus,
     allocationEvolution,
     adjustedDailyAvg, livingDailyAvg, adjustedFoodDailyAvg, elapsedDays,
     notStarted: datesInPeriod.length > 0 && datesInPeriod[0] > stateRef.todayIso,
-    billNeed: totals.bills.need, billWant: totals.bills.want,
     // Food dated after today (entered ahead): in the period total, not in the per-day average.
     foodAhead: elapsedDates.length === datesInPeriod.length
       ? 0
       : sumOver(totals.foodDailyMap, datesInPeriod.filter(d => d > stateRef.todayIso)),
-    habitNeedSoFar: sumOver(totals.habitDaily.need, elapsedDates),
-    habitWantSoFar: sumOver(totals.habitDaily.want, elapsedDates),
     habitPulse: calculateHabitPulse(totals.habitDaily, totals.smallDaily, datesInPeriod, stateRef.todayIso),
     useBackendTotals,
   };

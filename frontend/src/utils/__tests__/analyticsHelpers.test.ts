@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { createCategoryMap, calculateDayTypeCounts, generateMainChartData, CashflowMonthData } from '../analyticsHelpers';
+import { createCategoryMap, generateMainChartData, CashflowMonthData } from '../analyticsHelpers';
 import { tc } from '@/constants/theme';
-import { Category, DayType } from '../../types';
+import { Category } from '../../types';
 
 const CATS: Category[] = [
   { id: 'cat_salary', name: 'เงินเดือน', type: 'income', cashflow_group_id: 'grp_income' },
@@ -15,38 +15,6 @@ describe('createCategoryMap', () => {
     expect(catMap['cat_salary'].name).toBe('เงินเดือน');
     expect(catMap['เงินเดือน'].id).toBe('cat_salary');
     expect(createCategoryMap([])).toEqual({});
-  });
-});
-
-describe('calculateDayTypeCounts', () => {
-  const config: DayType[] = [
-    { id: 'WORK', label: 'ทำงาน' },
-    { id: 'HOLIDAY', label: 'วันหยุด' },
-  ];
-
-  it('counts marked days; every configured type starts at 0', () => {
-    const counts = calculateDayTypeCounts(['2026-09-01', '2026-09-02', '2026-09-03'], {
-      '2026-09-01': 'WORK', '2026-09-02': 'WORK', '2026-09-03': 'HOLIDAY',
-    }, [...config, { id: 'OT', label: 'OT' }]);
-    expect(counts).toEqual({ WORK: 2, HOLIDAY: 1, OT: 0 });
-  });
-
-  it('unmarked days follow resolveDefaultDayTypeId (by name code) even after day types are re-ordered', () => {
-    const reordered: DayType[] = [
-      { id: 'HOLIDAY', name: 'holiday', label: 'วันหยุด' },
-      { id: 'WORK', name: 'workday', label: 'ทำงาน' },
-    ];
-    // Mon, Sat, Sun
-    expect(calculateDayTypeCounts(['2026-10-05', '2026-10-10', '2026-10-11'], {}, reordered)).toEqual({ WORK: 1, HOLIDAY: 2 });
-  });
-
-  it('a day marked with a type that is no longer configured is still counted under it', () => {
-    expect(calculateDayTypeCounts(['2026-10-05', '2026-10-06'], { '2026-10-05': 'GONE', '2026-10-06': 'GONE' }, config))
-      .toEqual({ WORK: 0, HOLIDAY: 0, GONE: 2 });
-  });
-
-  it('no day types at all: nothing to count', () => {
-    expect(calculateDayTypeCounts(['2026-10-05'], {}, [])).toEqual({});
   });
 });
 

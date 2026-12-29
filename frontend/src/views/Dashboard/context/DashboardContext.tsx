@@ -1,5 +1,5 @@
 import { createContext, use, ReactNode } from 'react';
-import { TransactionDisplay, Category, CashflowGroup, DayType } from '@/types';
+import { TransactionDisplay, Category, CashflowGroup } from '@/types';
 import type { AnalyticsResult } from '@/hooks/useAnalytics';
 
 /** Partial: the first render and the tests may lack some figures */
@@ -25,8 +25,6 @@ export interface DashboardContextValue {
   setTopXLimit: React.Dispatch<React.SetStateAction<number>>;
   analytics: DashboardAnalyticsResult;
   isLoading: boolean;
-  dayTypeConfig: DayType[];
-  dayTypes: Record<string, string>;
   showSkeleton?: boolean;
 }
 

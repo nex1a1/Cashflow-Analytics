@@ -9,7 +9,7 @@ import { tc, readable } from '@/constants/theme';
 export function CashflowTableGroupCells({
   g, isLastGroup, isIncome, expandedGroups, getActiveCatsForGroup,
   row, excludedGroups, excludedCategories, categories,
-  filteredGroupMap, filteredCatMap, analytics,
+  analytics,
   thinBorder, boundaryBorder, boxBorder, isExcluded,
 }: GroupCellsProps) {
   const isExpanded = expandedGroups.has(g.id);
@@ -18,7 +18,7 @@ export function CashflowTableGroupCells({
   const isCellFaded = isExcluded || isGroupExcluded;
 
   const adjustedGroupVal = calculateAdjustedGroupValue({
-    groupId: g.id, row, excludedCategories, categories, filteredGroupMap, filteredCatMap, analytics,
+    groupId: g.id, row, excludedCategories, categories, analytics,
   });
 
   const defaultColor = isIncome ? tc('income') : tc('gray-300');
@@ -37,7 +37,7 @@ export function CashflowTableGroupCells({
         {adjustedGroupVal > 0 ? formatMoney(adjustedGroupVal) : <span className="text-neutral-600 font-normal select-none">-</span>}
       </td>
       {isExpanded && cats.map((c, cIdx) => {
-        const amt = filteredCatMap[c.id]?.[row.monthStr] ?? (analytics.monthlyCatMap?.[c.id]?.[row.monthStr] || 0);
+        const amt = analytics.cashflowCatMap?.[c.id]?.[row.monthStr] || 0;
         const isCatExcluded = excludedCategories?.has(c.id);
         const isCatFaded = isCellFaded || isCatExcluded;
         const catBoundaryCls = cIdx === cats.length - 1 && isLastGroup ? boundaryBorder : thinBorder;

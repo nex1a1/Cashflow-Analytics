@@ -7,7 +7,6 @@ import { CashflowTableHeader } from './CashflowTableHeader';
 import { CashflowTableRow } from './CashflowTableRow';
 import { CashflowTableFooter } from './CashflowTableFooter';
 import { GroupTooltip } from './GroupTooltip';
-import { useFilteredMaps } from './useFilteredMaps';
 import { CommonTableProps, HoveredGroupState, MonthRow } from './types';
 import { isDateInFilter } from '@/utils/dateHelpers';
 import { isCyclePeriod, toCycleKey, cycleRange } from '@/utils/payCycle';
@@ -57,14 +56,6 @@ export default function CashflowTable() {
   const [excludedMonths, setExcludedMonths] = useState<Set<string>>(new Set());
   const [excludedGroups, setExcludedGroups] = useState<Set<string>>(new Set());
   const [excludedCategories, setExcludedCategories] = useState<Set<string>>(new Set());
-  const [excludedAllocations, setExcludedAllocations] = useState<Set<string>>(new Set());
-  const [isFilterBarOpen, setIsFilterBarOpen] = useState(false);
-
-  // ─── Transaction-level allocation aggregation engine ───────────────────────
-  const { filteredCatMap, filteredGroupMap } = useFilteredMaps({
-    transactions, categories, cashflowGroups, excludedAllocations, analytics,
-    keyFn: isCycleMode ? toCycleKey : undefined,
-  });
 
   // รอบไม่เต็มถูกตัดออกจาก footer รวม/เฉลี่ย และ MoM เสมอ — แยกจาก excludedMonths ที่ผู้ใช้คลิกเอง
   const effectiveExcludedMonths = useMemo(
@@ -100,19 +91,10 @@ export default function CashflowTable() {
     });
   }, []);
 
-  const toggleAllocationFilter = useCallback((allocType: string) => {
-    setExcludedAllocations((prev) => {
-      const next = new Set(prev);
-      if (next.has(allocType)) next.delete(allocType); else next.add(allocType);
-      return next;
-    });
-  }, []);
-
   const resetFilters = useCallback(() => {
     setExcludedGroups(new Set());
     setExcludedCategories(new Set());
     setExcludedMonths(new Set());
-    setExcludedAllocations(new Set());
   }, []);
 
   const toggleGroup = useCallback((groupId: string) => {
@@ -131,7 +113,7 @@ export default function CashflowTable() {
       const groupId = c.cashflowGroup ?? c.cashflow_group_id;
       if (!groupId) return;
       const hasData = analytics?.sortedCashflow?.some(
-        (row: MonthRow) => (analytics.monthlyCatMap?.[c.id]?.[row.monthStr] || 0) > 0,
+        (row: MonthRow) => (analytics.cashflowCatMap?.[c.id]?.[row.monthStr] || 0) > 0,
       );
       if (!hasData) return;
       if (!map.has(groupId)) map.set(groupId, []);
@@ -229,8 +211,7 @@ export default function CashflowTable() {
   const boundaryBorder = 'border-r-2 border-r-line!';
   const card = 'rounded-none border shadow-xs transition-colors bg-canvas border-line';
 
-  const totalExcludedCount =
-    excludedGroups.size + excludedCategories.size + excludedMonths.size + excludedAllocations.size;
+  const totalExcludedCount = excludedGroups.size + excludedCategories.size + excludedMonths.size;
 
   const segmentProps: CommonTableProps = {
     activeIncomeGroups, activeExpenseGroups, expandedGroups, toggleGroup,
@@ -240,20 +221,12 @@ export default function CashflowTable() {
     excludedGroups, toggleGroupExclusion,
     excludedCategories, toggleCategoryExclusion,
     categories,
-    filteredCatMap, filteredGroupMap,
     isCycleMode,
   };
 
   return (
     <div className={`${card} overflow-hidden`}>
-      <FilterToolbar
-        isFilterBarOpen={isFilterBarOpen}
-        setIsFilterBarOpen={setIsFilterBarOpen}
-        excludedAllocations={excludedAllocations}
-        toggleAllocationFilter={toggleAllocationFilter}
-        resetFilters={resetFilters}
-        totalExcludedCount={totalExcludedCount}
-      />
+      <FilterToolbar resetFilters={resetFilters} totalExcludedCount={totalExcludedCount} />
 
       <div
         className="overflow-x-auto overflow-y-hidden custom-scrollbar"
