@@ -57,82 +57,19 @@
 /* ────────────────────────────────────────────────────────── */
 /* COLORS & SURFACES - legacy slate/white classes → tokens    */
 /* ────────────────────────────────────────────────────────── */
-.dark-mode .bg-slate-950,
-.dark-mode .bg-slate-100,
-.dark-mode .bg-slate-50 {
-  background-color: rgb(var(--canvas));
-}
-
-.dark-mode .bg-white,
-.dark-mode .bg-slate-900,
-.dark-mode .bg-slate-800 {
+.dark-mode .bg-white {
   background-color: rgb(var(--surface-elevated));
-}
-
-.dark-mode .bg-slate-700 {
-  background-color: rgb(var(--gray-700));
-}
-
-.dark-mode .bg-slate-850 {
-  background-color: rgb(var(--gray-850));
-}
-
-.dark-mode .bg-slate-850\/60 {
-  background-color: rgb(var(--gray-850) / 0.6);
-}
-
-.dark-mode .bg-slate-850\/40 {
-  background-color: rgb(var(--gray-850) / 0.4);
-}
-
-.dark-mode .bg-slate-900\/90 {
-  background-color: rgb(var(--surface-elevated) / 0.9);
-}
-
-.dark-mode .bg-slate-800\/50 {
-  background-color: rgb(var(--surface-elevated) / 0.5);
-}
-
-.dark-mode .bg-slate-50\/80 {
-  background-color: rgb(var(--canvas) / 0.8);
-}
-
-.dark-mode .bg-slate-50\/50 {
-  background-color: rgb(var(--canvas) / 0.5);
-}
-
-/* Accent Overlays */
-.dark-mode .bg-blue-50\/50,
-.dark-mode .bg-blue-50 {
-  background-color: rgb(var(--accent) / 0.08);
 }
 
 /* ────────────────────────────────────────────────────────── */
 /* TEXT OVERRIDES                                             */
 /* ────────────────────────────────────────────────────────── */
-.dark-mode .text-slate-900          { color: rgb(var(--ink-display)); }
-.dark-mode .text-slate-800          { color: rgb(var(--ink-display)); }
-.dark-mode .text-slate-700          { color: rgb(var(--gray-100)); }
 .dark-mode .text-slate-600          { color: rgb(var(--ink-body)); }
 .dark-mode .text-slate-500          { color: rgb(var(--ink-muted)); }
 .dark-mode .text-slate-400          { color: rgb(var(--ink-muted)); }
 
 /* Legacy blue accent classes → accent */
-.dark-mode .text-\[\#00509E\]       { color: rgb(var(--accent-ink)); }
-.dark-mode .hover\:text-\[\#00509E\]:hover { color: rgb(var(--ink-display)); }
 .dark-mode .text-blue-400           { color: rgb(var(--accent-ink)); }
-
-/* ────────────────────────────────────────────────────────── */
-/* HOVER STATES                                               */
-/* ────────────────────────────────────────────────────────── */
-.dark-mode .hover\:bg-slate-50:hover,
-.dark-mode .hover\:bg-slate-100:hover,
-.dark-mode .hover\:bg-slate-200:hover,
-.dark-mode .hover\:bg-slate-850:hover,
-.dark-mode .group:hover .group-hover\:bg-slate-850 { background-color: rgb(var(--surface-elevated)); }
-.dark-mode .hover\:bg-slate-700:hover { background-color: rgb(var(--gray-700)); }
-.dark-mode .hover\:bg-slate-850\/40:hover { background-color: rgb(var(--surface-elevated) / 0.4); }
-.dark-mode .hover\:bg-slate-850\/60:hover { background-color: rgb(var(--surface-elevated) / 0.6); }
 
 /* Form elements & Inputs */
 .dark-mode input:not(.amount-input),
@@ -140,23 +77,6 @@
 .dark-mode textarea {
   background-color: rgb(var(--canvas));
   color: rgb(var(--ink-display));
-}
-
-/* Financial Amount Inputs (Ledger ListView) */
-.dark-mode input.amount-expense {
-  color: rgb(var(--expense));
-}
-.dark-mode input.amount-expense:hover,
-.dark-mode input.amount-expense:focus {
-  color: rgb(var(--expense));
-  filter: brightness(1.15);
-}
-.dark-mode input.amount-income {
-  color: rgb(var(--income));
-}
-.dark-mode input.amount-income:hover,
-.dark-mode input.amount-income:focus {
-  color: rgb(var(--green-300));
 }
 
 .dark-mode select optgroup {
@@ -174,14 +94,6 @@
 .dark-mode table thead th {
   background-color: rgb(var(--canvas));
   color: rgb(var(--ink-display));
-}
-
-/* Category Pill Custom Text Color Override */
-.category-pill-text,
-.category-pill-text *,
-.dark-mode .category-pill-text,
-.dark-mode .category-pill-text * {
-  color: var(--pill-text-color);
 }
 
 /* ────────────────────────────────────────────────────────── */

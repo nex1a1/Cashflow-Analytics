@@ -53,34 +53,6 @@
   --color-gray-900: rgb(var(--gray-900));
   --color-gray-950: rgb(var(--gray-950));
 
-  --color-zinc-50: rgb(var(--gray-50));
-  --color-zinc-100: rgb(var(--gray-100));
-  --color-zinc-200: rgb(var(--gray-200));
-  --color-zinc-300: rgb(var(--gray-300));
-  --color-zinc-400: rgb(var(--gray-400));
-  --color-zinc-500: rgb(var(--gray-500));
-  --color-zinc-600: rgb(var(--gray-600));
-  --color-zinc-700: rgb(var(--gray-700));
-  --color-zinc-750: rgb(var(--gray-750));
-  --color-zinc-800: rgb(var(--gray-800));
-  --color-zinc-850: rgb(var(--gray-850));
-  --color-zinc-900: rgb(var(--gray-900));
-  --color-zinc-950: rgb(var(--gray-950));
-
-  --color-stone-50: rgb(var(--gray-50));
-  --color-stone-100: rgb(var(--gray-100));
-  --color-stone-200: rgb(var(--gray-200));
-  --color-stone-300: rgb(var(--gray-300));
-  --color-stone-400: rgb(var(--gray-400));
-  --color-stone-500: rgb(var(--gray-500));
-  --color-stone-600: rgb(var(--gray-600));
-  --color-stone-700: rgb(var(--gray-700));
-  --color-stone-750: rgb(var(--gray-750));
-  --color-stone-800: rgb(var(--gray-800));
-  --color-stone-850: rgb(var(--gray-850));
-  --color-stone-900: rgb(var(--gray-900));
-  --color-stone-950: rgb(var(--gray-950));
-
   --color-emerald-50: rgb(var(--green-50));
   --color-emerald-100: rgb(var(--green-100));
   --color-emerald-200: rgb(var(--green-200));
@@ -92,18 +64,6 @@
   --color-emerald-800: rgb(var(--green-800));
   --color-emerald-900: rgb(var(--green-900));
   --color-emerald-950: rgb(var(--green-950));
-
-  --color-green-50: rgb(var(--green-50));
-  --color-green-100: rgb(var(--green-100));
-  --color-green-200: rgb(var(--green-200));
-  --color-green-300: rgb(var(--green-300));
-  --color-green-400: rgb(var(--green-400));
-  --color-green-500: rgb(var(--green-500));
-  --color-green-600: rgb(var(--green-600));
-  --color-green-700: rgb(var(--green-700));
-  --color-green-800: rgb(var(--green-800));
-  --color-green-900: rgb(var(--green-900));
-  --color-green-950: rgb(var(--green-950));
 
   --color-amber-50: rgb(var(--warn-50));
   --color-amber-100: rgb(var(--warn-100));
@@ -200,18 +160,6 @@
   --color-violet-800: rgb(var(--purple-800));
   --color-violet-900: rgb(var(--purple-900));
   --color-violet-950: rgb(var(--purple-950));
-
-  --color-indigo-50: rgb(var(--purple-50));
-  --color-indigo-100: rgb(var(--purple-100));
-  --color-indigo-200: rgb(var(--purple-200));
-  --color-indigo-300: rgb(var(--purple-300));
-  --color-indigo-400: rgb(var(--purple-400));
-  --color-indigo-500: rgb(var(--purple-500));
-  --color-indigo-600: rgb(var(--purple-600));
-  --color-indigo-700: rgb(var(--purple-700));
-  --color-indigo-800: rgb(var(--purple-800));
-  --color-indigo-900: rgb(var(--purple-900));
-  --color-indigo-950: rgb(var(--purple-950));
 
   --color-red-50: rgb(var(--danger-50));
   --color-red-100: rgb(var(--danger-100));
@@ -337,10 +285,6 @@ h1, h2, h3, h4, h5, h6 {
 .custom-scrollbar {
   scrollbar-width: thin;
   scrollbar-color: rgb(var(--line-strong)) transparent;
-}
-
-.scrollbar-gutter-stable {
-  scrollbar-gutter: stable;
 }
 
 .custom-scrollbar::-webkit-scrollbar {
@@ -594,83 +538,6 @@ tbody tr:hover > .cashflow-tint-sub[data-colhover] { --tint: 0.18; }
   background-color: rgb(var(--surface-elevated)) !important;
 }
 
-
-/* ────────────────────────────────────────────────────────── */
-/* FERRARI LUXURY AUTOMOTIVE EDITORIAL TYPOGRAPHY & BUTTONS   */
-/* ────────────────────────────────────────────────────────── */
-
-/* Typography Token Overrides */
-.font-display-mega {
-  font-family: 'Inter', 'Bai Jamjuree', sans-serif !important;
-  font-size: 80px !important;
-  font-weight: 500 !important;
-  line-height: 1.05 !important;
-  letter-spacing: -1.6px !important;
-}
-
-.font-display-xl {
-  font-family: 'Inter', 'Bai Jamjuree', sans-serif !important;
-  font-size: 56px !important;
-  font-weight: 500 !important;
-  line-height: 1.1 !important;
-  letter-spacing: -1.12px !important;
-}
-
-.font-display-lg {
-  font-family: 'Inter', 'Bai Jamjuree', sans-serif !important;
-  font-size: 36px !important;
-  font-weight: 500 !important;
-  line-height: 1.2 !important;
-  letter-spacing: -0.36px !important;
-}
-
-.font-display-md {
-  font-family: 'Inter', 'Bai Jamjuree', sans-serif !important;
-  font-size: 26px !important;
-  font-weight: 500 !important;
-  line-height: 1.5 !important;
-  letter-spacing: 0.195px !important;
-}
-
-.font-button {
-  font-family: 'Inter', 'Bai Jamjuree', sans-serif !important;
-  font-size: 14px !important;
-  font-weight: 700 !important;
-  line-height: 1.0 !important;
-  letter-spacing: 1.4px !important;
-  text-transform: uppercase !important;
-}
-
-.font-nav-link {
-  font-family: 'Inter', 'Bai Jamjuree', sans-serif !important;
-  font-size: 13px !important;
-  font-weight: 600 !important;
-  line-height: 1.4 !important;
-  letter-spacing: 0.65px !important;
-  text-transform: uppercase !important;
-}
-
-/* Scoped Tactical Navigation and CTA Utility Styling */
-.btn-tactical,
-.nav-tactical {
-  font-family: 'Inter', 'Bai Jamjuree', sans-serif !important;
-  letter-spacing: 1.1px;
-  text-transform: uppercase;
-}
-
-/* Scarce brand accent highlights */
-.brand-accent-highlight {
-  color: rgb(var(--accent-ink)) !important;
-}
-
-.brand-bg-accent {
-  background-color: rgb(var(--accent)) !important;
-  color: rgb(var(--on-accent)) !important;
-}
-
-.brand-bg-accent-active {
-  background-color: rgb(var(--accent-active)) !important;
-}
 
 /* Zero-JS Pure CSS Hover Engine for QuickSuggest */
 .sugg-item {

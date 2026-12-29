@@ -39,7 +39,7 @@ const urgentChip = (row: CountdownRow) => {
 
 /** name, then the date and how it repeats, then the note if there is one */
 function Name({ row }: { row: CountdownRow }) {
-  const { event, status } = row;
+  const { event } = row;
   const schedule = scheduleLabel(row);
   const line = 'block text-[11px] overflow-x-clip text-ellipsis whitespace-nowrap';
   return (

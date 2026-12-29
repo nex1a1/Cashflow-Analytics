@@ -105,13 +105,6 @@ export interface DayType {
   isDefault?: boolean;
 }
 
-export interface CalendarDay {
-  date: string; // YYYY-MM-DD
-  day_type_id: string;
-  note?: string | null;
-  note_icon?: string | null;
-}
-
 /** โน้ตประจำวัน: icon = key ใน CATEGORY_ICON_MAP, '' = ใช้ไอคอนตั้งต้น (DEFAULT_NOTE_ICON) */
 export interface DayNote {
   text: string;
