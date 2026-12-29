@@ -112,6 +112,48 @@ describe('CalendarView period', () => {
 
 });
 
+describe('CalendarView strip', () => {
+  const months = ['2026-08', '2026-09', '2026-10', '2026-11'];
+  const rows = [...TXS, tx('t_aug', '2026-08-05', 100, { category_id: 'c_fun' }), tx('t_sep', '2026-09-05', 200, { category_id: 'c_fun' })];
+  const radio = (label: string) => [...container!.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find(b => b.textContent === label);
+
+  it('is offered from 4 months, and is remembered', () => {
+    mount(props({ transactions: rows, filterPeriod: months.slice(1).join(',') }));
+    expect(radio('แถบ')).toBeUndefined();
+    act(() => root!.unmount());
+    mount(props({ transactions: rows, filterPeriod: months.join(',') }));
+    expect(container!.querySelector('[data-year-strip]')).toBeNull();
+    click(radio('แถบ')!);
+    expect(container!.querySelector('[data-year-strip]')).not.toBeNull();
+    act(() => root!.unmount());
+    mount(props({ transactions: rows, filterPeriod: months.join(',') }));
+    expect(container!.querySelector('[data-year-strip]')).not.toBeNull();
+  });
+
+  it('shows each day and month total, switches to day types, opens a day and a month', () => {
+    localStorage.setItem('shark_calendar_layout', 'strip');
+    const cashflowGroups = GROUPS.map(g => (g.id === 'g_need' ? { ...g, name: 'ที่พัก' } : g));
+    const p = mount(props({ transactions: rows, filterPeriod: months.join(','), cashflowGroups }));
+    const day = (iso: string) => container!.querySelector<HTMLButtonElement>(`[data-date="${iso}"]`)!;
+    const unit = (key: string) => container!.querySelector(`[data-unit="${key}"]`)!;
+    expect(day('2026-11-03').getAttribute('aria-label')).toContain('฿1,200.00');
+    expect(day('2026-11-05').getAttribute('aria-label')).toContain('฿0.00'); // invested, not spent
+    expect(unit('2026-11').textContent).toContain('7,200');
+    expect(unit('total').textContent).toContain('8,499');
+    // the rent group's rows (rent 6,000 on 1 Nov, electricity 900 on 3 Nov) are bills: in the levels, not in the heavy days
+    const heavy = () => [...container!.querySelectorAll<HTMLElement>('[data-heavy-day]')].map(b => b.dataset.heavyDay);
+    expect(heavy()).toEqual(['2026-10-30', '2026-11-03', '2026-09-05', '2026-08-05']);
+    expect(container!.querySelector('[data-level="4"]')!.textContent).toContain('6,000');
+    click(radio('ชนิดวัน')!);
+    expect(container!.querySelector('[data-spend-levels], [data-heavy-days], [data-weekday]')).toBeNull();
+    expect(day('2026-11-03').getAttribute('aria-label')).toContain('ทำงาน');
+    click(unit('2026-11').querySelector('button')!);
+    expect(p.setFilterPeriod).toHaveBeenCalledWith('2026-11');
+    click(day('2026-11-03'));
+    expect(container!.querySelector('[data-testid="day-modal"]')!.textContent).toBe('2026-11-03');
+  });
+});
+
 describe('CalendarView totals', () => {
   it('income, expense without savings, balance and invested', () => {
     mount(props());

@@ -38,7 +38,7 @@ const TEMPLATE = {
   type: `60px repeat(${COLS}, minmax(0, 1fr)) 420px`,
 };
 
-const round = (v: number) => formatBahtShort(Math.round(v));
+export const round = (v: number) => formatBahtShort(Math.round(v));
 const dayDiff = (a: string, b: string) => Math.round((parseDateStrToObj(b).getTime() - parseDateStrToObj(a).getTime()) / DAY_MS);
 
 const Pending = () => <span className="h-3 w-14 bg-surface-elevated animate-pulse" aria-hidden="true" />;
@@ -61,7 +61,7 @@ export function TypeCounts({ rows, compact = false, className = '' }: {
 }
 
 /** One fixed column per day type (the header shows its colour), so the counts line up down the months. */
-function TypeColumns({ types, rows, strong = false }: { types: DayType[]; rows: UnitDayTypeRow[]; strong?: boolean }) {
+export function TypeColumns({ types, rows, strong = false }: { types: DayType[]; rows: UnitDayTypeRow[]; strong?: boolean }) {
   const days = new Map(rows.map(r => [r.id, r.days]));
   return (
     <div className="pl-4 grid items-center" style={{ gridTemplateColumns: `repeat(${types.length}, minmax(0, 1fr))` }}>
@@ -78,7 +78,7 @@ function TypeColumns({ types, rows, strong = false }: { types: DayType[]; rows: 
   );
 }
 
-function Totals({ exp, need, want, inc, max, pending, strong = false }: {
+export function Totals({ exp, need, want, inc, max, pending, strong = false }: {
   exp: number; need: number; want: number; inc: number; max: number; pending: boolean; strong?: boolean;
 }) {
   const net = inc - exp;
@@ -106,7 +106,7 @@ function Totals({ exp, need, want, inc, max, pending, strong = false }: {
 }
 
 /** Day counts per type over several units. */
-function sumDayTypes(units: PeriodUnitView[]): UnitDayTypeRow[] {
+export function sumDayTypes(units: PeriodUnitView[]): UnitDayTypeRow[] {
   const by = new Map<string, UnitDayTypeRow>();
   for (const u of units) for (const r of u.dayTypes) {
     const acc = by.get(r.id);
@@ -121,7 +121,7 @@ function sumDayTypes(units: PeriodUnitView[]): UnitDayTypeRow[] {
  * each row ends with what it spent (NEED/WANT bar on one scale), earned and kept; painted by day type, each day is
  * filled with its type's own colour and the row ends with a count column per type. Both endings are 420px wide and one
  * line tall, so switching keeps every row where it was. Years get a header row with their own totals; a row's label
- * opens it as the regular calendar.
+ * opens it as the regular calendar. As tall as its rows: the page scrolls, and the column heads stick to its top.
  */
 export default function MonthMatrix({ units, cycle, today, pending, paint, typeOf, dayTypes, onSelectDate, onOpenUnit }: {
   units: PeriodUnitView[]; cycle: boolean; today: string; pending: boolean; paint: CalendarPaint;
@@ -145,7 +145,7 @@ export default function MonthMatrix({ units, cycle, today, pending, paint, typeO
   const years = [...new Set(units.map(u => u.key.slice(0, 4)))];
 
   return (
-    <div className="flex-1 min-h-0 overflow-y-auto bg-surface border border-line">
+    <div className="flex-1 bg-surface border border-line">
       <div role="row" className="sticky top-0 z-10 grid items-end gap-x-[2px] h-[34px] px-3 pt-2.5 pb-1.5 bg-surface border-b border-line text-[11px] font-bold text-ink-muted"
         style={{ gridTemplateColumns: template }}>
         <span>{cycle ? 'รอบ' : 'เดือน'}</span>

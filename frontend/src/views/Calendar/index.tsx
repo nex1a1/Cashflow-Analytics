@@ -9,6 +9,7 @@ import PeriodSummaryBlock from './components/PeriodSummaryBlock';
 import { averageSpendByDayType } from './utils/dayTypeSpend';
 import { periodUnitKeys, summarizeUnit } from './utils/periodUnits';
 import { THAI_MONTHS } from '@/utils/thaiMonths';
+import { heaviestDays } from './utils/stripInsights';
 import { dayTypeOfDate } from '@/utils/dayTypes';
 import { aggregateUnits, categoryAllocations, expenseByDate, makeCategoryFinder, sumPlannedAhead } from './utils/calendarAggregates';
 import { buildAllocationTotals, buildLegendGroups, countHiddenRows, type LegendSortMode } from './utils/calendarLegend';
@@ -25,6 +26,9 @@ import {
   TransactionPayload
 } from '../../types';
 import { STORAGE_KEYS } from '../../constants';
+
+/** rows in the strip's list of the most expensive days */
+const HEAVY_DAYS = 6;
 
 export interface CalendarViewProps {
   transactions: TransactionDisplay[];
@@ -164,6 +168,11 @@ function CalendarView({
     return units.map((u, i) => summarizeUnit(u, unitTotals[i], unitCats[i], expOn, typeOn, today, dayTypeConfig, catById));
   }, [isMulti, units, unitTotals, unitCats, expOn, typeOn, today, dayTypeConfig, categories]);
 
+  const heavyDays = useMemo(
+    () => (isMulti ? heaviestDays(units, unitDays, today, categories, cashflowGroups, HEAVY_DAYS) : []),
+    [isMulti, units, unitDays, today, categories, cashflowGroups],
+  );
+
   const dayTypeCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const type of Object.values(typeOn)) if (type) counts[type] = (counts[type] || 0) + 1;
@@ -218,6 +227,7 @@ function CalendarView({
         {isMulti ? (
           <MultiPeriodGrid
             units={unitViews}
+            heavyDays={heavyDays}
             cycle={isCycle}
             dayTypeConfig={dayTypeConfig}
             onSelectDate={setSelectedDate}

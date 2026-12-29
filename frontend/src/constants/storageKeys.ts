@@ -8,6 +8,8 @@ export const STORAGE_KEYS = {
   CALENDAR_LEGEND_COMBINED: 'shark_calendar_legend_combined',
   /** multi-month Calendar: colour the days by spend ('spend') or by day type ('type') */
   CALENDAR_PAINT: 'shark_calendar_paint',
+  /** multi-month Calendar, 4+ months: 'strip' = the GitHub-style strip, otherwise cards / month rows */
+  CALENDAR_LAYOUT: 'shark_calendar_layout',
   /** day modal: order of the day's rows, 'category' or 'amount' */
   DAY_SORT: 'shark_day_sort',
   /** Ledger: 'list' or 'horizontal' */

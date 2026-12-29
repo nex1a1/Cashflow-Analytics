@@ -44,7 +44,7 @@ function isSubscriptionCategory(cGroupId: GroupId, subscriptionGroupId: string |
   return false;
 }
 
-export function classifyTx({ cGroupId, groupName, catObj }: TxContext, groupMeta: GroupMeta) {
+export function classifyTx({ cGroupId, groupName, catObj }: Pick<TxContext, 'cGroupId' | 'groupName' | 'catObj'>, groupMeta: GroupMeta) {
   return {
     isFood: isFoodCategory(cGroupId, groupMeta.foodGroupId, groupName),
     isRent: isRentCategory(cGroupId, groupMeta.rentGroupId, groupName),
@@ -77,6 +77,17 @@ export function resolveCashflowGroups(cashflowGroups: CashflowGroup[]) {
     rentGroupId: rentGroup?.id,
     subscriptionGroupId: subscriptionGroup?.id,
   };
+}
+
+/** Categories whose rows are bills (rent, utilities, subscriptions), by the same rules as the overview's bills. */
+export function billCategoryIds(categories: Category[], cashflowGroups: CashflowGroup[]): Set<string> {
+  const groupMeta = resolveCashflowGroups(cashflowGroups);
+  const nameOf = new Map(cashflowGroups.map(g => [g.id, (g.name || '').toLowerCase()]));
+  return new Set(categories.filter(catObj => {
+    const cGroupId = catObj.cashflowGroup || catObj.cashflow_group_id;
+    const kinds = classifyTx({ cGroupId, groupName: nameOf.get(cGroupId ?? '') ?? '', catObj }, groupMeta);
+    return kinds.isRent || kinds.isSubscription;
+  }).map(c => c.id));
 }
 
 export type TxContext = ReturnType<typeof resolveTransactionContext>;

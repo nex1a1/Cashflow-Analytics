@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
-import { CalendarRange, AlertTriangle, Wallet, CalendarDays } from 'lucide-react';
+import { CalendarRange, AlertTriangle, Wallet, CalendarDays, Grip, LayoutGrid, Rows3, type LucideIcon } from 'lucide-react';
 import { CALENDAR_HEAT_CHIP, CALENDAR_HEAT_LABELS, getCalendarHeatLevel } from '@/utils/calendarHeat';
 import MonthMatrix, { CalendarPaint, MATRIX_HEAT, textOn, TypeCounts } from './MonthMatrix';
+import type { HeavyDay } from '../utils/stripInsights';
+import YearStrip from './YearStrip';
 import { DAY_OF_WEEK_LABELS } from '@/utils/dayTypes';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
 import { multiGridLayout, MultiGridMode, PeriodUnitView } from '../utils/periodUnits';
@@ -13,6 +15,8 @@ import useToday from '@/hooks/useToday';
 import type { DayType } from '../../../types';
 
 export interface MultiPeriodGridProps {
+  /** the strip's list of the most expensive days */
+  heavyDays: HeavyDay[];
   units: PeriodUnitView[];
   cycle: boolean;
   dayTypeConfig: DayType[];
@@ -207,15 +211,44 @@ function UnitCard({ unit, mode, paint, cycle, today, pending, typeOf, onSelectDa
   );
 }
 
+/** Two-way switch in the header bar. */
+function PillSwitch<T extends string>({ label, value, onChange, options }: {
+  label: string; value: T; onChange: (next: T) => void;
+  options: { id: T; label: string; Icon: LucideIcon; title: string }[];
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="shrink-0 flex items-center rounded-pill bg-surface-elevated p-0.5 text-[11px] font-bold">
+      {options.map(({ id, label: text, Icon, title }) => (
+        <button
+          key={id}
+          type="button"
+          role="radio"
+          aria-checked={value === id}
+          onClick={() => onChange(id)}
+          title={title}
+          className={`flex items-center gap-1 px-2.5 py-1 rounded-pill cursor-pointer transition-colors ${
+            value === id ? 'bg-accent text-on-accent' : 'text-ink-muted hover:text-ink-display'}`}
+        >
+          <Icon className="w-3.5 h-3.5" />
+          <span>{text}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** From this many units a day's amount no longer fits its cell, so the strip is offered beside the cards. */
+const STRIP_MIN_UNITS = 4;
+
 /**
  * Several months or pay cycles at once, as tall as the single-month view. 2–3 units get a fixed-size grid and a
  * summary to compare under it; 4–12 stretch a heat grid into the card; past a year it's one row per month (MonthMatrix).
  * Every grid uses the same fixed ฿/day heat steps and shows each day's type as a bar, or (the เงิน / ชนิดวัน switch)
  * fills each day with its type's colour instead; a card's header opens that unit
- * as the regular calendar.
+ * as the regular calendar. From STRIP_MIN_UNITS on, the cards / rows can be swapped for one strip of weeks (YearStrip).
  */
 const MultiPeriodGrid = React.memo(function MultiPeriodGrid({
-  units, cycle, dayTypeConfig, onSelectDate, onOpenUnit, hiddenCount, showAllCategories, rowsPending = false, loading = false,
+  units, cycle, dayTypeConfig, onSelectDate, onOpenUnit, heavyDays, hiddenCount, showAllCategories, rowsPending = false, loading = false,
 }: MultiPeriodGridProps): React.ReactElement {
   const today = useToday();
   const { cols, mode } = multiGridLayout(units.length);
@@ -230,31 +263,58 @@ const MultiPeriodGrid = React.memo(function MultiPeriodGrid({
     try { localStorage.setItem(STORAGE_KEYS.CALENDAR_PAINT, next); } catch { /* not saved: fine */ }
   };
   const byType = paint === 'type';
+  const [layout, setLayout] = useState<'cards' | 'strip'>(() => {
+    try { return localStorage.getItem(STORAGE_KEYS.CALENDAR_LAYOUT) === 'strip' ? 'strip' : 'cards'; } catch { return 'cards'; }
+  });
+  const chooseLayout = (next: 'cards' | 'strip') => {
+    setLayout(next);
+    try { localStorage.setItem(STORAGE_KEYS.CALENDAR_LAYOUT, next); } catch { /* not saved: fine */ }
+  };
+  const canStrip = units.length >= STRIP_MIN_UNITS;
+  const isStrip = canStrip && layout === 'strip';
+  // one row per month: as long as it needs to be, every other view keeps the shared height
+  const isTable = mode === 'dot' && !isStrip && !loading;
+  const dayTypeKey = (
+    <ul className="min-w-0 flex items-center gap-2 overflow-x-clip" aria-label="ชนิดวัน">
+      {dayTypeConfig.map(dt => (
+        <li key={dt.id} className="flex items-center gap-1">
+          <i aria-hidden="true" className={byType ? 'w-2.5 h-2.5' : 'w-2.5 h-[3px]'} style={{ backgroundColor: dt.color || undefined }} />
+          <span style={{ color: readable(dt.color) }}>{dt.label}</span>
+        </li>
+      ))}
+    </ul>
+  );
 
   return (
-    <div className="flex flex-col gap-3.5 w-full min-w-0" style={{ height: MONTH_VIEW_H }}>
-      <div className="shrink-0 bg-surface border border-line px-4 h-[42px] flex items-center gap-3 whitespace-nowrap">
+    <div className="flex flex-col gap-3.5 w-full min-w-0" style={isTable ? { minHeight: MONTH_VIEW_H } : { height: MONTH_VIEW_H }}>
+      <div className="shrink-0 bg-surface border border-line">
+      <div className="px-4 h-[42px] flex items-center gap-3 whitespace-nowrap">
         <h2 className="shrink-0 text-base font-black flex items-center gap-2 text-ink-display">
           <CalendarRange className="w-5 h-5 text-accent-ink" />
           <span>{loading ? 'กำลังโหลด…' : `${units.length} ${cycle ? 'รอบ' : 'เดือน'}`}</span>
         </h2>
-        <div role="radiogroup" aria-label="ระบายสีวันตาม" className="shrink-0 flex items-center rounded-pill bg-surface-elevated p-0.5 text-[11px] font-bold">
-          {([['spend', 'เงิน', Wallet], ['type', 'ชนิดวัน', CalendarDays]] as const).map(([id, label, Icon]) => (
-            <button
-              key={id}
-              type="button"
-              role="radio"
-              aria-checked={paint === id}
-              onClick={() => choosePaint(id)}
-              title={id === 'spend' ? 'ระบายสีวันตามยอดใช้จ่าย' : 'ระบายสีวันตามชนิดวัน (วันหยุด วันลา)'}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-pill cursor-pointer transition-colors ${
-                paint === id ? 'bg-accent text-on-accent' : 'text-ink-muted hover:text-ink-display'}`}
-            >
-              <Icon className="w-3.5 h-3.5" />
-              <span>{label}</span>
-            </button>
-          ))}
-        </div>
+        {canStrip && (
+          <PillSwitch
+            label="มุมมอง"
+            value={isStrip ? 'strip' : 'cards'}
+            onChange={chooseLayout}
+            options={[
+              mode === 'dot'
+                ? { id: 'cards', label: 'ตาราง', Icon: Rows3, title: 'แถวละเดือน' }
+                : { id: 'cards', label: 'การ์ด', Icon: LayoutGrid, title: 'การ์ดละเดือน' },
+              { id: 'strip', label: 'แถบ', Icon: Grip, title: 'ทุกวันต่อกันเป็นแถบเดียว คอลัมน์ละสัปดาห์' },
+            ]}
+          />
+        )}
+        <PillSwitch
+          label="ระบายสีวันตาม"
+          value={paint}
+          onChange={choosePaint}
+          options={[
+            { id: 'spend', label: 'เงิน', Icon: Wallet, title: 'ระบายสีวันตามยอดใช้จ่าย' },
+            { id: 'type', label: 'ชนิดวัน', Icon: CalendarDays, title: 'ระบายสีวันตามชนิดวัน (วันหยุด วันลา)' },
+          ]}
+        />
         {hiddenCount > 0 && (
           <button
             type="button"
@@ -268,18 +328,9 @@ const MultiPeriodGrid = React.memo(function MultiPeriodGrid({
           </button>
         )}
         <div className="ml-auto min-w-0 flex items-center gap-3 text-[11px] text-ink-muted">
-          {/* 2–3 units list the day types in each card's summary; smaller cards and the month rows need the key up here */}
-          {(mode !== 'amount' || byType) && (
-            <ul className="min-w-0 flex items-center gap-2 overflow-x-clip" aria-label="ชนิดวัน">
-              {dayTypeConfig.map(dt => (
-                <li key={dt.id} className="flex items-center gap-1">
-                  <i aria-hidden="true" className={byType ? 'w-2.5 h-2.5' : 'w-2.5 h-[3px]'} style={{ backgroundColor: dt.color || undefined }} />
-                  <span style={{ color: readable(dt.color) }}>{dt.label}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          {byType ? null : mode === 'dot' ? (
+          {/* 2–3 units list the day types in each card's summary, so only the filled days need the key up here */}
+          {!canStrip && byType && dayTypeKey}
+          {byType ? null : mode === 'dot' || isStrip ? (
             <ul className="shrink-0 flex items-center gap-2" aria-label="ระดับการใช้จ่ายต่อวัน">
               {CALENDAR_HEAT_LABELS.map((label, i) => (
                 <li key={label} className="flex items-center gap-1 tabular-nums">
@@ -297,12 +348,17 @@ const MultiPeriodGrid = React.memo(function MultiPeriodGrid({
           )}
         </div>
       </div>
+      {/* beside two switches and the ฿ steps the key would be cut off, so it gets its own line (the strip names the types in its column heads) */}
+      {canStrip && !isStrip && <div className="px-4 pb-2 text-[11px] whitespace-nowrap">{dayTypeKey}</div>}
+      </div>
 
       {loading ? (
         // ALL / a year / a range: which months it has depends on rows still on their way, so draw nothing to jump from
         <div className="flex-1 min-h-0 bg-surface border border-line p-4 flex flex-col gap-2" aria-busy="true">
           {Array.from({ length: 12 }, (_, i) => <div key={i} className="h-6 bg-surface-elevated animate-pulse" />)}
         </div>
+      ) : isStrip ? (
+        <YearStrip units={units} heavyDays={heavyDays} cycle={cycle} today={today} pending={rowsPending} paint={paint} typeOf={typeOf} dayTypes={dayTypeConfig} onSelectDate={onSelectDate} onOpenUnit={onOpenUnit} />
       ) : mode === 'dot' ? (
         <MonthMatrix units={units} cycle={cycle} today={today} pending={rowsPending} paint={paint} typeOf={typeOf} dayTypes={dayTypeConfig} onSelectDate={onSelectDate} onOpenUnit={onOpenUnit} />
       ) : (
